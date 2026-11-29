@@ -168,6 +168,7 @@ import {
   softAskTexts
 } from 'src/composables/useNotificationSoftAsk.js'
 import { getPushConfig } from 'src/services/push/shared.js'
+import { consentBarOpen } from 'src/utils/consent-open.js'
 import NotificationSoftAskModal from 'src/components/app/NotificationSoftAskModal.vue'
 import PopupHost from 'src/components/popups/PopupHost.vue'
 import InstallHost from 'src/components/app/InstallHost.vue'
@@ -332,10 +333,21 @@ const _responsiveClasses = 'gt-sm lt-md gt-md lt-sm'
 
 const permission = ref('default')
 const supported = ref(false)
-// Never over the checkout (src/utils/quiet-page.js): it waits for the next page.
+// Never over the checkout (src/utils/quiet-page.js): it waits for the next page. Never with the cookie bar either
+// (2026-11-29): it waits until the bar is answered and gone, then a moment more.
+const consentSettled = ref(false)
+let consentTimer = 0
+// The bar mounts once the page is ready: give it that moment before an ask may show.
+onMounted(() => { consentTimer = setTimeout(() => { if (!consentBarOpen.value) consentSettled.value = true }, 2500) })
+onUnmounted(() => clearTimeout(consentTimer))
+watch(consentBarOpen, (open) => {
+  clearTimeout(consentTimer)
+  if (open) { consentSettled.value = false; return }
+  consentTimer = setTimeout(() => { consentSettled.value = true }, 1500)
+})
 const notificationSoftAskVisible = computed(() =>
     pushKeyReady.value && supported.value && permission.value === 'default' && showNotificationSoftAsk.value
-    && !isQuietPage(route.path)
+    && !isQuietPage(route.path) && !consentBarOpen.value && consentSettled.value
 )
 // The owner's test link (dashboard → Notifications): /?qwoo_push_owner={code} offers to connect this device.
 const ownerCode = ref('')

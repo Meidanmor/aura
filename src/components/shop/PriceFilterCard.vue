@@ -10,7 +10,6 @@
         @update:model-value="$emit('update:modelValue', $event)"
         :min="min"
         :max="max"
-        label-always
         label
         dense
         color="secondary"
@@ -18,16 +17,34 @@
         :aria-label="t('Price range filter')"
         @change="$emit('change')"
     />
+    <!-- The chosen prices as text under the slider (2026-11-29: the always-on bubbles were cut off by the card,
+         so the filter showed no numbers). The bubbles still show while a handle is dragged. -->
+    <div class="price-range-values" aria-hidden="true">
+      <span>{{ money(modelValue?.min ?? min) }}</span>
+      <span>{{ money(modelValue?.max ?? max) }}</span>
+    </div>
   </q-card>
 </template>
 
 <script setup>
+import { storeMoney } from 'src/utils/store-money.js'
+
 defineProps({ modelValue: Object, min: Number, max: Number })
 defineEmits(['update:modelValue', 'change'])
+
+/** A whole-currency amount with the store's sign, never split over two lines. */
+function money(value) {
+  const n = Number(value)
+  if (!Number.isFinite(n)) return ''
+  const m = storeMoney() || {}
+  const text = Number.isInteger(n) ? String(n) : n.toFixed(2)
+  return `${m.currency_prefix ?? ''}${text}${m.currency_suffix ?? ''}`.replace(/ /g, ' ')
+}
 </script>
 
 <style scoped>
 /* The price labels sit on the store's second colour: their text follows its readable colour. */
 .price-range-wrap :deep(.q-slider__text-container),
 .price-range-wrap :deep(.q-slider__text) { color: var(--q-on-secondary, #fff) !important; }
+.price-range-values { display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; font-size: 0.9em; white-space: nowrap; }
 </style>

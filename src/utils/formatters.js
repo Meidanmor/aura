@@ -11,6 +11,9 @@ const escHtml = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;'
  * formatting: the server and the browser must match. Returns escaped HTML, '' when
  * the amount isn't a number.
  */
+/** Spaces in a currency sign's prefix / suffix as no-break spaces: the price never splits over two lines. */
+const keepTogether = (text) => String(text).replace(/ /g, '\u00a0')
+
 export function formatStoreAmount(prices, minor) {
   rememberMoney(prices)
   const unit = Number(prices?.currency_minor_unit) || 0
@@ -19,7 +22,8 @@ export function formatStoreAmount(prices, minor) {
   const [whole, frac] = n.toFixed(unit).split('.')
   const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, prices.currency_thousand_separator ?? ',')
   const num = frac ? `${grouped}${prices.currency_decimal_separator ?? '.'}${frac}` : grouped
-  return escHtml(`${prices.currency_prefix ?? ''}${num}${prices.currency_suffix ?? ''}`)
+  // A no-break space between the number and the sign ("95 ₪" broke into "95" / "₪" under a long name, 2026-11-29).
+  return escHtml(`${keepTogether(prices.currency_prefix ?? '')}${num}${keepTogether(prices.currency_suffix ?? '')}`)
 }
 
 export function formatCurrency(amountStr, {
@@ -41,14 +45,14 @@ export function formatCurrency(amountStr, {
 
   const amount = parseInt(amountStr, 10);
   if (isNaN(amount)) {
-    return `${resolvedPrefix}0${resolvedDecimalSeparator}${'0'.repeat(resolvedMinorUnit)}${resolvedSuffix}`;
+    return `${keepTogether(resolvedPrefix)}0${resolvedDecimalSeparator}${'0'.repeat(resolvedMinorUnit)}${keepTogether(resolvedSuffix)}`;
   }
 
   const factor = Math.pow(10, resolvedMinorUnit);
   const number = amount / factor;
   // The store's language, the same on the server and in the browser.
-  return `${resolvedPrefix}${number.toLocaleString(currentLocale(), {
+  return `${keepTogether(resolvedPrefix)}${number.toLocaleString(currentLocale(), {
     minimumFractionDigits: resolvedMinorUnit,
     maximumFractionDigits: resolvedMinorUnit
-  })}${resolvedSuffix}`;
+  })}${keepTogether(resolvedSuffix)}`;
 }

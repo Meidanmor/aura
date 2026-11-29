@@ -47,6 +47,9 @@ export const blogCategoryMatch = (slug) => (c) => !!slug && has(c.blog_categorie
 /** A blog post: in one of the chosen blog categories. */
 export const postMatch = (post) => (c) => (post?.categories || []).some((cat) => has(c.blog_categories_slugs, cat.slug))
 
+/** A booking (the booking page): its service or its staff member. */
+export const bookingMatch = (booking) => (c) => !!booking && (has(c.services, booking.service_id) || (Number(booking.staff_id) > 0 && has(c.staff, booking.staff_id)))
+
 /* ---------- Header and footer templates ---------- */
 
 import { stripLang } from 'src/i18n/lang.js'

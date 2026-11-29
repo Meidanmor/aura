@@ -114,6 +114,7 @@ import FormBlock from '../blocks/FormBlock.vue'
 import VideoBlock from '../blocks/VideoBlock.vue'
 import IconListBlock from '../blocks/IconListBlock.vue'
 import IconBlock from '../blocks/IconBlock.vue'
+import LogoBlock from '../blocks/LogoBlock.vue'
 import RunningTextBlock from '../blocks/RunningTextBlock.vue'
 import FaqBlock from '../blocks/FaqBlock.vue'
 import TimelineBlock from '../blocks/TimelineBlock.vue'
@@ -290,6 +291,7 @@ const blockComponents = {
   video: VideoBlock,
   icon_list: IconListBlock,
   icon: IconBlock,
+  logo: LogoBlock,
   running_text: RunningTextBlock,
   faq: FaqBlock,
   timeline: TimelineBlock,

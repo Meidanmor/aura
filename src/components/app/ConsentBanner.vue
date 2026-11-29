@@ -74,6 +74,7 @@ import { loadPageConfig } from 'src/utils/config-loader.js'
 import { allowedNow, codeConfig, consentChoice, logConsent, saveConsent } from 'src/utils/custom-code.js'
 import { currentLang } from 'src/i18n/lang.js'
 import { onColor } from 'src/utils/on-color.js'
+import { consentBarOpen } from 'src/utils/consent-open.js'
 import { useI18n } from 'src/i18n/index.js'
 
 /**
@@ -134,6 +135,8 @@ const prefsClass = computed(() => place(d.prefs_layout))
 const dimmed = computed(() => view.value === 'prefs' ? d.prefs_layout === 'center' : (d.dim || d.layout === 'center'))
 const fabShown = computed(() => !view.value && asks && chosen.value && d.fab !== false)
 const fabEl = ref(null)
+// Other asks (the push soft ask) wait while the bar or its choices show.
+watch(view, (v) => { consentBarOpen.value = !!v }, { immediate: true })
 const fabPlace = computed(() => dockStyle('cookie'))
 const fabMovable = computed(() => !!dock.cfg.buttons.cookie?.move)
 const fabDrag = dockDrag('cookie')

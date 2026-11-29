@@ -22,7 +22,7 @@ const pad = (t, r, b, l) => ({ padding_preset: 'custom', padding: rwd({ top: t, 
 
 /** The default template of a shop page, with an older page's sections in their slots. */
 export function shopTemplateSections(page, old = []) {
-  const locations = LOCATIONS[page] || (page === 'account' ? [] : null)
+  const locations = LOCATIONS[page] || (['account', 'booking', 'thank_you'].includes(page) ? [] : null)
   if (!locations) return []
   const slots = {}
   for (const s of old || []) {
@@ -140,6 +140,11 @@ export function shopTemplateSections(page, old = []) {
           col(types(['account_welcome', 'account_orders', 'account_details']), rwd('75%', '70%', '100%'), { gap: rwd('16px') }),
         ], { ...pad('16', '16', '24', '16'), audience: 'customers', direction: rwd('row', 'row', 'column'), align_items: rwd('flex-start'), gap: rwd('24px') }),
       ]
+    case 'booking':
+      // The booking, then the service's own message (hidden when it has none). Same as the store.
+      return [sec([block('booking_details'), block('booking_message')], { ...pad('16', '16', '24', '16'), gap: rwd('16px') })]
+    case 'thank_you':
+      return [sec([block('thankyou_order')], pad('16', '16', '16', '16'))]
   }
   return []
 }

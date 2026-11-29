@@ -903,4 +903,21 @@ export default {
   "Copy the code {code}": "להעתיק את הקוד {code}",
   "This code has ended": "הקוד הזה כבר לא בתוקף",
   "Select and copy the code": "סמנו את הקוד והעתיקו",
+  // The booking page and the thank-you page as Store builder pages (2026-11-28)
+  "Open in Maps": "לפתוח במפות",
+  "Book again": "לקבוע שוב",
+  "Questions?": "שאלות?",
+  "Before you come": "לפני שמגיעים",
+  "This service has no message, so customers don't see this block. Write one in Appointments → Services.": "לשירות הזה אין הודעה, אז הלקוחות לא רואים את הבלוק. אפשר לכתוב אותה בתורים ← שירותים.",
+  "Sample service": "שירות לדוגמה",
+  "{n} minutes": "{n} דקות",
+  "When": "מתי",
+  "With": "עם",
+  "Where": "איפה",
+  "Noa": "נועה",
+  "12 Herzl St, Tel Aviv": "הרצל 12, תל אביב",
+  "Dana": "דנה",
+  "Another product": "מוצר נוסף",
+  // Logo block (2026-11-29)
+  "{name}, home page": "{name}, דף הבית",
 }

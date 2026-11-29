@@ -1,5 +1,5 @@
 <template>
-  <div ref="rootEl" class="form-block" :class="[layoutClasses, fieldText.class]" :style="[cssVars, fieldText.style]">
+  <div ref="rootEl" class="form-block" :class="[layoutClasses, fieldText.class, { 'form-block--ink': !!fieldInk }]" :style="[cssVars, fieldText.style, fieldInk ? { '--fb-ink': fieldInk } : null]">
     <div v-if="submitted" class="form-block__success" role="status" v-bind="messageText">
       <q-icon :name="matCheckCircle" size="24px" />
       <span>{{ successMessage }}</span>
@@ -117,7 +117,8 @@
 
 <script setup>
 import { useFieldIds } from 'src/utils/field-id.js'
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { contrast, onColor } from 'src/utils/on-color.js'
 import { matCheckCircle } from '@quasar/extras/material-icons'
 import { useHoneypot } from 'src/composables/useHoneypot.js'
 import { resolveGlobalColor } from 'src/utils/resolve-global-color.js'
@@ -324,9 +325,34 @@ const cssVars = computed(() => {
   }
   return vars
 })
+
+/**
+ * Fields readable on the box they sit in (2026-11-29): a light box inside a dark footer kept the footer's
+ * near-white text, so the email field and its placeholder vanished on cream. After mount, when the text colour
+ * around the form barely contrasts with the first background behind it, the fields take a readable ink.
+ * Only when the owner didn't set the field text colour themselves.
+ */
+const fieldInk = ref('')
+function checkInk() {
+  const el = rootEl.value
+  if (!el || typeof getComputedStyle !== 'function' || el.classList.contains('ts-fi-color')) return
+  let bg = ''
+  for (let n = el; n && n !== document.documentElement; n = n.parentElement) {
+    const c = getComputedStyle(n).backgroundColor
+    const alpha = /^rgba\(/.test(c) ? parseFloat(c.split(',')[3]) : 1
+    if (c && c !== 'transparent' && alpha > 0.5) { bg = c; break }
+  }
+  const ink = getComputedStyle(el).color
+  if (bg && ink && contrast(ink, bg) < 3) fieldInk.value = onColor(bg)
+}
+onMounted(() => { setTimeout(checkInk, 0) })
 </script>
 
 <style scoped>
+.form-block--ink { color: var(--fb-ink); }
+.form-block--ink :deep(:is(.q-field__native, .q-field__input, .q-field__label, .q-field__marginal)) { color: var(--fb-ink); }
+.form-block--ink :deep(:is(.q-field__native, .q-field__input)::placeholder) { color: var(--fb-ink); opacity: 0.62; }
+.form-block--ink :deep(.q-field--outlined .q-field__control:before) { border-color: var(--fb-ink); opacity: 0.45; }
 .form-block { width: 100%; max-width: var(--fb-maxw, none); }
 .form-block__fields { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .form-block__field { flex: 1 1 100%; min-width: 0; }
