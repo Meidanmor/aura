@@ -13,7 +13,9 @@
         label
         dense
         color="secondary"
-        :step="0.01"
+        :step="step"
+        :left-label-value="money(modelValue?.min ?? min)"
+        :right-label-value="money(modelValue?.max ?? max)"
         :aria-label="t('Price range filter')"
         @change="$emit('change')"
     />
@@ -27,17 +29,22 @@
 </template>
 
 <script setup>
+import { computed } from 'vue'
 import { storeMoney } from 'src/utils/store-money.js'
 
-defineProps({ modelValue: Object, min: Number, max: Number })
+const props = defineProps({ modelValue: Object, min: Number, max: Number })
 defineEmits(['update:modelValue', 'change'])
+
+// Whole amounts unless the store's own prices have cents (run 5, 2026-11-29: a drag showed "₪155.11").
+const decimals = computed(() => [props.min, props.max].some((v) => Number.isFinite(Number(v)) && !Number.isInteger(Number(v))))
+const step = computed(() => (decimals.value ? 0.01 : 1))
 
 /** A whole-currency amount with the store's sign, never split over two lines. */
 function money(value) {
   const n = Number(value)
   if (!Number.isFinite(n)) return ''
   const m = storeMoney() || {}
-  const text = Number.isInteger(n) ? String(n) : n.toFixed(2)
+  const text = decimals.value ? (Number.isInteger(n) ? String(n) : n.toFixed(2)) : String(Math.round(n))
   return `${m.currency_prefix ?? ''}${text}${m.currency_suffix ?? ''}`.replace(/ /g, ' ')
 }
 </script>

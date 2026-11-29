@@ -54,18 +54,26 @@ const cssVars = computed(() => {
   return vars
 })
 
+// No categories chosen = every top-level category that has products (2026-11-29, run 5: an empty grid drew
+// nothing, while carousels and the AI's rule checks treat "none" as "all"). Chosen ones come in the Store API's
+// order, as before.
 async function fetchCategories(ids, ssrContext) {
-  if (!ids?.length) return []
+  const chosen = (ids || []).map(Number).filter((id) => id > 0)
 
   try {
+    const query = chosen.length ? `?include=${chosen.join(',')}&per_page=100` : '?per_page=100'
     const res = await fetch(
-        `${getApiOrigin(ssrContext)}/wp-json/wc/store/v1/products/categories?include=${ids.join(',')}`
+        `${getApiOrigin(ssrContext)}/wp-json/wc/store/v1/products/categories${query}`
     )
 
     if (!res.ok) throw new Error(`API error: ${res.status}`)
 
     const json = await res.json()
-    return (Array.isArray(json) ? json : []).map((cat) => ({
+    let list = Array.isArray(json) ? json : []
+    if (!chosen.length) {
+      list = list.filter((c) => !c.parent && c.count > 0 && c.slug !== 'uncategorized')
+    }
+    return list.map((cat) => ({
       id: cat.id,
       name: cat.name,
       slug: cat.slug,

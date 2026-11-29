@@ -369,10 +369,17 @@ function customPos(prefix, defY, defX) {
 const prevPos = computed(() => customPos('prev', 'middle', 'left'))
 const nextPos = computed(() => customPos('next', 'middle', 'right'))
 const dotsPos = computed(() => customPos('dots', 'bottom', 'center'))
+// A category card design with no picture (chips, text links) sizes to its name: at least the per-view width,
+// at most most of the row (run 5, 2026-11-29: "צלחות וקערות" was cut to "צלחו…" in 88 px chips).
+const PICTURE_BLOCKS = new Set(['lc_image', 'lp_image', 'lpo_image', 'image_block', 'image'])
+const hasPicture = (list) => (list || []).some((b) => b && b.enabled !== false && (PICTURE_BLOCKS.has(b.type) || hasPicture(b.blocks) || (b.style?.bg_type === 'image')))
+const fitCards = computed(() => source.value === 'categories' && !!card.value && !hasPicture(card.value))
+
 const rowClasses = computed(() => {
   const styles = asResponsive(d.value.row_style || 'whole')
   const cls = {
     [`cb-row--${source.value}`]: true,
+    'cb-row--fit': fitCards.value,
     'cb-row--arrows': showArrows.value && arrowsAt.value === 'sides',
     [`cb-arrows--${arrowLook.value}`]: true,
     'cb-arrows--own-hover': !!(d.value.arrow_hover_bg || d.value.arrow_hover_color),
@@ -658,6 +665,12 @@ const cssVars = computed(() => {
 .cb-row__track.is-dragging, .cb-row__track.is-dragging * { cursor: grabbing; user-select: none; }
 .cb-row__track:focus-visible { outline: 2px solid var(--cb-control, currentColor); outline-offset: 4px; }
 .cb-row__item { scroll-snap-align: start; min-width: 0; }
+/* Cards without a picture: as wide as their text (never narrower than before), up to 85% of the row. */
+.cb-row--fit .cb-row__track { grid-auto-columns: max-content; }
+.cb-row--fit .cb-row__item { min-width: calc((100cqw - (var(--cb-n) - 1) * var(--cb-gap-now)) / var(--cb-n)); max-width: 85cqw; }
+@media (min-width: 1024px) { .cb-row--fit.cb-st-peek-d .cb-row__item { min-width: calc((100cqw - var(--cb-n) * var(--cb-gap-now)) / (var(--cb-n) + 0.5)); } }
+@media (min-width: 768px) and (max-width: 1023px) { .cb-row--fit.cb-st-peek-t .cb-row__item { min-width: calc((100cqw - var(--cb-n) * var(--cb-gap-now)) / (var(--cb-n) + 0.5)); } }
+@media (max-width: 767px) { .cb-row--fit.cb-st-peek-m .cb-row__item { min-width: calc((100cqw - var(--cb-n) * var(--cb-gap-now)) / (var(--cb-n) + 0.5)); } }
 
 /* Carousel Style, per screen size: whole items (above), half of the next one,
    or centred with a quarter of an item at each side. */
