@@ -441,7 +441,10 @@ self.addEventListener('fetch', event => {
       }
       return response;
     }).catch(err => {
-      if (isOnline) {
+      // One failed request (a picture without CORS, a blocked tracker, a slow host) isn't "offline":
+      // only say so when the device itself has no network (2026-11-29: the Store builder preview showed
+      // the offline bar while the assistant took its pictures).
+      if (isOnline && self.navigator && self.navigator.onLine === false) {
         isOnline = false;
         self.clients.matchAll().then(clients =>
           clients.forEach(c => c.postMessage({ type: 'OFFLINE' }))

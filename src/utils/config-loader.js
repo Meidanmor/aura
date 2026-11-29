@@ -67,6 +67,29 @@ export function isEditorMessage(event) {
   return isEditorMode() && event.source === window.parent && event.origin === getTrustedAdminOrigin()
 }
 
+const PREVIEW_PARAMS = ['qwoo_editor', 'qwoo_view', 'admin_origin', 'preview', 'qwoo_reveal']
+
+/**
+ * The dashboard's "Here's your store" frame (qwoo_view=1 + qwoo_reveal=1): view only, but the owner may click
+ * around the store (owner, 2026-11-29: "I couldn't navigate between pages"). Every move is a full page load that
+ * keeps the frame's params: the storefront only lets the dashboard frame it with them (render.js), a Coming soon
+ * store opens only for its preview key, and editor mode reads no config in the browser (the server draws the page).
+ */
+export function isRevealPreview() {
+  if (!isEditorMode()) return false
+  const q = new URLSearchParams(window.location.search)
+  return q.get('qwoo_view') === '1' && q.get('qwoo_reveal') === '1'
+}
+
+/** `url` (a path or a same-origin address) with the reveal frame's params added; unchanged outside it. */
+export function keepPreviewParams(url) {
+  if (import.meta.env.SSR || !isRevealPreview()) return url
+  const next = new URL(url, window.location.href)
+  const now = new URLSearchParams(window.location.search)
+  for (const key of PREVIEW_PARAMS) if (now.has(key)) next.searchParams.set(key, now.get(key))
+  return next.href
+}
+
 // The view-only preview (qwoo_view=1) may sit inside an AI app's frames (render.js): shown
 // only when the frame right above it is the dashboard, so no other page can frame it.
 if (!import.meta.env.SSR && typeof window !== 'undefined' && window.parent !== window &&
@@ -222,9 +245,24 @@ function installEditorFocus(trustedOrigin) {
   style.id = 'qwoo-editor-focus'
   const viewOnly = new URLSearchParams(window.location.search).get('qwoo_view') === '1'
   if (viewOnly) {
+    const reveal = isRevealPreview()
     document.addEventListener('click', (e) => {
-      if (e.target.closest?.('a[href]')) e.preventDefault()
+      const a = e.target.closest?.('a[href]')
+      if (!a) return
+      e.preventDefault()
+      if (!reveal || (a.target && a.target !== '_self')) return
+      let url
+      try { url = new URL(a.href, window.location.href) } catch { return }
+      // Another site, mailto:, tel:: stay here.
+      if (url.origin !== window.location.origin) return
+      if (url.pathname === window.location.pathname && url.hash) {
+        try { document.getElementById(decodeURIComponent(url.hash.slice(1)))?.scrollIntoView({ behavior: 'smooth' }) } catch { /* bad hash */ }
+        return
+      }
+      window.location.assign(keepPreviewParams(url.href))
     }, true)
+    // Tell the dashboard which page shows, for its page list.
+    if (reveal) window.parent.postMessage({ source: 'qwoo-frontend', type: 'reveal_page', path: window.location.pathname }, trustedOrigin)
     installChangeMarks(trustedOrigin)
     return
   }

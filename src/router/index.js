@@ -2,7 +2,7 @@ import { defineRouter } from '#q-app/wrappers'
 import { createRouter, createMemoryHistory, createWebHistory, createWebHashHistory } from 'vue-router'
 import routes from './routes'
 import { initSwUpdates } from 'src/services/sw-updates'
-import { isEditorMode } from 'src/utils/config-loader'
+import { isEditorMode, isRevealPreview, keepPreviewParams } from 'src/utils/config-loader'
 import { currentLang, isExtraLang, langFromPath, withLang } from 'src/i18n/lang.js'
 import { shopGate } from 'src/utils/shop-mode.js'
 import { scrollPositionFor } from 'src/composables/useAnchorSpy.js'
@@ -92,7 +92,7 @@ export default defineRouter(function (/* { store, ssrContext } */) {
     Router.beforeEach((to, from) => {
       const lang = to.meta?.lang || langFromPath(to.path)
       if (from.matched.length && lang !== currentLang()) {
-        window.location.assign(to.fullPath)
+        window.location.assign(keepPreviewParams(to.fullPath))
         return false
       }
     })
@@ -118,6 +118,12 @@ export default defineRouter(function (/* { store, ssrContext } */) {
       // Allow the initial load (when there is no 'from' name or path is just root)
       if (!from.name && from.fullPath === '/') {
         return next();
+      }
+
+      // The dashboard's "Here's your store" frame may move around the store: a full page load with its params.
+      if (process.env.CLIENT && isRevealPreview()) {
+        window.location.assign(keepPreviewParams(to.fullPath));
+        return next(false);
       }
 
       // Block all other manual clicks/navigation inside the iframe

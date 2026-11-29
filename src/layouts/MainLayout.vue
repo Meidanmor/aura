@@ -699,6 +699,9 @@ const initConnectivityListeners = () => {
   let wasOffline = !navigator.onLine
 
   const updateOnlineStatus = async (isOnline) => {
+    // Only the browser's own word counts for "offline" (a service worker message after one failed
+    // request isn't enough), and never inside the Store builder / assistant preview frames.
+    if (!isOnline && (navigator.onLine !== false || route.query.qwoo_editor === '1')) return
     const becameOnline  = isOnline && wasOffline
     const becameOffline = !isOnline && !wasOffline
 
