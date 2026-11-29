@@ -207,7 +207,15 @@ function installChangeMarks(trustedOrigin) {
     const y = window.scrollY + r.top - top - (r.height < room ? (room - r.height) / 2 : 24)
     window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' })
   }
-  const tell = (count, at) => window.parent.postMessage({ source: 'qwoo-frontend', type: 'changes_found', count, at }, trustedOrigin)
+  // drawn: the page shows something (the dashboard loads the preview again when not; 2026-11-29, a blank preview card).
+  const drawn = () => {
+    const app = document.getElementById('q-app')
+    const main = document.querySelector('main') || app
+    if (!app || !main || app.getBoundingClientRect().height < 40 || main.getBoundingClientRect().height < 40) return false
+    const s = getComputedStyle(main)
+    return s.visibility !== 'hidden' && s.display !== 'none' && s.opacity !== '0'
+  }
+  const tell = (count, at) => window.parent.postMessage({ source: 'qwoo-frontend', type: 'changes_found', count, at, drawn: drawn() }, trustedOrigin)
   window.addEventListener('message', (event) => {
     if (event.origin !== trustedOrigin || event.source !== window.parent) return
     const data = event.data
