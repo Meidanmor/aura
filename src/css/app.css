@@ -373,7 +373,16 @@ body section {
 @keyframes sb-anim-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sb-anim-grow { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
 @keyframes sb-anim-reveal { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+/* The page's first section never waits hidden (entrance.js). When the owner gave it an entrance,
+   its blocks rise in gently on the first paint instead: CSS only, from the server's HTML, transforms
+   and opacity only (no layout shift). Starts at .01, not 0, so the hero text still counts as painted. */
+.sb-first-in:not([data-anim]) > .sb-inner > .sb-block { animation: sb-first-in .9s cubic-bezier(.2, .7, .2, 1) both; }
+.sb-first-in:not([data-anim]) > .sb-inner > .sb-block:nth-child(2) { animation-delay: .12s; }
+.sb-first-in:not([data-anim]) > .sb-inner > .sb-block:nth-child(3) { animation-delay: .24s; }
+.sb-first-in:not([data-anim]) > .sb-inner > .sb-block:nth-child(n+4) { animation-delay: .36s; }
+@keyframes sb-first-in { from { opacity: .01; translate: 0 14px; } to { opacity: 1; translate: none; } }
 @media (prefers-reduced-motion: reduce) {
+    .sb-first-in > .sb-inner > .sb-block { animation: none !important; }
     [data-anim] { opacity: 1 !important; transform: none !important; animation: none !important; }
     [data-anim-name="reveal"] > * { clip-path: none !important; animation: none !important; }
 }
@@ -1504,6 +1513,8 @@ html.qa-editor .sb-aud-customers { outline: 1px dashed rgba(127, 127, 127, .6); 
 .sb-bg-zoom-in.sb-has-bg-img::after, .sb-bg-zoom-in > .sb-bg-video { animation: sb-bg-zoom 20s ease-in-out infinite alternate; }
 .sb-bg-zoom-out.sb-has-bg-img::after, .sb-bg-zoom-out > .sb-bg-video { animation: sb-bg-zoom 20s ease-in-out infinite alternate-reverse; }
 @keyframes sb-bg-zoom { from { scale: 1; } to { scale: 1.14; } }
+/* "Zoom in / out faster": one way in about 9 seconds (the reduced-motion rule below still stops it). */
+.sb-bg-zoom-fast.sb-has-bg-img::after, .sb-bg-zoom-fast > .sb-bg-video { animation-duration: 9s; }
 @media (prefers-reduced-motion: reduce) {
     :is(.sc-bgm > .sb-scene-pin, .sb-bg-depth, .sb-bg-zoom-in, .sb-bg-zoom-out).sb-has-bg-img::after { transform: none; translate: none; filter: none; animation: none; }
     .sb-bg-zoom-in > .sb-bg-video, .sb-bg-zoom-out > .sb-bg-video, .sb-bg-depth > :is(.sb-bg-video, .sb-bg-slides) { animation: none; translate: none; }

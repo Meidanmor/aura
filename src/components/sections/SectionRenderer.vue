@@ -33,6 +33,15 @@ const visibleSections = computed(() =>
 const priority = computed(() => (props.noPriority ? null : pagePriority(props.sections, props.page)))
 provide('sbPriority', priority)
 
+// The page's first section (the same full list on server and browser): with an entrance animation
+// set it plays a gentle CSS entrance on the first paint (SectionTemplate .sb-first-in, app.css).
+const NO_FIRST = new Set(['header', 'footer', 'drawer', 'popup'])
+const firstId = computed(() => {
+  if (NO_FIRST.has(props.page)) return null
+  return (props.sections || []).find((s) => s && s.enabled !== false)?.id ?? null
+})
+provide('sbFirstSection', firstId)
+
 // The server preloads it from the page's <head> (render.js), and the header
 // logo stops competing with it.
 if (process.env.SERVER && priority.value?.any) {

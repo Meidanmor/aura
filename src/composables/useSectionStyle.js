@@ -549,7 +549,10 @@ export function buildContainerStyle(style = {}) {
       ...(hover ? { [`sb-hover-${hover}`]: true } : {}),
       // Moving backgrounds (Style → Background): depth while scrolling (src/utils/scroll-scene.js) and a slow zoom.
       'sb-bg-depth': ['gentle', 'strong'].includes(s.bg_depth) && ['image', 'video', 'slideshow'].includes(s.bg_type),
-      ...(['in', 'out'].includes(s.bg_zoom) && ['image', 'video'].includes(s.bg_type) ? { [`sb-bg-zoom-${s.bg_zoom}`]: true } : {}),
+      // "in_fast" / "out_fast": the same zoom over about 9 seconds (app.css .sb-bg-zoom-fast).
+      ...(['in', 'out', 'in_fast', 'out_fast'].includes(s.bg_zoom) && ['image', 'video'].includes(s.bg_type)
+          ? { [`sb-bg-zoom-${s.bg_zoom.replace('_fast', '')}`]: true, 'sb-bg-zoom-fast': s.bg_zoom.endsWith('_fast') }
+          : {}),
       'sb-has-link': !!link,
       'sb-has-mx': sideways,
       ...overflowClasses(s.overflow),

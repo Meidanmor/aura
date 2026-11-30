@@ -437,7 +437,7 @@ class Depth {
     el.__scDepth = this
     this.measure()
   }
-  measure() { this.amount = reduced() ? 0 : (this.level === 'strong' && !isPhone() ? 0.18 : 0.08) }
+  measure() { this.amount = reduced() ? 0 : (this.level === 'strong' ? (isPhone() ? 0.13 : 0.18) : 0.08) }
   update() {
     if (!this.amount) { this.el.style.removeProperty('--sc-bgy'); return }
     const r = this.el.getBoundingClientRect()

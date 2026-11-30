@@ -16,7 +16,7 @@
       :id="nested ? undefined : container.anchorId"
       v-bg-depth="bgDepth"
       class="sb-container"
-      :class="[nested ? 'sb-nested' : 'sb-section', container.outerClasses, nested ? null : container.stickyClasses, scenePin ? 'sb-scene-pin' : null]"
+      :class="[nested ? 'sb-nested' : 'sb-section', container.outerClasses, nested ? null : container.stickyClasses, scenePin ? 'sb-scene-pin' : null, firstIn ? 'sb-first-in' : null]"
       :style="outerStyle"
       v-entrance="nested || scenePin ? '' : entranceOf(data.style)"
       :data-section-id="data.id"
@@ -164,6 +164,11 @@ const props = defineProps({
 })
 
 const layoutActions = inject('layoutActions', null)
+
+// The page's first section with an entrance animation: a gentle CSS entrance instead (app.css .sb-first-in).
+const firstSection = inject('sbFirstSection', null)
+const firstIn = computed(() => !props.nested && !props.scenePin && firstSection?.value != null
+    && firstSection.value === props.data.id && !!entranceOf(props.data.style))
 
 /* ---------- Scroll scenes (Layout → When scrolling; src/utils/scroll-scene.js) ---------- */
 const SCENE_MODES = new Set(['sideways', 'story'])

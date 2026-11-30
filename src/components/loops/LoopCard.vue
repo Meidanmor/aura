@@ -142,8 +142,9 @@ const shape = computed(() => {
   font-size: 11px;
   line-height: 1.3;
   letter-spacing: .04em;
-  background: var(--q-bg, var(--q-primary, #fff));
-  color: var(--q-text, #222);
+  /* The store's action colour by default (--q-bg is white on dark stores that set no background); the card's Badge colours win. */
+  background: var(--q-secondary, #222);
+  color: var(--q-on-secondary, #fff);
 }
 .lt-img__badge--top-start { top: 0; inset-inline-start: 0; }
 .lt-img__badge--top-end { top: 0; inset-inline-end: 0; }

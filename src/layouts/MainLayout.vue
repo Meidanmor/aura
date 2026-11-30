@@ -79,7 +79,8 @@
 
     <SeoWait />
 
-    <ConsentBanner v-if="uiHydrated" />
+    <!-- Not in the Store builder or the dashboard's "Here's your store" frame: the owner isn't a shopper there. -->
+    <ConsentBanner v-if="uiHydrated && !previewFrame" />
     <ContactButton v-if="uiHydrated" />
     <!-- The store's Help button and panel (dashboard: Customers → Inbox → Settings). -->
     <HelpButton v-if="uiHydrated" />
@@ -90,7 +91,7 @@
     <!-- Store builder → Popups (browser only). -->
     <PopupHost v-if="uiHydrated" />
     <!-- Add to home screen: the step card, the second-visit ask, the owner's gifts (Notifications → Settings). -->
-    <InstallHost v-if="uiHydrated && !Platform.is.capacitor" />
+    <InstallHost v-if="uiHydrated && !Platform.is.capacitor && !revealFrame" />
     <!-- "Choose options" from a product card. -->
     <QuickOptions v-if="uiHydrated" />
     <CardPreviewHost v-if="uiHydrated" />
@@ -99,7 +100,7 @@
 
     <NotificationSoftAskModal
         v-if="uiHydrated"
-        :model-value="notificationSoftAskVisible && !ownerCode"
+        :model-value="notificationSoftAskVisible && !ownerCode && !previewFrame"
         :texts="softAskTexts"
         @enable="handleSoftAskEnable"
         @dismiss="dismissNotificationSoftAsk"
@@ -119,7 +120,7 @@
 import {ref, computed, watch, onMounted, onUnmounted, useSSRContext, provide, nextTick} from 'vue'
 import { trapFocus, installRadioKeys } from 'src/utils/focus-trap.js'
 import { playDrawer } from 'src/utils/entrance.js'
-import { isEditorMode, loadPageConfig, subscribeToLiveConfig } from 'src/utils/config-loader'
+import { isEditorMode, isRevealPreview, loadPageConfig, subscribeToLiveConfig } from 'src/utils/config-loader'
 import { resolveHeroImageSrc } from 'src/utils/resolve-hero-image'
 import { applyBrandFonts } from 'src/utils/brand-fonts.js'
 import { onColor, ON_COLORS } from 'src/utils/on-color.js'
@@ -634,6 +635,9 @@ async function handleSoftAskEnable() {
   dismissNotificationSoftAsk()
 }
 
+// Browser only, and only read under uiHydrated (never in the server's HTML): the Store builder or the reveal frame.
+const revealFrame = !import.meta.env.SSR && isRevealPreview()
+const previewFrame = !import.meta.env.SSR && (revealFrame || isEditorMode())
 const uiHydrated = ref(false)              // Deferred functional UI
 const route = useRoute()
 const router = useRouter()

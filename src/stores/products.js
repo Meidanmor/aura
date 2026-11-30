@@ -179,7 +179,7 @@ async function queryProducts(q = {}, ssrContext = null) {
   }
 
   // "Related to this page's product" (what the Related Products block showed): others from the
-  // product's first category, else the newest in stock. Off a product page: the newest.
+  // product's first category, filled up with the newest in stock. Off a product page: the newest.
   if (type === 'related') {
     const id = Number(q.related_id) || 0
     const others = (list) => (Array.isArray(list) ? list : []).filter((p) => Number(p.id) !== id)
@@ -187,7 +187,12 @@ async function queryProducts(q = {}, ssrContext = null) {
     let list = id && Number(q.related_category_id)
       ? others(await queryProducts({ ...base, query_type: 'category', category_ids: [Number(q.related_category_id)], hide_out_of_stock: !!q.hide_out_of_stock }, ssrContext))
       : []
-    if (!list.length) list = others(await queryProducts({ ...base, query_type: 'newest', hide_out_of_stock: true }, ssrContext))
+    // Too few in that category (a new store's 2 or 3): the row is filled up with the newest in stock.
+    if (list.length < limit) {
+      const used = new Set([id, ...list.map((p) => Number(p.id))].filter(Boolean))
+      const more = others(await queryProducts({ ...base, limit: Math.min(24, limit + used.size), query_type: 'newest', hide_out_of_stock: true, exclude_ids: [...exclude, ...used] }, ssrContext))
+      list = [...list, ...more.filter((p) => !used.has(Number(p.id)))]
+    }
     return list.slice(0, limit)
   }
 
