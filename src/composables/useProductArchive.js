@@ -9,7 +9,7 @@ import productsStore from 'src/stores/products'
 import { sameSlug } from 'src/utils/slug.js'
 import {getApiOrigin} from "src/utils/server/get-api-origin.js";
 import {loadPageConfig, subscribeToLiveConfig} from "src/utils/config-loader.js";
-import { archiveGrid, archiveWantsAttributes, shopSections } from 'src/utils/shop-templates.js'
+import { archiveGrid, archiveFilterLists, shopSections } from 'src/utils/shop-templates.js'
 import { categoryMatch } from 'src/utils/layouts.js'
 
 const { setVerticalScrollPosition } = scroll
@@ -119,12 +119,27 @@ export function createArchivePreFetch(mode) {
 
         // Filters with product attributes: their list comes with the page, not a second later in the browser.
         const pageSections = shopSections(mode === 'category' ? 'category' : 'shop', configData, mode === 'category' ? categoryMatch(currentCat) : undefined)
-        const attributesPromise = archiveWantsAttributes(pageSections)
+        const lists = archiveFilterLists(pageSections, mode)
+        const attributesPromise = lists.attributes
             ? productsStore.fetchAttributeOptions(ssrContext).catch(() => [])
             : Promise.resolve(null)
-        const [[result, priceMeta], attributeOptionsData] = await Promise.all([
-            shopListPromise || listFor(currentCat?.id ?? null, archiveGridFor(mode, configData, currentCat, currentRoute.path)),
+        // The Filters' numbers for this list (choices with none are hidden), with the page: the
+        // browser draws the same list the server did.
+        const pageGrid = archiveGridFor(mode, configData, currentCat, currentRoute.path)
+        const countsPromise = (lists.attributes || lists.categories)
+            ? attributesPromise.then((opts) => productsStore.fetchFilterCounts({
+                rules: pageGrid.query,
+                category: mode === 'category'
+                    ? (pageGrid.query?.replacesPage ? null : (currentCat?.id ?? null))
+                    : (urlFilters.selectedCategory?.length ? urlFilters.selectedCategory.join(',') : null),
+                search: urlFilters.search, attributes: urlFilters.attributes, in_stock: !!urlFilters.inStock,
+                min_amount: urlFilters.priceRange?.min ?? undefined, max_amount: urlFilters.priceRange?.max ?? undefined,
+            }, (opts || []).map((attr) => attr.taxonomy), lists.categories, ssrContext)).catch(() => null)
+            : Promise.resolve(null)
+        const [[result, priceMeta], attributeOptionsData, filterCountsData] = await Promise.all([
+            shopListPromise || listFor(currentCat?.id ?? null, pageGrid),
             attributesPromise,
+            countsPromise,
         ])
 
         // ✅ shared page-existence guard
@@ -145,6 +160,7 @@ export function createArchivePreFetch(mode) {
             ssrContext.seoData = seo
             ssrContext.pageConfig = configData
             ssrContext.attributeOptionsData = attributeOptionsData
+            ssrContext.filterCountsData = filterCountsData
 
             if (mode === 'category') ssrContext.selectedCategoryData = currentCat
         } else {
@@ -154,6 +170,7 @@ export function createArchivePreFetch(mode) {
             window.__CATEGORIES_DATA__ = categories
             window.__PRICE_META__ = priceMeta
             window.__ATTRIBUTE_OPTIONS_DATA__ = attributeOptionsData
+            window.__FILTER_COUNTS_DATA__ = filterCountsData
             window.__SEO_DATA__ = seo
             window.__PAGE_CONFIG__ = configData;
             if (mode === 'category') window.__SELECTED_CATEGORY_DATA__ = currentCat
@@ -247,6 +264,7 @@ export function useProductArchive(mode) {
                     : { min: priceMin.value, max: priceMax.value }
             }
 
+            if (ssr.urlFilters?.search) search.value = ssr.urlFilters.search
             if (ssr.urlFilters?.attributes) selectedAttributes.value = ssr.urlFilters.attributes
             if (ssr.urlFilters?.inStock) inStock.value = true
             if (ssr.urlFilters?.sortBy) sortBy.value = ssr.urlFilters.sortBy
@@ -565,42 +583,59 @@ export function useProductArchive(mode) {
     }
 
 
-    // Filters → "Show how many products each choice has": { termId: count } for the filters
-    // chosen now (null until the store answers). Asked again whenever a filter changes.
-    const attributeCounts = ref(null)
-    const countsOn = ref(false)
+    // The Filters block's numbers for the list on screen: { termId: count } per attribute value and
+    // { catId: count } per category (All products). Choices with none are hidden; "Show how many
+    // products each choice has" shows the numbers. The first ones come with the page (the server
+    // drew the same list), then they're asked again whenever a filter changes. null = unknown.
+    const firstCounts = process.env.SERVER
+        ? (useSSRContext()?.filterCountsData || null)
+        : (window.__FILTER_COUNTS_DATA__ || null)
+    const attributeCounts = ref(firstCounts?.attributes || null)
+    const categoryCounts = ref(firstCounts?.categories || null)
+    const filterLists = computed(() => archiveFilterLists(
+        shopSections(mode === 'category' ? 'category' : 'shop', shopSettings.value, mode === 'category' ? categoryMatch(selectedCategoryOBJ.value) : undefined), mode))
     let countsRequest = 0
-    function loadAttributeCounts() {
-        if (!process.env.CLIENT) return
-        countsOn.value = true
-        loadAttributeOptions()
-    }
+    // Older Filters blocks call this on mount; the numbers now follow the page by themselves.
+    function loadAttributeCounts() {}
     if (process.env.CLIENT) {
+        let firstKey = null
         watch(
-            () => (countsOn.value && isReady.value && attributeOptions.value.length
-                ? JSON.stringify([search.value, selectedCategory.value, pageCategory(), priceChanged.value, priceMin.value, priceMax.value,
-                    attrToString(selectedAttributes.value), inStock.value, grid.value.query?.key || ''])
-                : ''),
+            () => {
+                const lists = filterLists.value
+                if (!isReady.value || !(lists.categories || (lists.attributes && attributeOptions.value.length))) return ''
+                return JSON.stringify([lists, search.value, selectedCategory.value, pageCategory(), priceChanged.value, priceMin.value, priceMax.value,
+                    attrToString(selectedAttributes.value), inStock.value, grid.value.query?.key || '', attributeOptions.value.length])
+            },
             async (key) => {
                 if (!key) return
+                // The numbers that came with the page are for this same list: no second ask.
+                if (firstKey === null) {
+                    firstKey = key
+                    if (firstCounts) return
+                }
                 const id = ++countsRequest
+                const lists = filterLists.value
                 const categoryArg = mode === 'category' ? pageCategory() : (selectedCategory.value.length ? selectedCategory.value.join(',') : null)
                 const r = priceRange.value || {}
                 const priceSet = priceMin.value != null && priceMax.value != null && (r.min > priceMin.value || r.max < priceMax.value)
-                const counts = await productsStore.fetchAttributeCounts({
+                const counts = await productsStore.fetchFilterCounts({
                     rules: rules(), category: categoryArg, search: search.value, attributes: selectedAttributes.value, in_stock: inStock.value,
                     ...(priceSet ? { min_amount: r.min, max_amount: r.max } : {}),
-                }, attributeOptions.value.map((attr) => attr.taxonomy))
-                if (id === countsRequest && counts) attributeCounts.value = counts
+                }, lists.attributes ? attributeOptions.value.map((attr) => attr.taxonomy) : [], lists.categories)
+                if (id !== countsRequest) return
+                attributeCounts.value = counts.attributes
+                categoryCounts.value = counts.categories
             },
             { immediate: true },
         )
+        // A client-side visit reads them once: a later page starts from its own.
+        window.__FILTER_COUNTS_DATA__ = null
     }
 
     return {
         search, selectedCategory, selectedCategoryOBJ, currentPage, sortBy, filtersOpen,
         priceMin, priceMax, priceRange, isHydrated,
-        selectedAttributes, inStock, attributeOptions, loadAttributeOptions, attributeCounts, loadAttributeCounts,
+        selectedAttributes, inStock, attributeOptions, loadAttributeOptions, attributeCounts, categoryCounts, loadAttributeCounts,
         categoryOptions, paginatedProducts, totalPages, totalProducts,
         sortOptions, onPriceChange, scrollToTop, productsStore, shopSettings, notFound,
         grid, loadingMore, loadMore

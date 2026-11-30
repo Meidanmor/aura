@@ -275,7 +275,9 @@ html.q-document--prevent-scroll:has(.qwoo-popup) body { position: fixed !importa
   position: relative;
   width: var(--qp-w-now, 560px);
   max-width: var(--qp-maxw-now, 100%);
-  background: var(--qp-bg, var(--q-bg, var(--q-primary, #fff)));
+  /* No background of its own: the page background (--q-primary), like the page around it. --q-bg is white on
+     dark stores that set none (gchlim run 3: a white sign-in popup with pink fields on a black store). */
+  background: var(--qp-bg, var(--q-primary, var(--q-bg, #fff)));
   border-radius: var(--qp-radius, 16px);
   box-shadow: 0 24px 60px rgba(0, 0, 0, .25);
   overflow: auto;

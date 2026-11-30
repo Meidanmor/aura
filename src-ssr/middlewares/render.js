@@ -468,6 +468,8 @@ export default defineSsrMiddleware(({ app, resolve, render, /*folders*/ }) => {
                     selectedCategoryData: ssrContext.selectedCategoryData || {},
                     priceMeta: ssrContext.priceMeta || {},
                     attributeOptionsData: ssrContext.attributeOptionsData || null,
+                    // window.__FILTER_COUNTS_DATA__: the Filters block's numbers (hidden empty choices).
+                    filterCountsData: ssrContext.filterCountsData || null,
                     seoData: ssrContext.seoData || null,
                     blogData: ssrContext.blogData || null,
                     // window.__QWOO_SITE__: the languages and the store's name, as published.
@@ -550,7 +552,10 @@ export default defineSsrMiddleware(({ app, resolve, render, /*folders*/ }) => {
                 // The page's language and direction, from its address (Quasar
                 // is told not to set them: in the browser it would first set
                 // its default left-to-right, a flash on Hebrew pages).
-                const langAttrs = `lang="${pageLang}" dir="${LANGUAGES[pageLang]?.dir || 'ltr'}"`
+                // The dashboard's "Here's your store" frame: animations wait until the dashboard lifts its cover
+                // (config-loader.js removes the class on its reveal_shown message, or after a few seconds).
+                const revealWait = req.query?.qwoo_editor === '1' && req.query?.qwoo_view === '1' && req.query?.qwoo_reveal === '1'
+                const langAttrs = `lang="${pageLang}" dir="${LANGUAGES[pageLang]?.dir || 'ltr'}"${revealWait ? ' class="qwoo-reveal-wait"' : ''}`
                 // The live version's favicon and theme colour replace the built-in ones. The built page is
                 // minified, so its attributes often have no quotes (<link rel=icon …>, <meta name=theme-color …>).
                 const page = site

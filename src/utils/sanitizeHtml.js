@@ -1,5 +1,6 @@
 // src/utils/sanitizeHtml.js
 import xss, { FilterXSS } from 'xss'
+import { colorSpan } from './text-colors.js'
 
 // Only allow safe URL schemes anywhere a URL attribute (href/src) is allowed.
 // This is the equivalent of sanitize-html's allowedSchemes/allowedSchemesByTag.
@@ -11,6 +12,44 @@ function isSafeUrl(url, allowedSchemes) {
     const match = trimmed.match(/^([a-zA-Z][a-zA-Z0-9+.-]*):/)
     if (!match) return true // no scheme at all, e.g. "example.com/x" — treat as relative
     return allowedSchemes.includes(match[1].toLowerCase())
+}
+
+/*
+ * Spans in Store builder headings and texts (the store checked their values when the design was saved):
+ *   data-c / data-g / data-ga  coloured or gradient words (src/utils/text-colors.js), drawn as class + CSS variables;
+ *   data-copy …                a code shoppers tap to copy (src/boot/copy-codes.js).
+ * Every other attribute goes. The span is rebuilt from known values only, never copied.
+ */
+const SPAN_ATTRS = ['data-c', 'data-g', 'data-ga', 'data-copy', 'data-look', 'data-end', 'data-ok', 'data-ends']
+
+function spanAttrs(html) {
+    const out = {}
+    const re = /([a-z-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi
+    let m
+    while ((m = re.exec(html))) {
+        const name = m[1].toLowerCase()
+        if (SPAN_ATTRS.includes(name)) out[name] = String(m[2] ?? m[3] ?? '').replace(/&quot;/g, '"').replace(/&#0*39;/g, "'").replace(/&amp;/g, '&')
+    }
+    return out
+}
+
+function builderSpan(html) {
+    const a = spanAttrs(html)
+    if (a['data-copy']) {
+        const code = String(a['data-copy']).trim().slice(0, 60)
+        if (!code) return '<span>'
+        const look = ['underline', 'tag', 'bold'].includes(a['data-look']) ? a['data-look'] : 'tag'
+        const end = a['data-end'] === 'hide' ? 'hide' : 'text'
+        const ok = a['data-ok'] === '0' ? '0' : '1'
+        const ends = /^\d{4}-\d{2}-\d{2}$/.test(a['data-ends'] || '') ? ` data-ends="${a['data-ends']}"` : ''
+        return `<span data-copy="${xss.escapeAttrValue(code)}" data-look="${look}" data-end="${end}" data-ok="${ok}"${ends}>`
+    }
+    return colorSpan(a) || '<span>'
+}
+
+/** onTag for filters that keep Store builder spans. */
+function spanOnTag(tag, html, options) {
+    if (tag === 'span' && !options.isClosing) return builderSpan(html)
 }
 
 // For rich-text fields: product descriptions, category/page content
@@ -76,9 +115,10 @@ const plainTextFilter = new FilterXSS({
 })
 
 const heroTitleFilter = new FilterXSS({
-    whiteList: { br: [], strong: [], em: [], b: [], i: [], u: [], span: [] },
+    whiteList: { br: [], strong: [], em: [], b: [], i: [], u: [], span: SPAN_ATTRS },
     stripIgnoreTag: true,
-    stripIgnoreTagBody: ['script', 'style']
+    stripIgnoreTagBody: ['script', 'style'],
+    onTag: spanOnTag
 })
 
 // For the Shop Builder Text block: paragraphs, lists, headings and links.
@@ -86,7 +126,7 @@ const heroTitleFilter = new FilterXSS({
 // "/path" and "#anchor" links stay in the same tab).
 const builderTextFilter = new FilterXSS({
     whiteList: {
-        p: [], br: [], strong: [], em: [], b: [], i: [], u: [], s: [], del: [], span: [],
+        p: [], br: [], strong: [], em: [], b: [], i: [], u: [], s: [], del: [], span: SPAN_ATTRS,
         ul: [], ol: [], li: [], blockquote: [], hr: [],
         h2: [], h3: [], h4: [], h5: [], h6: [],
         a: ['href', 'target', 'rel', 'title']
@@ -94,6 +134,7 @@ const builderTextFilter = new FilterXSS({
     stripIgnoreTag: true,
     stripIgnoreTagBody: ['script', 'style'],
     onTag(tag, html, options) {
+        if (tag === 'span') return spanOnTag(tag, html, options)
         if (options.isClosing || tag !== 'a') return
         const hrefMatch = html.match(/href\s*=\s*"([^"]*)"/i)
         const href = hrefMatch ? hrefMatch[1] : ''

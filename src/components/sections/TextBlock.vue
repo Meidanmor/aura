@@ -2,8 +2,8 @@
   <div
       v-if="d.text"
       class="text-block sb-text-align"
-      :class="[typographyClasses, spacingCase.class]"
-      :style="[cssVars, spacingCase.style]"
+      :class="[typographyClasses, spacingCase.class, gradient?.class]"
+      :style="[cssVars, spacingCase.style, gradient?.style]"
       v-html="localizeLinks(sanitizeBuilderHtml(d.text))"
   />
 </template>
@@ -16,6 +16,7 @@ import { resolveGlobalColor } from 'src/utils/resolve-global-color.js'
 import { brandFontVar } from 'src/utils/brand-fonts.js'
 import { asResponsive, setResponsiveVar, toCssLength, alignToText } from 'src/composables/useSectionStyle.js'
 import { textStyle } from 'src/utils/text-style.js'
+import { blockGradient } from 'src/utils/text-colors.js'
 
 const props = defineProps({
   data: { type: Object, required: true },
@@ -33,11 +34,16 @@ const cssVars = computed(() => {
   setResponsiveVar(vars, '--tb-lh', d.value.line_height)
   const color = resolveGlobalColor(d.value.text_color)
   if (color) vars['--tb-color'] = color
+  // Gradient Text: where the browser can't draw it, the text keeps the gradient's fallback colour.
+  if (gradient.value) vars['--tb-color'] = gradient.value.style['--tx-c']
   const font = brandFontVar(d.value.font, 'text')
   if (font) vars['font-family'] = font
   if (/^[1-9]00$/.test(String(d.value.font_weight ?? ''))) vars['font-weight'] = d.value.font_weight
   return vars
 })
+
+// Gradient Text (Style → Text): app.css .tx-g.
+const gradient = computed(() => blockGradient(d.value, 'text'))
 
 // Letter Spacing (per screen size) and Letter Case: the shared text-style helper.
 const spacingCase = computed(() => textStyle(d.value, { spacing: 'text_spacing', textCase: 'text_case' }))

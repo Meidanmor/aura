@@ -18,40 +18,43 @@
         <div v-if="!ready && !a.categoryOptions.length" class="filters-inner-wrap">
           <q-skeleton type="rect" class="q-mb-md" />
         </div>
-        <q-card v-else-if="a.categoryOptions.length" class="filters-inner-wrap q-pa-md q-mb-md">
+        <q-card v-else-if="categoryChoices.length" class="filters-inner-wrap q-pa-md q-mb-md">
           <div class="text-subtitle1 q-mb-sm">{{ t('Filter by Category') }}</div>
-          <q-option-group v-model="a.selectedCategory" :options="a.categoryOptions" type="checkbox" color="secondary" role="group" :aria-label="t('Filter by Category')" />
+          <q-option-group v-model="a.selectedCategory" :options="categoryChoices" type="checkbox" color="secondary" role="group" :aria-label="t('Filter by Category')">
+            <template #label="opt">{{ opt.label }}<template v-if="opt.count != null">{{ ' ' }}<bdi class="filters-count">({{ opt.count }})</bdi></template></template>
+          </q-option-group>
         </q-card>
       </template>
 
       <!-- Product attributes (taste, size…): the server loads the list with the page (older pages: after mount). -->
       <template v-if="d.show_attributes && (ready || shownAttributes.length)">
-        <q-card v-for="attr in shownAttributes" :key="attr.taxonomy" class="filters-inner-wrap q-pa-md q-mb-md">
+        <q-card v-for="attr in attributeLists" :key="attr.taxonomy" class="filters-inner-wrap q-pa-md q-mb-md">
           <div class="text-subtitle1 q-mb-sm">{{ attr.name }}</div>
           <div v-if="d.attributes_style === 'chips'" class="filters-chips" role="group" :aria-label="attr.name">
             <button
-                v-for="term in termsOf(attr)"
+                v-for="term in attr.choices"
                 :key="term.value"
                 type="button"
                 class="filters-chip"
-                :disabled="term.disable"
                 :class="{ 'is-on': isOn(attr.taxonomy, term.value) }"
                 :aria-pressed="isOn(attr.taxonomy, term.value) ? 'true' : 'false'"
                 @click="toggle(attr.taxonomy, term.value)"
-            >{{ term.label }}</button>
+            >{{ term.label }}<template v-if="term.count != null">{{ ' ' }}<bdi class="filters-count">({{ term.count }})</bdi></template></button>
           </div>
           <q-option-group
               v-else
               :model-value="a.selectedAttributes[attr.taxonomy] || []"
-              :options="termsOf(attr)"
+              :options="attr.choices"
               type="checkbox"
               color="secondary"
               @update:model-value="(v) => setTerms(attr.taxonomy, v)"
-          />
+          >
+            <template #label="opt">{{ opt.label }}<template v-if="opt.count != null">{{ ' ' }}<bdi class="filters-count">({{ opt.count }})</bdi></template></template>
+          </q-option-group>
         </q-card>
       </template>
 
-      <PriceFilterCard v-if="d.show_price !== false" v-model="a.priceRange" :min="a.priceMin" :max="a.priceMax" @change="a.onPriceChange" />
+      <PriceFilterCard v-if="d.show_price !== false && !(a.priceMin != null && a.priceMax != null && Number(a.priceMax) <= Number(a.priceMin))" v-model="a.priceRange" :min="a.priceMin" :max="a.priceMax" @change="a.onPriceChange" />
 
       <q-card v-if="d.show_stock" class="filters-inner-wrap q-pa-md q-mb-md">
         <q-toggle v-model="a.inStock" :label="t('In stock only')" color="secondary" />
@@ -120,18 +123,22 @@ const ready = ref(false)
 onMounted(() => {
   ready.value = true
   if (d.value.show_attributes) a?.loadAttributeOptions?.()
-  if (d.value.show_attributes && d.value.show_counts) a?.loadAttributeCounts?.()
 })
-// "Show how many products each choice has": Blue (4), for the other filters chosen. A choice
-// with no products is greyed out (unless it's chosen: it can still be taken off).
-function termsOf(attr) {
-  const counts = d.value.show_counts ? a?.attributeCounts : null
-  if (!counts) return attr.terms
-  return attr.terms.map((term) => {
-    const n = counts[term.value] || 0
-    return { ...term, label: `${term.label} (${n})`, disable: !n && !isOn(attr.taxonomy, term.value) }
-  })
+// The page's numbers for the list on screen (they come with the page, so the server and the
+// browser draw the same choices). A choice with no products here is left out, unless it's chosen
+// (it can still be taken off); "Show how many products each choice has" adds the number: Blue (4).
+// No numbers from the store: every choice shows, as before.
+function withCounts(list, counts, chosen) {
+  if (!counts) return list
+  const show = !!d.value.show_counts
+  return list
+    .filter((o) => (counts[o.value] || 0) > 0 || chosen(o.value))
+    .map((o) => (show ? { ...o, count: counts[o.value] || 0 } : o))
 }
+const categoryChoices = computed(() => withCounts(a?.categoryOptions || [], a?.categoryCounts, (id) => (a.selectedCategory || []).includes(id)))
+const attributeLists = computed(() => shownAttributes.value
+  .map((attr) => ({ ...attr, choices: withCounts(attr.terms, a?.attributeCounts, (id) => isOn(attr.taxonomy, id)) }))
+  .filter((attr) => attr.choices.length))
 // Content → Filter By These Details: some attributes, in that order (empty: all of them).
 // Phones: drag down to close, Clear, and "Show N products" (the list follows the filters as they change).
 const drag = useSheetDrag(() => { if (a) a.filtersOpen = false })
@@ -180,6 +187,7 @@ const shownAttributes = computed(() => {
 .filters-chip:hover { border-color: currentColor; }
 .filters-chip:disabled { opacity: .4; cursor: default; border-color: rgba(0, 0, 0, .18); border-color: color-mix(in srgb, currentColor 18%, transparent); }
 .filters-chip.is-on { background: var(--q-secondary); border-color: var(--q-secondary); color: var(--q-primary); }
+.filters-count { opacity: .65; font-weight: 400; unicode-bidi: isolate; }
 
 /* Computers: the box is as tall as its filters (a fixed height cut them off
    behind a hidden scrollbar and caught the mouse wheel). The scroll area is

@@ -18,7 +18,7 @@ import ErrorNotFound from "pages/ErrorNotFound.vue";
 
 defineOptions({ preFetch: createArchivePreFetch('category') })
 
-const { selectedAttributes, inStock, attributeOptions, loadAttributeOptions,
+const { selectedAttributes, inStock, attributeOptions, loadAttributeOptions, attributeCounts, categoryCounts, loadAttributeCounts,
   search, selectedCategoryOBJ, currentPage, sortBy, filtersOpen,
   priceMin, priceMax, priceRange, isHydrated,
   paginatedProducts, totalPages, totalProducts,
@@ -34,6 +34,7 @@ provide('productArchive', reactive({
   mode: 'category', search, selectedCategory: [], selectedCategoryOBJ, safeCategoryName, currentPage, sortBy, filtersOpen,
   priceMin, priceMax, priceRange, isHydrated, categoryOptions: [], paginatedProducts, totalPages, totalProducts,
   sortOptions, onPriceChange, scrollToTop, productsStore: markRaw(productsStore), shopSettings,
-  selectedAttributes, inStock, attributeOptions, loadAttributeOptions, grid, loadingMore, loadMore,
+  selectedAttributes, inStock, attributeOptions, loadAttributeOptions, attributeCounts, categoryCounts, loadAttributeCounts,
+  grid, loadingMore, loadMore,
 }))
 </script>

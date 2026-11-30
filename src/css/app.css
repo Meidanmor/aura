@@ -384,6 +384,10 @@ body section {
 .sb-first-in:not([data-anim]) > .sb-inner > .sb-block:nth-child(3) { animation-delay: .24s; }
 .sb-first-in:not([data-anim]) > .sb-inner > .sb-block:nth-child(n+4) { animation-delay: .36s; }
 @keyframes sb-first-in { from { opacity: .01; translate: 0 14px; } to { opacity: 1; translate: none; } }
+/* The dashboard's "Here's your store" frame (render.js): nothing moves while the dashboard's cover is still up;
+   when the class goes (config-loader.js), every animation starts from its beginning. Without scripts the page
+   simply shows still. */
+html.qwoo-reveal-wait main *, html.qwoo-reveal-wait main *::before, html.qwoo-reveal-wait main *::after { animation: none !important; }
 @media (prefers-reduced-motion: reduce) {
     .sb-first-in > .sb-inner > .sb-block { animation: none !important; }
     [data-anim] { opacity: 1 !important; transform: none !important; animation: none !important; }
@@ -1613,4 +1617,33 @@ picture.pic { display: contents; }
 .q-menu {
   background: var(--q-primary, #fff);
   color: var(--q-secondary, inherit);
+}
+
+/* Coloured and gradient text (src/utils/text-colors.js, 2026-11-30): words in a heading or a text, or a whole
+   title / Text block. --tx-c is the solid colour (and the gradient's fallback), --tx-g the gradient, --tx-gr the
+   same gradient mirrored for right-to-left pages. The text turns see-through only where the browser can clip the
+   gradient to the letters; anywhere else it stays in the fallback colour. */
+.tx-c { color: var(--tx-c); }
+.tx-g { color: var(--tx-c); --tx-gi: var(--tx-g); }
+[dir="rtl"] .tx-g { --tx-gi: var(--tx-gr, var(--tx-g)); }
+@supports ((background-clip: text) or (-webkit-background-clip: text)) {
+  .tx-g {
+    background-image: var(--tx-gi);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+    color: transparent !important;
+  }
+  /* Links and underlines inside keep a visible line; selected text shows in the solid colour. */
+  .tx-g :is(a, u, s, del) { text-decoration-color: var(--tx-c); }
+  .tx-g::selection, .tx-g ::selection { color: var(--tx-c); }
+  /* "Words one by one": each word moves on its own layer, so each word carries the gradient itself. */
+  .tx-g:has(.sb-w) { background-image: none; }
+  .tx-g .sb-w { background-image: var(--tx-gi); -webkit-background-clip: text; background-clip: text; }
+}
+/* The accessibility tool's high contrast and Windows' contrast themes: plain solid text, never clipped. */
+html:is(.a11y-cl, .a11y-cd) #q-app :is(.tx-g, .tx-g *) { -webkit-background-clip: border-box !important; background-clip: border-box !important; background-image: none !important; }
+@media (forced-colors: active) {
+  .tx-g, .tx-g * { color: CanvasText !important; background-image: none !important; -webkit-background-clip: border-box !important; background-clip: border-box !important; }
 }

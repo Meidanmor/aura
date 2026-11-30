@@ -214,6 +214,27 @@ export function archiveGrid(sections, path = '') {
  * A Filters block on these sections that shows product attributes (Taste, Size…): the server then
  * loads the attribute list with the products, so the filters are in the first HTML (2026-11-20).
  */
+/**
+ * What the page's Filters block lists, so its numbers come with the page: { attributes, categories }
+ * (categories: All products only; the block's "Categories" is on unless turned off).
+ */
+export function archiveFilterLists(sections, mode) {
+  const out = { attributes: false, categories: false }
+  const on = (v) => !!v && v !== 'false'
+  const walk = (nodes) => {
+    for (const n of nodes || []) {
+      if (!n || typeof n !== 'object') continue
+      if (n.type === 'archive_filters' && n.enabled !== false && n.enabled !== 'false') {
+        if (on(n.data?.show_attributes)) out.attributes = true
+        if (mode === 'shop' && n.data?.show_categories !== false && n.data?.show_categories !== 'false') out.categories = true
+      }
+      if (Array.isArray(n.blocks)) walk(n.blocks)
+    }
+  }
+  walk(sections)
+  return out
+}
+
 export function archiveWantsAttributes(sections) {
   let found = false
   const on = (v) => !!v && v !== 'false'

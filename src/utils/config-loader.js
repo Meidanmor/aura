@@ -81,6 +81,20 @@ export function isRevealPreview() {
   return q.get('qwoo_view') === '1' && q.get('qwoo_reveal') === '1'
 }
 
+const revealWaiting = []
+/** Runs `fn` now, or in the "Here's your store" frame once the dashboard has lifted its cover (html.qwoo-reveal-wait, render.js). */
+export function whenRevealShown(fn) {
+  if (import.meta.env.SSR || typeof document === 'undefined' || !document.documentElement.classList.contains('qwoo-reveal-wait')) { fn(); return }
+  revealWaiting.push(fn)
+}
+function revealShown() {
+  if (!document.documentElement.classList.contains('qwoo-reveal-wait')) return
+  document.documentElement.classList.remove('qwoo-reveal-wait')
+  for (const fn of revealWaiting.splice(0)) fn()
+}
+// Never longer than a few seconds, whatever happens to the messages.
+if (!import.meta.env.SSR && typeof document !== 'undefined' && document.documentElement.classList.contains('qwoo-reveal-wait')) setTimeout(revealShown, 7000)
+
 /** `url` (a path or a same-origin address) with the reveal frame's params added; unchanged outside it. */
 export function keepPreviewParams(url) {
   if (import.meta.env.SSR || !isRevealPreview()) return url
@@ -278,7 +292,14 @@ function installEditorFocus(trustedOrigin) {
       window.location.assign(keepPreviewParams(url.href))
     }, true)
     // Tell the dashboard which page shows, for its page list.
-    if (reveal) window.parent.postMessage({ source: 'qwoo-frontend', type: 'reveal_page', path: window.location.pathname }, trustedOrigin)
+    if (reveal) {
+      // Animations wait for the dashboard's cover to lift (reveal_shown); never longer than a few seconds.
+      window.addEventListener('message', (e) => {
+        if (e.source === window.parent && e.origin === trustedOrigin && e.data?.type === 'reveal_shown') revealShown()
+      })
+      setTimeout(revealShown, 6000)
+      window.parent.postMessage({ source: 'qwoo-frontend', type: 'reveal_page', path: window.location.pathname }, trustedOrigin)
+    } else revealShown()
     installChangeMarks(trustedOrigin)
     return
   }

@@ -7,7 +7,7 @@
         :class="titleText.class"
         :style="[titleStyle, titleText.style]"
     >
-      <span v-html="titleHtml" />
+      <span :class="titleGradient?.class" :style="titleGradient?.style" v-html="titleHtml" />
     </component>
     <p
         v-if="d.subtitle"
@@ -25,6 +25,7 @@ import { sanitizeSectionText } from 'src/utils/sanitizeSectionText.js'
 import { resolveGlobalColor } from 'src/utils/resolve-global-color.js'
 import { brandFontVar } from 'src/utils/brand-fonts.js'
 import { textStyle } from 'src/utils/text-style.js'
+import { blockGradient } from 'src/utils/text-colors.js'
 import { asResponsive, setResponsiveVar, toCssLength, alignToText } from 'src/composables/useSectionStyle.js'
 
 const TAGS = new Set(['h1', 'h2', 'h3', 'h4', 'h5', 'h6'])
@@ -70,6 +71,9 @@ const sizeClasses = computed(() => {
 // Line height, letter spacing and case (font, size, weight and colour are set below).
 const titleText = computed(() => textStyle(d.value, { lh: 'title_line_height', spacing: 'title_spacing', textCase: 'title_case' }))
 const subtitleText = computed(() => textStyle(d.value, { lh: 'subtitle_line_height', spacing: 'subtitle_spacing', textCase: 'subtitle_case' }))
+
+// Gradient Text (Style → Title): the solid fallback colour where the browser can't draw it (app.css .tx-g).
+const titleGradient = computed(() => blockGradient(d.value, 'title'))
 
 const titleStyle = computed(() => ({
   color: resolveGlobalColor(d.value.title_color) || undefined,

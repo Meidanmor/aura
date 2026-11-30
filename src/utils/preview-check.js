@@ -36,6 +36,26 @@ function parseColor(s) {
   if (m[4]?.endsWith('%')) a /= 100
   return [+m[1], +m[2], +m[3], a]
 }
+/** A colour as written in a CSS variable: #rgb / #rrggbb / #rrggbbaa or rgb()/rgba(). */
+function anyColor(s) {
+  const v = String(s || '').trim()
+  const h = /^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(v)
+  if (!h) return parseColor(v)
+  const x = h[1].length === 3 ? [...h[1]].map((c) => c + c).join('') : h[1]
+  return [parseInt(x.slice(0, 2), 16), parseInt(x.slice(2, 4), 16), parseInt(x.slice(4, 6), 16), x.length === 8 ? parseInt(x.slice(6), 16) / 255 : 1]
+}
+/**
+ * Gradient text (app.css .tx-g) is drawn see-through with the gradient behind it: judged by its fallback colour and
+ * every colour of its gradient, the worst one counts.
+ */
+function gradientColors(el) {
+  const g = el.closest('.tx-g')
+  if (!g) return null
+  const cs = getComputedStyle(g)
+  const list = [cs.getPropertyValue('--tx-c'), ...(cs.getPropertyValue('--tx-gi').match(/#[0-9a-f]{3,8}\b|rgba?\([^)]*\)/gi) || [])]
+  const out = list.map(anyColor).filter(Boolean)
+  return out.length ? out : null
+}
 const over = (top, under) => {
   const a = top[3]
   return [top[0] * a + under[0] * (1 - a), top[1] * a + under[1] * (1 - a), top[2] * a + under[2] * (1 - a), 1]
@@ -251,8 +271,9 @@ function checkContrast(root, budget) {
     const rect = visible(el)
     if (!rect) continue
     const cs = getComputedStyle(el)
-    const fgRaw = parseColor(cs.color)
-    if (!fgRaw || fgRaw[3] === 0) continue
+    let fgs = [parseColor(cs.color)]
+    if (!fgs[0] || fgs[0][3] === 0) fgs = gradientColors(el)
+    if (!fgs) continue
     const layers = layersUnder(el, rect)
     const found = backgrounds(layers)
     if (!found) continue
@@ -260,8 +281,12 @@ function checkContrast(root, budget) {
     const large = size >= 24 || (size >= 18.66 && parseInt(cs.fontWeight, 10) >= 700)
     const need = large ? 3 : 4.5
     // A picture: judged where most of the text sits (the 25th worst of the samples), not the single worst pixel.
-    const ratios = found.bgs.map((bg) => ({ r: ratio(over(fgRaw, bg), bg), bg })).sort((a, b) => a.r - b.r)
-    const pick = ratios[Math.min(ratios.length - 1, Math.floor(ratios.length * (found.picture ? 0.25 : 0)))]
+    let pick = null, fgRaw = fgs[0]
+    for (const fg of fgs) {
+      const ratios = found.bgs.map((bg) => ({ r: ratio(over(fg, bg), bg), bg })).sort((a, b) => a.r - b.r)
+      const p = ratios[Math.min(ratios.length - 1, Math.floor(ratios.length * (found.picture ? 0.25 : 0)))]
+      if (!pick || p.r < pick.r) { pick = p; fgRaw = fg }
+    }
     if (pick.r >= need) continue
     out.push({
       ids: idsOf(el),

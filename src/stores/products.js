@@ -314,25 +314,27 @@ export async function fetchAttributeOptions(ssrContext = null) {
 }
 
 /**
- * Filters → "Show how many products each choice has": for each attribute value, how many
- * products the shopper would see with it, given the other filters chosen (the same filters
- * as the grid; an attribute's own choice doesn't narrow its own list). { termId: count },
- * or null when the store can't say. Browser only.
+ * The Filters block's numbers: how many products of the list on screen each choice has, given the
+ * other filters chosen (the same filters as the grid). An attribute's own choice doesn't narrow its
+ * own list, and the categories (All products only) are counted without the categories chosen, so
+ * other choices keep their numbers. Choices with 0 are hidden; with "Show how many products each
+ * choice has" the numbers show. { attributes: { termId: n } | null, categories: { catId: n } | null }
+ * (null: the store can't say, everything stays shown). Asked by the server with the page, and by
+ * the browser when the filters change.
  */
-export async function fetchAttributeCounts(ctx = {}, taxonomies = []) {
-  if (!taxonomies.length) return {}
-  try {
-    const { min_amount, max_amount, category, search, attributes } = ctx
-    const rules = ctx.rules || null
-    const in_stock = !!ctx.in_stock || !!rules?.inStock
-    const attrFilters = Object.entries(attributes || {}).filter(([, ids]) => Array.isArray(ids) && ids.length)
-    const hasMin = min_amount != null && !isNaN(min_amount)
-    const hasMax = max_amount != null && !isNaN(max_amount)
-    const scale = (hasMin || hasMax) ? 10 ** await priceMinorUnit(null) : 1
+export async function fetchFilterCounts(ctx = {}, taxonomies = [], withCategories = false, ssrContext = null) {
+  const { min_amount, max_amount, category, search, attributes } = ctx
+  const rules = ctx.rules || null
+  const in_stock = !!ctx.in_stock || !!rules?.inStock
+  const attrFilters = Object.entries(attributes || {}).filter(([, ids]) => Array.isArray(ids) && ids.length)
+  const hasMin = min_amount != null && !isNaN(min_amount)
+  const hasMax = max_amount != null && !isNaN(max_amount)
+  const scale = (hasMin || hasMax) ? 10 ** await priceMinorUnit(ssrContext) : 1
+  const base = (withCategory) => {
     const query = new URLSearchParams()
     if (hasMin) query.append('min_price', Math.floor(Number(min_amount) * scale))
     if (hasMax) query.append('max_price', Math.ceil(Number(max_amount) * scale))
-    if (category) query.append('category', category)
+    if (withCategory && category) query.append('category', category)
     if (search) query.append('search', search)
     attrFilters.forEach(([tax, ids], i) => {
       query.append(`attributes[${i}][attribute]`, tax)
@@ -342,20 +344,33 @@ export async function fetchAttributeCounts(ctx = {}, taxonomies = []) {
     if (attrFilters.length > 1) query.append('attribute_relation', 'and')
     if (in_stock) query.append('stock_status[]', 'instock')
     for (const [k, v] of Object.entries(rules?.params || {})) query.append(k, v)
-    taxonomies.forEach((tax, i) => {
-      query.append(`calculate_attribute_counts[${i}][taxonomy]`, tax)
-      query.append(`calculate_attribute_counts[${i}][query_type]`, 'or')
-    })
-    const res = await fetch(`${storeApiBase(null)}/products/collection-data?${query.toString()}`)
-    if (!res.ok) return null
-    const data = await res.json()
-    if (!Array.isArray(data?.attribute_counts)) return null
-    const out = {}
-    for (const row of data.attribute_counts) out[Number(row.term)] = Number(row.count) || 0
-    return out
-  } catch {
-    return null
+    return query
   }
+  const ask = async (query, key) => {
+    try {
+      const res = await fetch(`${storeApiBase(ssrContext)}/products/collection-data?${query.toString()}`)
+      if (!res.ok) return null
+      const rows = (await res.json())?.[key]
+      if (!Array.isArray(rows)) return null // an older WooCommerce: no numbers, nothing hidden
+      const out = {}
+      for (const row of rows) out[Number(row.term)] = Number(row.count) || 0
+      return out
+    } catch {
+      return null
+    }
+  }
+  const attrQuery = taxonomies.length ? base(true) : null
+  taxonomies.forEach((tax, i) => {
+    attrQuery.append(`calculate_attribute_counts[${i}][taxonomy]`, tax)
+    attrQuery.append(`calculate_attribute_counts[${i}][query_type]`, 'or')
+  })
+  const catQuery = withCategories ? base(false) : null
+  catQuery?.append('calculate_taxonomy_counts[]', 'product_cat')
+  const [attrs, cats] = await Promise.all([
+    attrQuery ? ask(attrQuery, 'attribute_counts') : null,
+    catQuery ? ask(catQuery, 'taxonomy_counts') : null,
+  ])
+  return { attributes: attrs, categories: cats }
 }
 
 // --- core fetchers ---
@@ -756,7 +771,7 @@ export default {
   preFetchProducts,
   fetchProductPages,
   fetchAttributeOptions,
-  fetchAttributeCounts,
+  fetchFilterCounts,
   fetchProductsIfNeeded,
   getById,
   fetchById,

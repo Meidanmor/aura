@@ -14,7 +14,7 @@
  * In the Store builder's live preview, changing an animation or its delay
  * plays it again at once, so the owner sees what they picked.
  */
-import { isEditorMode } from './config-loader.js'
+import { isEditorMode, whenRevealShown } from './config-loader.js'
 
 const NAMES = new Set(['fade_up', 'fade', 'zoom_in', 'reveal', 'slide_start', 'slide_end', 'blur_in', 'flip', 'words'])
 const observers = {}
@@ -72,7 +72,8 @@ function getObserver(tall) {
       io.unobserve(entry.target)
       play(entry.target)
     }
-  }, tall ? { rootMargin: '0px 0px -15% 0px', threshold: 0 } : { rootMargin: '0px 0px -8% 0px', threshold: 0.12 })
+  // Starts as soon as the block comes in (gchlim run 3: a late start left a long empty gap under the hero).
+  }, tall ? { rootMargin: '0px 0px -6% 0px', threshold: 0 } : { rootMargin: '0px 0px -2% 0px', threshold: 0 })
   return (observers[key] = io)
 }
 
@@ -151,8 +152,8 @@ export function playDrawer(root) {
 export const vEntrance = {
   mounted(el, binding) {
     if (!binding.value) return
-    // After the page has laid out, so positions are real.
-    requestAnimationFrame(() => start(el, nameOf(binding.value)))
+    // After the page has laid out, so positions are real (and in the "Here's your store" frame, once its cover lifts).
+    whenRevealShown(() => requestAnimationFrame(() => start(el, nameOf(binding.value))))
   },
   updated(el, binding) {
     if (binding.value === binding.oldValue || !isEditorMode()) return

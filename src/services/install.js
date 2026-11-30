@@ -16,6 +16,10 @@ import { getPushConfig } from 'src/services/push/shared.js'
 const DISMISS_KEY = 'qwoo_install_later'
 const VISITS_KEY = 'qwoo_visits'
 const SESSION_KEY = 'qwoo_visit_counted'
+const LAST_SEEN_KEY = 'qwoo_last_seen'
+// A new visit = 30 minutes with no activity (Android opens every link in a new tab, a new
+// browser session, so counting sessions asked on the second page; owner, 2026-11-30).
+const VISIT_GAP = 30 * 60 * 1000
 const GIFT_KEY = 'qwoo_install_gift_seen'
 const PUSH_GIFT_KEY = 'qwoo_push_gift_seen'
 const LATER_DAYS = 30
@@ -76,7 +80,7 @@ export function canInstall() {
   return false
 }
 
-/** The visits on this device, counting one per browser session. */
+/** The visits on this device: one after 30 minutes with no activity (else one per browser session). */
 export function visits() {
   return Number(read(VISITS_KEY)) || 0
 }
@@ -135,6 +139,46 @@ export const giftSeen = {
   markPush: () => write(PUSH_GIFT_KEY, '1'),
 }
 
+/** Marks this moment as activity; false when localStorage can't be used. */
+function markSeen() {
+  try {
+    localStorage.setItem(LAST_SEEN_KEY, String(Date.now()))
+    return true
+  } catch {
+    return false
+  }
+}
+
+function countVisit() {
+  let last = null
+  let stored = false
+  try {
+    last = Number(localStorage.getItem(LAST_SEEN_KEY)) || 0
+    stored = true
+  } catch { /* blocked */ }
+  if (stored && markSeen()) {
+    if (!last || Date.now() - last >= VISIT_GAP) write(VISITS_KEY, String(visits() + 1))
+    // Activity keeps the visit going: written at most once a minute, and when the page is left.
+    let lastWrite = Date.now()
+    const touch = () => {
+      if (Date.now() - lastWrite < 60000) return
+      lastWrite = Date.now()
+      markSeen()
+    }
+    for (const ev of ['pointerdown', 'keydown', 'scroll']) window.addEventListener(ev, touch, { passive: true, capture: true })
+    window.addEventListener('pagehide', markSeen)
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') markSeen() })
+    return
+  }
+  // No localStorage: one visit per browser session, as before.
+  try {
+    if (!sessionStorage.getItem(SESSION_KEY)) {
+      sessionStorage.setItem(SESSION_KEY, '1')
+      write(VISITS_KEY, String(visits() + 1))
+    }
+  } catch { /* ignore */ }
+}
+
 let started = false
 /** Once, from MainLayout's first paint: visit count, the install prompt, the "open in Safari" mark. */
 export function initInstall() {
@@ -142,12 +186,7 @@ export function initInstall() {
   started = true
   install.installed = isStandalone()
   install.later = Number(read(DISMISS_KEY)) > Date.now()
-  try {
-    if (!sessionStorage.getItem(SESSION_KEY)) {
-      sessionStorage.setItem(SESSION_KEY, '1')
-      write(VISITS_KEY, String(visits() + 1))
-    }
-  } catch { /* ignore */ }
+  countVisit()
   // Chrome offers its install window early, often before the app starts: a tiny script in the
   // page head (render.js) keeps it in window.__qwooInstallPrompt. Later offers come here.
   if (window.__qwooInstallPrompt) install.prompt = window.__qwooInstallPrompt
