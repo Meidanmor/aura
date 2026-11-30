@@ -60,7 +60,9 @@ export function useCartSummary(cartOf = () => cart) {
     const shippingOptions = computed(() => {
         const rates = displayCart.value?.shipping_rates?.[0]?.shipping_rates || []
         return rates.map(rate => ({
-            label: `${rate.name} – ${formatCurrency(rate.price)}`,
+            // Name and price each in its own direction island (2026-11-30): a name mixing English and
+            // Hebrew pulled the price into the Hebrew run ("Standard delivery₪30 – משלוח עד הבית").
+            label: `⁨${String(rate.name || '').trim()}⁩ – ⁦${formatCurrency(rate.price)}⁩`,
             value: rate.rate_id,
             // Local pickup's address (Settings → Shipping in the dashboard).
             address: (rate.meta_data || []).find(m => m.key === 'qwoo_pickup_address')?.value || '',

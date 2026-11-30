@@ -348,6 +348,8 @@ watch(consentBarOpen, (open) => {
 const notificationSoftAskVisible = computed(() =>
     pushKeyReady.value && supported.value && permission.value === 'default' && showNotificationSoftAsk.value
     && !isQuietPage(route.path) && !consentBarOpen.value && consentSettled.value
+    // Never over the cart drawer (it shows once the drawer closes).
+    && drawers.state.open !== 'cart'
 )
 // The owner's test link (dashboard → Notifications): /?qwoo_push_owner={code} offers to connect this device.
 const ownerCode = ref('')

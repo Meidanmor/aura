@@ -254,6 +254,14 @@ function installEditorFocus(trustedOrigin) {
   const viewOnly = new URLSearchParams(window.location.search).get('qwoo_view') === '1'
   if (viewOnly) {
     const reveal = isRevealPreview()
+    // The preview of an AI change (not "Here's your store"): the floating buttons (contact, cookie, accessibility,
+    // Help) covered the hero's button the change is about (owner's video 2026-11-29); they aren't part of it.
+    if (!reveal) {
+      const dockOff = document.createElement('style')
+      dockOff.id = 'qwoo-view-no-dock'
+      dockOff.textContent = '.a11y-fab, .qwoo-contact-btn-wrap, .qwoo-contact-options, .help-fab-at, .ckb-fab, .dock-back { display: none !important; }'
+      document.head.appendChild(dockOff)
+    }
     document.addEventListener('click', (e) => {
       const a = e.target.closest?.('a[href]')
       if (!a) return
