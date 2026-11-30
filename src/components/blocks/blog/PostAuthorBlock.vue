@@ -5,7 +5,7 @@
     </component>
     <div class="post-author-text">
       <p class="post-author-name" :class="nameText.class" :style="nameText.style">
-        <span v-if="prefix">{{ prefix }} </span>
+        <span v-if="prefix">{{ prefix + ' ' }}</span>
         <router-link v-if="href" :to="href">{{ author.name }}</router-link>
         <span v-else>{{ author.name }}</span>
       </p>

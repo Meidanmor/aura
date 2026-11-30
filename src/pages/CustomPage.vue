@@ -49,6 +49,15 @@ export async function homePageOf(origin = '') {
   return page?.sections ? page : null
 }
 
+/**
+ * /shop is where shoppers (and AI answers) guess the shop is; ours is /products. With no owner page at /shop,
+ * send it there (same language, query kept) instead of a 404 (2026-11-30).
+ */
+export function shopAlias(route) {
+  if (plain(route.params.pagePath || '') !== 'shop') return null
+  return { name: String(route.name || 'custom-page').replace('custom-page', 'products'), query: route.query }
+}
+
 /** The published page at an address, or null. */
 export async function pageAt(path, origin = '') {
   const list = await loadPageConfig('pages', false, origin)
@@ -84,6 +93,11 @@ defineOptions({
     // The owner moved the page: send visitors and search engines to its new address.
     if (!page && seo.redirect) {
       redirect(seo.redirect, 301)
+      return
+    }
+    const shop = !page && shopAlias(currentRoute)
+    if (shop) {
+      redirect(shop, 301)
       return
     }
     if (ssrContext) {
@@ -127,6 +141,8 @@ async function load(path) {
   }
   const answer = await seo
   if (answer.redirect) return router.replace(answer.redirect)
+  const shop = shopAlias(route)
+  if (shop) return router.replace(shop)
   page.value = null
   notFound.value = !isEditorMode()
   seoData.value = answer

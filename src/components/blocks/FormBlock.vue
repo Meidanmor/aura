@@ -320,7 +320,9 @@ const cssVars = computed(() => {
   // Forms saved before this option existed fall back to Secondary.
   const accent = resolveGlobalColor('accent_color' in d.value ? d.value.accent_color : 'global:secondary')
   if (accent) {
-    vars['--q-primary'] = accent
+    // "global:primary" resolves to var(--q-primary): setting --q-primary to itself is a cycle, which makes the
+    // variable invalid inside the form (labels, field lines and the button lost their colours, 2026-11-30).
+    if (accent.replace(/\s+/g, '') !== 'var(--q-primary)') vars['--q-primary'] = accent
     vars['--qf-focus'] = accent // focused field line + label (app.css)
   }
   return vars

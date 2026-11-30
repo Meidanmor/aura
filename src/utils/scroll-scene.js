@@ -197,6 +197,9 @@ class Scene {
       this.drift = Math.max(6, Math.min(48, gap * 0.9))
       this.items = [...this.inner.querySelectorAll(':scope > .sb-block[data-sc-speed]')].map((n) => ({ el: n, speed: n.dataset.scSpeed, center: n.offsetLeft + n.offsetWidth / 2 }))
       this.innerLeft = this.inner.offsetLeft
+      // Cards pushed sideways by transforms count as off-screen for lazy loading, so their pictures started only as
+      // they slid in (empty dark cards, 2026-11-30). The row is in view now: load them all.
+      if (!fits) for (const img of this.inner.querySelectorAll('img[loading="lazy"]:not([aria-hidden="true"])')) img.loading = 'eager'
       this.watch(this.inner)
     } else {
       const len = Math.min(8, Math.max(1, Number(c.length) || 3)) * (phone && c.phone === 'simple' ? 0.7 : 1)

@@ -97,7 +97,7 @@ function measure() {
     const cs = getComputedStyle(el)
     if (!r.width || !r.height || cs.visibility === 'hidden' || cs.display === 'none') continue
     if (r.bottom < window.innerHeight - 160) continue
-    const up = window.innerHeight - r.top + 8
+    const up = window.innerHeight - r.top + 14
     if (r.width > window.innerWidth * 0.6) {
       lift.left = Math.max(lift.left, up)
       lift.right = Math.max(lift.right, up)
@@ -148,6 +148,13 @@ export function initDock() {
   // The cookie banner, Add to home screen and a floating Add To Cart bar come and go.
   setInterval(() => { measure(); layoutDock() }, 1000)
   window.addEventListener('resize', () => { measure(); layoutDock() })
+}
+
+/** Something the buttons move away from (Add to home screen card…) just showed or went: place them now, not on the next second. */
+export function dockRefresh() {
+  if (!started) return
+  measure()
+  layoutDock()
 }
 
 /** A button says it's there (or gone). */

@@ -14,7 +14,8 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { dockRefresh } from 'src/utils/floating-dock.js'
 import { device, install, later, mayAsk, startInstall } from 'src/services/install.js'
 import { getPushConfig } from 'src/services/push/shared.js'
 import { t } from 'src/i18n/index.js'
@@ -46,6 +47,8 @@ onMounted(async () => {
 })
 
 const shown = computed(() => ok.value && props.allowed && !install.later && !install.installed && !install.guide)
+// The floating buttons move above the card the moment it shows or goes (their own check runs once a second).
+watch(shown, () => nextTick(dockRefresh))
 const name = computed(() => storeName() || t('the store'))
 
 const title = computed(() => {

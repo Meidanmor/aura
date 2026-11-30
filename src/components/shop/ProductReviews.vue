@@ -41,7 +41,7 @@
           </div>
           <p class="review-text">{{ r.text }}</p>
           <p class="text-caption review-meta">
-            {{ r.author }} · {{ formatDate(r.date) }}<span v-if="r.verified" class="review-verified"> {{ t('· ✓ Verified buyer') }}</span>
+            {{ r.author }} · {{ formatDate(r.date) }}<span v-if="r.verified" class="review-verified">{{ ' ' + t('· ✓ Verified buyer') }}</span>
           </p>
           <div v-if="r.reply" class="review-reply">
             <b class="text-caption">{{ t('Reply from the store') }}</b>

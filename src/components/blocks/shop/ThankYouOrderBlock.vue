@@ -43,8 +43,8 @@
           <q-separator class="q-my-sm"/>
           <div><strong>{{ t('Order Number:') }}</strong> {{ order.id }}</div>
 
-          <div v-if="order.totals.total_items === 0 || order.totals.total_items !== order.totals.subtotal"><strong>{{ t('Subtotal:') }}</strong>
-            <span style="text-decoration:line-through;">{{ money(order.totals.subtotal, totalsUnit) }} </span>
+          <div v-if="order.totals.total_items === 0 || order.totals.total_items !== order.totals.subtotal"><strong>{{ t('Subtotal:') + ' ' }}</strong>
+            <span style="text-decoration:line-through;">{{ money(order.totals.subtotal, totalsUnit) }}</span>{{ ' ' }}
             {{ money(order.totals.total_items, totalsUnit) }}
           </div>
           <div v-else><strong>{{ t('Subtotal:') }}</strong> {{ money(order.totals.subtotal, totalsUnit) }}</div>

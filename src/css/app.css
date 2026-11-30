@@ -26,6 +26,9 @@
 html, body {
     touch-action: pan-y;
 }
+/* Nothing makes the page wider than the screen (an Image block waiting for its slide-in sat 56px past the
+   edge: 375 → 415px on phones, 2026-11-30). clip, not hidden: no scroll box, so sticky pins keep working. */
+#q-app { overflow-x: clip; }
 /*
  * Quasar writes white text on its colour classes (q-btn / q-chip color="secondary" = bg-secondary
  * text-white). A store whose colour is light (the ink colour of a dark store) got white on cream:
