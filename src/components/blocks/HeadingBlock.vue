@@ -22,6 +22,7 @@
 <script setup>
 import { computed } from 'vue'
 import { sanitizeSectionText } from 'src/utils/sanitizeSectionText.js'
+import { keepHyphenHtml } from 'src/utils/keep-hyphen.js'
 import { resolveGlobalColor } from 'src/utils/resolve-global-color.js'
 import { brandFontVar } from 'src/utils/brand-fonts.js'
 import { textStyle } from 'src/utils/text-style.js'
@@ -43,7 +44,7 @@ const tag = computed(() => (TAGS.has(d.value.tag) ? d.value.tag : 'h2'))
  * app.css. Done here, in the HTML itself, so the server's page and the browser's are the same.
  */
 const titleHtml = computed(() => {
-  const html = sanitizeSectionText(d.value.title)
+  const html = keepHyphenHtml(sanitizeSectionText(d.value.title))
   if (props.data.style?.animation !== 'words') return html
   let i = 0
   return String(html).split(/(<[^>]+>)/).map((part) => (part.startsWith('<') ? part : part.replace(/[^\s<>]+/g, (w) => `<span class="sb-w" style="--wi:${i++}">${w}</span>`))).join('')

@@ -1,6 +1,7 @@
 <script setup>
 import { computed, inject, ref } from 'vue'
 import NavMenu from 'components/app/NavMenu.vue'
+import { keepHyphen } from 'src/utils/keep-hyphen.js'
 import { asResponsive, toCssLength, alignToFlex, alignToText } from 'src/composables/useSectionStyle.js'
 import { brandFontVar } from 'src/utils/brand-fonts.js'
 
@@ -273,7 +274,7 @@ const css = computed(() => {
           :target="item.new_tab ? '_blank' : null"
           :rel="item.new_tab ? 'noopener' : null"
           class="menu-v-link no-decoration"
-        >{{ item.label }}</a>
+        >{{ keepHyphen(item.label) }}</a>
         <router-link
           v-else
           :to="item.url"
@@ -281,7 +282,7 @@ const css = computed(() => {
           :exact-active-class="spy.activeClass(item.url)"
           :target="item.new_tab ? '_blank' : null"
         >
-          {{ item.label }}
+          {{ keepHyphen(item.label) }}
         </router-link>
 
         <ul v-if="item.children && item.children.length" class="menu-v-sub" role="list">
@@ -292,7 +293,7 @@ const css = computed(() => {
               :target="sub.new_tab ? '_blank' : null"
               :rel="sub.new_tab ? 'noopener' : null"
               class="menu-v-link no-decoration"
-            >{{ sub.label }}</a>
+            >{{ keepHyphen(sub.label) }}</a>
             <router-link
               v-else
               :to="sub.url"
@@ -300,7 +301,7 @@ const css = computed(() => {
               :exact-active-class="spy.activeClass(sub.url)"
               :target="sub.new_tab ? '_blank' : null"
             >
-              {{ sub.label }}
+              {{ keepHyphen(sub.label) }}
             </router-link>
           </li>
         </ul>

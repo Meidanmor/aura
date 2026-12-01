@@ -5,11 +5,11 @@
     </transition>
     <transition name="fade">
       <!-- The banner (what shoppers see first). -->
-      <div v-if="view === 'banner'" class="ckb ckb-banner" :class="bannerClass" role="dialog" :aria-label="title || t('Cookies')" aria-live="polite">
+      <div v-if="view === 'banner'" class="ckb ckb-banner" :class="[bannerClass, { 'ckb--one': !asks }]" role="dialog" :aria-label="title || t('Cookies')" aria-live="polite">
         <div class="ckb-body">
           <div v-if="title && d.show_title" class="ckb-title">{{ title }}</div>
           <div class="ckb-text">
-            {{ text }}
+            <span class="ckb-t">{{ text }}</span>
             <router-link v-if="privacyPath && d.show_policy" :to="privacyPath" class="ckb-link">{{ own.policy || t('Privacy') }}</router-link>
           </div>
         </div>
@@ -269,6 +269,15 @@ onUnmounted(() => {
   .ckb--bar { inset-inline: 8px; bottom: 8px; }
   .ckb-body { min-width: 0; flex-basis: 100%; }
   .ckb--bar .ckb-acts { width: 100%; justify-content: flex-end; }
+  /* One button (nothing to choose): one compact row, the text on one line, the privacy link kept. */
+  .ckb--bar.ckb--one { flex-wrap: nowrap; padding: 10px 12px; gap: 10px; }
+  .ckb--bar.ckb--one .ckb-title { display: none; }
+  .ckb--bar.ckb--one .ckb-body { flex: 1 1 auto; flex-basis: auto; min-width: 0; }
+  .ckb--bar.ckb--one .ckb-text { display: flex; align-items: baseline; min-width: 0; line-height: 1.3; }
+  .ckb--bar.ckb--one .ckb-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ckb--bar.ckb--one .ckb-link { flex: none; }
+  .ckb--bar.ckb--one .ckb-acts { width: auto; flex: none; }
+  .ckb--bar.ckb--one .ckb-btn { padding: 8px 14px; }
 }
 @media (prefers-reduced-motion: reduce) { .ckb-group input, .ckb-group input::after { transition: none; } }
 </style>

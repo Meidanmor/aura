@@ -10,9 +10,9 @@
         :rel="item.new_tab ? 'noopener' : null"
         class="nav-link no-decoration"
         :class="{ 'text-h6': !depth }"
-      >{{ item.label }}</a>
+      >{{ keepHyphen(item.label) }}</a>
       <router-link v-else :to="item.url" class="nav-link no-decoration" :class="{ 'text-h6': !depth }" :exact-active-class="spy.activeClass(item.url)" :target="item.new_tab ? '_blank' : null">
-        {{ item.label }}
+        {{ keepHyphen(item.label) }}
       </router-link>
       <NavMenu v-if="item.children?.length" :items="item.children" :depth="depth + 1" />
     </li>
@@ -21,6 +21,7 @@
 
 <script setup>
 import { useAnchorSpy } from 'src/composables/useAnchorSpy.js'
+import { keepHyphen } from 'src/utils/keep-hyphen.js'
 
 defineOptions({ name: 'NavMenu' })
 // Links to a section of the page are active only when clicked or on screen.

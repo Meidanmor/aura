@@ -259,11 +259,20 @@ function siteHead(site) {
         has('icons/apple-touch-icon.png') && '<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">',
     ].filter(Boolean)
     const theme = site.json['config/pwa.json']?.theme_color
+    const appName = appTitle(site)
     return [
         vars ? `<style id="qwoo-colors">:root{${vars}}</style>` : '',
         icons.length ? icons.join('') : '<link rel="icon" href="data:,">',
         typeof theme === 'string' && CSS_COLOR.test(theme.trim()) ? `<meta name="theme-color" content="${attr(theme.trim())}">` : '',
+        appName ? `<meta name="apple-mobile-web-app-title" content="${attr(appName)}">` : '',
     ].join('')
+}
+
+/** The live store's name under its home screen icon (the build wrote the starter's, "My Store"). */
+function appTitle(site) {
+    const pwa = site?.json['config/pwa.json'] || {}
+    const name = [pwa.short_name, pwa.name, site?.name].find((v) => typeof v === 'string' && v.trim())
+    return name ? name.trim().slice(0, 60) : ''
 }
 
 /*
@@ -562,6 +571,7 @@ export default defineSsrMiddleware(({ app, resolve, render, /*folders*/ }) => {
                     ? withShared
                         .replace(/<link\s+rel=["']?(?:icon|apple-touch-icon|mask-icon)["']?(?=[\s>])[^>]*>/g, '')
                         .replace(/<meta\s+name=["']?theme-color["']?(?=[\s>])[^>]*>/g, '')
+                        .replace(/<meta\s+name=["']?apple-mobile-web-app-title["']?(?=[\s>])[^>]*>/g, (tag) => (appTitle(site) ? '' : tag))
                     : withShared
                 // A section image comes first: the header logo stops competing with it.
                 const withLogo = ssrContext.sectionPriority

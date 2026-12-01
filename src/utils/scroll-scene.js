@@ -144,6 +144,11 @@ class Scene {
       }
       if (changed) this.soon()
     }) : null
+    // Only keyboard focus moves the page (2026-12-01, gchlim): Chrome focuses a card's link on mousedown, and scrolling
+    // then made the row jump under the pointer, so the first click never opened the product.
+    this.pointerAt = 0
+    this.onPointer = () => { this.pointerAt = performance.now() }
+    el.addEventListener('pointerdown', this.onPointer, true)
     this.onFocus = (e) => this.focusInto(e.target)
     el.addEventListener('focusin', this.onFocus)
     // SectionBgVideo draws its <video> only once the section is near: it says so, and the scene takes it then.
@@ -338,9 +343,13 @@ class Scene {
   /** Keyboard: a card in the row that gets focus scrolls the page to where the row shows it. */
   focusInto(target) {
     if (this.off || this.conf.mode !== 'sideways' || !this.travel) return
-    const block = target.closest?.('.sb-scene-pin > .sb-inner > .sb-block')
-    if (!block) return
-    const b = block.getBoundingClientRect()
+    if (performance.now() - this.pointerAt < 500) return
+    try { if (!target.matches(':focus-visible')) return } catch { /* old browsers: keep following focus */ }
+    if (!target.closest?.('.sb-scene-pin > .sb-inner > .sb-block')) return
+    // The focused card itself, not the whole block (a Products Grid is one block: every card went to the same spot).
+    const b = target.getBoundingClientRect()
+    const pin = this.pin.getBoundingClientRect()
+    if (b.width && b.left >= pin.left && b.right <= pin.right) return
     const r = this.inner.getBoundingClientRect()
     // Its distance from the row's start edge (the row's own movement cancels out).
     const dist = this.rtl ? r.right - b.right : b.left - r.left
@@ -358,6 +367,7 @@ class Scene {
     this.mo?.disconnect()
     io?.unobserve(this.el)
     this.el.removeEventListener('focusin', this.onFocus)
+    this.el.removeEventListener('pointerdown', this.onPointer, true)
     this.el.removeEventListener('sb-video', this.onVideo)
     cancelAnimationFrame(this.pending)
     delete this.el.__scScene

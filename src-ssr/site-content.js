@@ -35,6 +35,9 @@ const CHECK_MS = 3000
 /** With the store's pointer file (a plain file, a few ms): checked more often. */
 const FILE_CHECK_MS = 1000
 const CHECK_WAIT_MS = 500
+/** No version yet (the starter look), or no check for this long: the check is waited for, up to STALE_WAIT_MS. */
+const STALE_MS = 3 * 60000
+const STALE_WAIT_MS = 4000
 /** Even with the pointer file, the store itself is asked this often (in the background): see refresh(). */
 const ROUTE_MS = 60000
 const NOT_YET_MS = 10000
@@ -342,7 +345,14 @@ export async function currentSite(origin = '') {
   if (!checkedAt) await refresh(origin)
   // Due for a check: wait for it briefly (the pointer file, or a CDN hit), so a page right
   // after a publish or a change shows it; a slow answer finishes in the background.
-  else if (Date.now() > nextCheck) await Promise.race([refresh(origin), new Promise((resolve) => setTimeout(resolve, CHECK_WAIT_MS))])
+  // This instance still holds the starter (nothing published when it last asked) or hasn't
+  // asked for minutes: a first publish (or several) may have happened since, so wait longer
+  // (a brand-new backend can be slow) rather than draw the old look once.
+  else if (Date.now() > nextCheck) {
+    const unsure = !(pointer?.version && site) || Date.now() - checkedAt > STALE_MS
+    const ms = unsure ? STALE_WAIT_MS : CHECK_WAIT_MS
+    await Promise.race([refresh(origin), new Promise((resolve) => setTimeout(resolve, ms))])
+  }
   return pointer?.version && site ? site : null
 }
 

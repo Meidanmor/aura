@@ -26,6 +26,8 @@ export const generalIcons = {
   check: matCheck,
   check_circle: matCheckCircle,
   star: matStar,
+  // 2026-12-01: the starter's "My account" drawer button (it showed the default phone icon).
+  person: matPerson,
   favorite: matFavorite,
   shipping: matLocalShipping,
   verified: matVerified,

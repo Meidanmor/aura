@@ -34,10 +34,17 @@ export function initNotificationSoftAskTracking(router, ask = {}) {
         if (!alreadyDismissed()) showNotificationSoftAsk.value = true
     }
 
-    // The owner's choice (dashboard → Notifications → Settings): after a few pages, after
-    // adding to the cart, after some seconds on the store, or never by itself.
-    const when = ask.when || 'views'
+    // The owner's choice (dashboard → Notifications → Settings): on the thank-you page after an
+    // order (the default since 2026-12-01: the moment shoppers want order updates), after a few
+    // pages, after adding to the cart, after some seconds on the store, or never by itself.
+    const when = ask.when || 'thanks'
     if (when === 'never') return
+    if (when === 'thanks') {
+        // The thank-you page marks a loaded order (useThankYouPage.js); it may come before this runs.
+        if (window.__QWOO_ORDER_DONE__) setTimeout(show, 1500)
+        else window.addEventListener('qwoo:order_done', () => setTimeout(show, 1500), { once: true })
+        return
+    }
     if (when === 'cart') {
         window.addEventListener('qwoo:add_to_cart', () => setTimeout(show, 1200))
         return

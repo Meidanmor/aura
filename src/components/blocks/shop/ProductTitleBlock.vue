@@ -1,10 +1,11 @@
 <template>
-  <component :is="tag" v-if="p?.product" class="product-title" :class="titleText.class" :style="[{ textAlign: align }, titleText.style]">{{ p.product.name }}<span v-if="sample" class="product-title__sample">{{ t('Sample') }}</span></component>
+  <component :is="tag" v-if="p?.product" class="product-title" :class="titleText.class" :style="[{ textAlign: align }, titleText.style]">{{ keepHyphen(p.product.name) }}<span v-if="sample" class="product-title__sample">{{ t('Sample') }}</span></component>
 </template>
 
 <script setup>
 import { computed, inject } from 'vue'
 import { textStyle, tsKeys } from 'src/utils/text-style.js'
+import { keepHyphen } from 'src/utils/keep-hyphen.js'
 import { isSampleProduct } from 'src/utils/sample-product.js'
 import { t } from 'src/i18n/index.js'
 

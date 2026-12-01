@@ -83,6 +83,9 @@ export function useThankYouPage() {
       if (!res.ok) throw new Error(`Failed to fetch order: ${res.status}`)
       const data = await res.json()
       s.order = data
+      // An order went through: the notifications ask may show now (useNotificationSoftAsk.js, "thanks").
+      window.__QWOO_ORDER_DONE__ = true
+      window.dispatchEvent(new Event('qwoo:order_done'))
       // The owner's trackers: the purchase, once per order (a card payment once it's confirmed).
       if (!paidLater || await paidLater) trackPurchase(data)
     } catch (err) {

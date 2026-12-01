@@ -53,7 +53,7 @@
             </picture>
             <div class="flex q-pa-md">
               <div class="full-width q-mb-sm">
-              <div class="text-text">{{ product.name }}</div>
+              <div class="text-text">{{ keepHyphen(product.name) }}</div>
               <div class="text-subtitle2 text-text" v-html="sanitizedPrice" />
               </div>
               <div v-if="product.status && product.status === 'draft'"><b>{{ t('This is a draft product. It\'s shown for admins only!') }}</b></div>
@@ -68,6 +68,7 @@
 
 <script setup>
 import { webpOfImage } from 'src/utils/webp.js'
+import { keepHyphen } from 'src/utils/keep-hyphen.js'
 import { matFavorite, matFavoriteBorder } from '@quasar/extras/material-icons'
 import cart from 'src/stores/cart.js'
 import { zeroPriceButton } from 'src/utils/zero-price.js'

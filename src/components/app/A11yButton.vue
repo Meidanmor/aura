@@ -5,7 +5,7 @@
         ref="btnEl"
         type="button"
         class="a11y-fab"
-        :class="{ 'dock-movable': movable }"
+        :class="{ 'dock-movable': movable, 'a11y-fab--away': dock.phone && dock.away && !open }"
         :style="fabStyle"
         data-dock
         :aria-label="t('Accessibility options')"
@@ -82,7 +82,16 @@ const place = computed(() => dockStyle('a11y'))
 const side = computed(() => dock.pos.a11y?.side || (typeof document !== 'undefined' && document.documentElement.dir === 'rtl' ? 'left' : 'right'))
 const movable = computed(() => !!dock.cfg.buttons.a11y?.move)
 const drag = dockDrag('a11y')
-const fabStyle = computed(() => ({ ...place.value, '--a11y-color': color.value, '--a11y-ink': ink.value }))
+const reducedMotion = typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+// Phones: a smaller button (it sits over the content), stepping aside while the shopper scrolls down.
+const fabStyle = computed(() => ({
+  ...place.value,
+  ...(dock.phone ? { '--dock-size': `${Math.max(40, dock.cfg.size - 12)}px` } : {}),
+  // The layout's inline transition (bottom) plus the fade, unless dragging or reduced motion.
+  ...(dock.phone && place.value && dock.dragging !== 'a11y' && !reducedMotion ? { transition: 'bottom .25s ease, opacity .2s ease, transform .2s ease' } : {}),
+  '--a11y-color': color.value,
+  '--a11y-ink': ink.value,
+}))
 watch(showButton, (on) => dockShow('a11y', on), { immediate: true })
 
 function toggle() {
@@ -181,6 +190,9 @@ onBeforeUnmount(() => {
 }
 .a11y-fab svg { width: 58%; height: 58%; }
 .a11y-fab:focus-visible { outline: 3px solid #000; outline-offset: 3px; box-shadow: 0 0 0 6px #fff; }
+/* Phones, while scrolling down: faded out, still in the page (a keyboard focus brings it back). */
+.a11y-fab--away:not(:focus-visible) { opacity: 0; transform: scale(.6); pointer-events: none; }
+
 .a11y-guide {
   position: fixed;
   inset-inline: 0;

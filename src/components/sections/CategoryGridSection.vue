@@ -7,7 +7,7 @@
           <q-btn v-else flat no-caps :to="`/product-category/${cat.slug}`" class="category-grid-card">
             <div class="absolute-full bg-black" style="opacity: 0.35; z-index: 1"></div>
             <img :src="cat.image || '/placeholder.svg'" :alt="cat.name" loading="lazy" />
-            <span class="category-name text-h6 absolute">{{ decodeEntities(cat.name) }}</span>
+            <span class="category-name text-h6 absolute">{{ keepHyphen(decodeEntities(cat.name)) }}</span>
           </q-btn>
         </div>
       </div>
@@ -25,6 +25,7 @@
 // fetch below for it, the same way getFeaturedProducts is used for products.
 import {computed, onMounted, onServerPrefetch, useSSRContext, watch} from 'vue'
 import { decodeEntities } from 'src/utils/entities.js'
+import { keepHyphen } from 'src/utils/keep-hyphen.js'
 import { useSectionData } from 'src/composables/useSectionData.js'
 import { sanitizeSectionText } from 'src/utils/sanitizeSectionText.js'
 import { getApiOrigin } from 'src/utils/server/get-api-origin.js'

@@ -42,6 +42,7 @@ export const dock = reactive({
   phone: false,
   dragging: '',
   badge: '', // the button just moved: its "back to place" shows for a moment
+  away: false, // phones: the shopper is scrolling down (the accessibility button steps aside, 2026-12-01)
 })
 
 const num = (v, min, max, d) => (Number.isFinite(+v) ? Math.min(max, Math.max(min, Math.round(+v))) : d)
@@ -148,6 +149,19 @@ export function initDock() {
   // The cookie banner, Add to home screen and a floating Add To Cart bar come and go.
   setInterval(() => { measure(); layoutDock() }, 1000)
   window.addEventListener('resize', () => { measure(); layoutDock() })
+  // Phones: scrolling down sets `away`; scrolling up, or a stop, clears it.
+  let lastY = window.scrollY
+  let stopTimer = 0
+  window.addEventListener('scroll', () => {
+    const y = window.scrollY
+    const down = y - lastY
+    lastY = y
+    clearTimeout(stopTimer)
+    if (!dock.phone || dock.dragging) { dock.away = false; return }
+    if (down > 4 && y > 80) dock.away = true
+    else if (down < -4) dock.away = false
+    if (dock.away) stopTimer = setTimeout(() => { dock.away = false }, 700)
+  }, { passive: true })
 }
 
 /** Something the buttons move away from (Add to home screen card…) just showed or went: place them now, not on the next second. */

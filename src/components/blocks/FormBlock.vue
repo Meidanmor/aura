@@ -1,6 +1,6 @@
 <template>
   <div ref="rootEl" class="form-block" :class="[layoutClasses, fieldText.class, { 'form-block--ink': !!fieldInk }]" :style="[cssVars, fieldText.style, fieldInk ? { '--fb-ink': fieldInk } : null]">
-    <div v-if="submitted" class="form-block__success" role="status" v-bind="messageText">
+    <div v-if="submitted" class="form-block__success" role="status" v-bind="messageText" :style="accentVars">
       <q-icon :name="matCheckCircle" size="24px" />
       <span>{{ successMessage }}</span>
     </div>
@@ -9,6 +9,7 @@
         v-else
         ref="formRef"
         class="form-block__form"
+        :style="accentVars"
         greedy
         novalidate
         @submit.prevent="onSubmit"
@@ -198,13 +199,16 @@ const messageText = computed(() => textStyle(d.value, tsKeys('message')))
 // Fill set explicitly: the theme's global `body .q-btn { background: … }`
 // rule would otherwise override Quasar's bg-primary/bg-secondary.
 const submitStyle = computed(() => {
-  const bg = resolveGlobalColor(d.value.button_bg_color)
-  const txt = resolveGlobalColor(d.value.button_text_color)
+  const bg = ownColor(d.value.button_bg_color)
+  const txt = ownColor(d.value.button_text_color)
   const style = {}
   if (buttonStyle.value === 'outline') {
     if (bg) style['border-color'] = bg
   } else {
-    style.background = gradientOf(d.value.button_bg_color, d.value.button_bg_color2, 90) || `var(--q-${buttonStyle.value === 'secondary' ? 'secondary' : 'primary'})`
+    const own = gradientOf(d.value.button_bg_color, d.value.button_bg_color2, 90)
+    style.background = own
+      ? own.replaceAll('var(--q-primary)', 'var(--qf-store-primary, var(--q-primary))')
+      : `var(--q-${buttonStyle.value === 'secondary' ? 'secondary' : 'primary'})`
   }
   if (txt) style.color = `${txt} !important`
   return style
@@ -318,15 +322,27 @@ const cssVars = computed(() => {
   // the admin pick a readable accent even when the site's primary color is a
   // background tone (e.g. #fafafa).
   // Forms saved before this option existed fall back to Secondary.
-  const accent = resolveGlobalColor('accent_color' in d.value ? d.value.accent_color : 'global:secondary')
-  if (accent) {
-    // "global:primary" resolves to var(--q-primary): setting --q-primary to itself is a cycle, which makes the
-    // variable invalid inside the form (labels, field lines and the button lost their colours, 2026-11-30).
-    if (accent.replace(/\s+/g, '') !== 'var(--q-primary)') vars['--q-primary'] = accent
-    vars['--qf-focus'] = accent // focused field line + label (app.css)
-  }
+  const accent = formAccent.value
+  if (accent) vars['--qf-focus'] = accent // focused field line + label (app.css)
+  // The store's real primary, taken here (this box doesn't override --q-primary; its children do, accentVars), so a
+  // colour the owner set to "global:primary" inside the form stays the store's primary (2026-12-01: a submit button
+  // with text "global:primary" took the accent and read 1:1 on its own background).
+  vars['--qf-store-primary'] = 'var(--q-primary)'
   return vars
 })
+
+const formAccent = computed(() => resolveGlobalColor('accent_color' in d.value ? d.value.accent_color : 'global:secondary'))
+
+// The accent as --q-primary inside the form (fields, checks, the default button), on the form and the thank-you box.
+const accentVars = computed(() => {
+  const accent = formAccent.value
+  // "global:primary" resolves to var(--q-primary): setting --q-primary to itself is a cycle, which makes the
+  // variable invalid inside the form (labels, field lines and the button lost their colours, 2026-11-30).
+  return accent && accent.replace(/\s+/g, '') !== 'var(--q-primary)' ? { '--q-primary': accent } : null
+})
+
+// An owner colour inside the form: "global:primary" means the store's primary, not the form's accent.
+const ownColor = (value) => (value === 'global:primary' ? 'var(--qf-store-primary, var(--q-primary))' : resolveGlobalColor(value))
 
 /**
  * Fields readable on the box they sit in (2026-11-29): a light box inside a dark footer kept the footer's

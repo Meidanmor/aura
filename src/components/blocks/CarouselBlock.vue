@@ -116,7 +116,7 @@
           <router-link v-else-if="source === 'categories'" :to="`/product-category/${item.slug}`" class="cb-cat">
             <img v-if="item.image" :src="item.image" :alt="item.name" loading="lazy" class="cb-cat__img" />
             <span class="cb-cat__shade" aria-hidden="true" />
-            <span class="cb-cat__name">{{ item.name }}</span>
+            <span class="cb-cat__name">{{ keepHyphen(item.name) }}</span>
           </router-link>
 
           <!-- Images & logos -->
@@ -213,6 +213,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { matChevronLeft, matChevronRight } from '@quasar/extras/material-icons'
 import ProductCard from '../shop/ProductCard.vue'
+import { keepHyphen } from 'src/utils/keep-hyphen.js'
 import LoopCard from '../loops/LoopCard.vue'
 import ProductTags from '../sections/ProductTags.vue'
 import productsStore from 'src/stores/products'
