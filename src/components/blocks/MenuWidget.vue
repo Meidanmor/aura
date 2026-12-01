@@ -235,14 +235,19 @@ const css = computed(() => {
 
   // The link of the page the visitor is on (also in the folding list, where the drawer's own look applied before).
   const current = `${s} .nav-link.router-link-exact-active, ${s} .menu-v-link.router-link-exact-active, ${s} .menu-folding .q-item.q-router-link--exact-active`
-  if (d.value.active_link_color) {
-    const c = colorValue(d.value.active_link_color)
-    if (c) rules.push(`${current} { color: ${c} !important; }`)
+  // In a drawer, app.css gives the current link a dark row (secondary) with light text (primary). A widget that
+  // sets only the current link's colour (the starter's folding menu: secondary) or only the links' colour got
+  // dark text on that dark row (run 5, 2026-12-01: an "empty" dark button). Then: no row, or the row's own text.
+  const inDrawer = current.split(', ').map((x) => `.q-drawer ${x}`).join(', ')
+  const activeColor = d.value.active_link_color ? colorValue(d.value.active_link_color) : ''
+  const activeBg = d.value.active_link_bg ? colorValue(d.value.active_link_bg) : ''
+  if (activeColor) {
+    rules.push(`${current} { color: ${activeColor} !important; }`)
+    if (!activeBg) rules.push(`${inDrawer} { background: ${(d.value.link_bg && colorValue(d.value.link_bg)) || 'transparent'} !important; }`)
+  } else if (d.value.link_color && !activeBg) {
+    rules.push(`${inDrawer} { color: var(--q-primary) !important; }`)
   }
-  if (d.value.active_link_bg) {
-    const c = colorValue(d.value.active_link_bg)
-    if (c) rules.push(`${current} { background: ${c} !important; }`)
-  }
+  if (activeBg) rules.push(`${current} { background: ${activeBg} !important; }`)
 
   if (d.value.dropdown_bg_color) {
     const c = colorValue(d.value.dropdown_bg_color)

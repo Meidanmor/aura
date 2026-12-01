@@ -2,7 +2,7 @@
  * The storefront's languages. Text is written in English and looked up by
  * that English text, so a missing translation shows the English.
  *
- *   t('Add to cart')                          → "הוספה לעגלה"
+ *   t('Add to cart')                          → "הוספה לסל"
  *   t('{n} in stock', { n: 3 })
  *   tn('{n} item', '{n} items', count)        → the form for count
  *

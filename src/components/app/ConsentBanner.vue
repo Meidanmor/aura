@@ -269,15 +269,15 @@ onUnmounted(() => {
   .ckb--bar { inset-inline: 8px; bottom: 8px; }
   .ckb-body { min-width: 0; flex-basis: 100%; }
   .ckb--bar .ckb-acts { width: 100%; justify-content: flex-end; }
-  /* One button (nothing to choose): one compact row, the text on one line, the privacy link kept. */
-  .ckb--bar.ckb--one { flex-wrap: nowrap; padding: 10px 12px; gap: 10px; }
+  /* One button (nothing to choose): one compact row, the button beside the text. The whole text always
+     shows (shoppers must read it before agreeing): it wraps, and a very long owner text scrolls inside. */
+  .ckb--bar.ckb--one { flex-wrap: nowrap; align-items: center; padding: 10px 12px; gap: 10px; }
   .ckb--bar.ckb--one .ckb-title { display: none; }
   .ckb--bar.ckb--one .ckb-body { flex: 1 1 auto; flex-basis: auto; min-width: 0; }
-  .ckb--bar.ckb--one .ckb-text { display: flex; align-items: baseline; min-width: 0; line-height: 1.3; }
-  .ckb--bar.ckb--one .ckb-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .ckb--bar.ckb--one .ckb-link { flex: none; }
+  .ckb--bar.ckb--one .ckb-text { font-size: .875em; line-height: 1.35; max-height: 9.5em; overflow-y: auto; overscroll-behavior: contain; }
+  .ckb--bar.ckb--one .ckb-link { white-space: nowrap; }
   .ckb--bar.ckb--one .ckb-acts { width: auto; flex: none; }
-  .ckb--bar.ckb--one .ckb-btn { padding: 8px 14px; }
+  .ckb--bar.ckb--one .ckb-btn { padding: 8px 14px; white-space: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) { .ckb-group input, .ckb-group input::after { transition: none; } }
 </style>

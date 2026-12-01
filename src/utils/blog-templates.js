@@ -18,8 +18,8 @@ export const DEFAULT_BLOG_POST_SECTIONS = [{
   style: { width_mode: 'custom', width: { desktop: '760px' }, padding_preset: 'small', gap: { desktop: '16px' }, direction: { desktop: 'column' } },
   blocks: [
     block('blk_dpback', 'post_back', { label: '← Blog' }),
-    block('blk_dpmeta', 'post_meta', { show_date: true, show_categories: true, align: 'left' }),
-    block('blk_dptitle', 'post_title', { tag: 'h1', align: 'left' }),
+    block('blk_dpmeta', 'post_meta', { show_date: true, show_categories: true, align: 'default' }),
+    block('blk_dptitle', 'post_title', { tag: 'h1', align: 'default' }),
     block('blk_dpauthor', 'post_author', { show_image: true, link: true }),
     block('blk_dpimage', 'post_featured_image', { ratio: '', rounded: true }),
     block('blk_dpcontent', 'post_content'),
@@ -32,7 +32,7 @@ export const DEFAULT_BLOG_SECTIONS = [{
   enabled: true,
   style: { width_mode: 'contained', padding_preset: 'small', gap: { desktop: '20px' }, direction: { desktop: 'column' } },
   blocks: [
-    block('blk_dbtitle', 'blog_title', { title: 'Blog', show_description: true, align: 'left' }),
+    block('blk_dbtitle', 'blog_title', { title: 'Blog', show_description: true, align: 'default' }),
     block('blk_dbcats', 'blog_categories', { all_label: 'All' }),
     block('blk_dbposts', 'blog_posts', { per_page: 9, columns: { desktop: 3, tablet: 2, mobile: 1 }, show_excerpt: true, show_date: true, show_image: true }),
   ],
