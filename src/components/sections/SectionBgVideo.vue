@@ -3,14 +3,15 @@
       v-if="play && video.kind === 'file'"
       ref="videoEl"
       class="sb-bg-video"
+      :class="{ 'sb-bg-video--scrub': scrubNow }"
       :src="video.src"
       :poster="video.poster || undefined"
-      autoplay
+      :autoplay="!scrubNow"
       muted
-      loop
+      :loop="!scrubNow"
       playsinline
       disablepictureinpicture
-      preload="metadata"
+      :preload="scrubNow ? 'auto' : 'metadata'"
       aria-hidden="true"
       tabindex="-1"
   />
@@ -38,15 +39,24 @@
  * visitors who prefer reduced motion, or on phones when the block asks
  * for the poster there. Starts only when its section comes near the screen
  * (a video far down the page isn't downloaded until then) and pauses off it.
+ *
+ * "Play the background video with the scroll" (a story scene, `scrub`): the
+ * video never plays by itself — no autoplay, no loop, no play() here — and
+ * src/utils/scroll-scene.js moves it frame by frame with the scroll. The
+ * component tells the scene when the <video> appears (event `sb-video`),
+ * since it's only drawn once the section is near.
  */
-import { ref, watch, onMounted, onUnmounted, nextTick } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 
 const props = defineProps({
   // { kind: 'file' | 'youtube' | 'vimeo', src, poster, mobile } from buildBackground()
   video: { type: Object, required: true },
+  // Moved by the scroll scene: '' (no), 'all' (every screen), 'wide' (not on phones: the scene is off there).
+  scrub: { type: String, default: '' },
 })
 
 const play = ref(false)
+const mobileNow = ref(false)
 const videoEl = ref(null)
 const frameBox = ref(null)
 const frameSize = ref({})
@@ -56,11 +66,17 @@ let seen = null
 let queries = []
 let resizeObserver = null
 
+const scrubNow = computed(() => props.video?.kind === 'file' && (props.scrub === 'all' || (props.scrub === 'wide' && !mobileNow.value)))
+
 function decide() {
   if (typeof window === 'undefined' || !window.matchMedia) return
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const mobile = window.matchMedia('(max-width: 767px)').matches
-  play.value = near.value && !!props.video?.src && !reducedMotion && (props.video.mobile || !mobile)
+  mobileNow.value = mobile
+  const allowed = !!props.video?.src && (props.video.mobile || !mobile)
+  // A scrubbed video with no poster, for visitors who asked for less motion: draw it still (its first frame).
+  const still = reducedMotion && scrubNow.value && !props.video?.poster
+  play.value = near.value && allowed && (!reducedMotion || still)
 }
 
 // An iframe can't use object-fit: size the 16:9 player so it covers the
@@ -96,6 +112,12 @@ async function start() {
   // Autoplay is only allowed when muted; set the property explicitly
   // (the attribute alone isn't reliable in every browser).
   el.muted = true
+  if (scrubNow.value) {
+    el.pause?.()
+    // The scroll scene picks it up from here (it only looked once, before the video was drawn).
+    el.dispatchEvent(new CustomEvent('sb-video', { bubbles: true }))
+    return
+  }
   el.play?.().catch(() => { /* blocked (e.g. low-power mode): the poster stays */ })
 }
 
@@ -109,7 +131,7 @@ onMounted(() => {
       const on = entries.some((e) => e.isIntersecting)
       if (on && !near.value) { near.value = true; decide() }
       const el = videoEl.value
-      if (el && near.value) { if (on) el.play?.().catch(() => {}); else el.pause?.() }
+      if (el && near.value && !scrubNow.value) { if (on) el.play?.().catch(() => {}); else el.pause?.() }
     }, { rootMargin: '300px 0px' })
     seen.observe(box)
   } else {
@@ -123,6 +145,6 @@ onUnmounted(() => {
   resizeObserver?.disconnect()
 })
 
-watch(() => [props.video?.src, props.video?.mobile], decide)
-watch([play, () => props.video?.src, () => props.video?.kind], ([on]) => { if (on) start() })
+watch(() => [props.video?.src, props.video?.mobile, props.scrub], decide)
+watch([play, () => props.video?.src, () => props.video?.kind, scrubNow], ([on]) => { if (on) start() })
 </script>

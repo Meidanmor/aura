@@ -1388,6 +1388,10 @@ html.qa-editor .sb-aud-customers { outline: 1px dashed rgba(127, 127, 127, .6); 
 .sb-scene > .sb-scene-pin > .sb-inner { width: 100%; min-height: 0; }
 .sb-scene.sc-off, .sb-scene.sc-fits { height: auto; }
 .sb-scene.sc-off > .sb-scene-pin, .sb-scene.sc-fits > .sb-scene-pin { position: relative; top: auto; height: auto; overflow: visible; display: block; }
+/* A scene hidden on this screen (hide_on) leaves no tall empty box, even before the script runs. */
+@media (min-width: 1024px) { .sb-scene:has(> .sb-scene-pin.sb-hide-d) { height: auto; } }
+@media (min-width: 768px) and (max-width: 1023px) { .sb-scene:has(> .sb-scene-pin.sb-hide-t) { height: auto; } }
+@media (max-width: 767px) { .sb-scene:has(> .sb-scene-pin.sb-hide-m) { height: auto; } }
 
 /* Progress: a line at the bottom, or a dot per step (stories). */
 /* !important: sections with an overlay make every child relative (.sb-has-overlay > :not(…)). */

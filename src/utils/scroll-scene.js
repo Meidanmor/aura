@@ -146,6 +146,9 @@ class Scene {
     }) : null
     this.onFocus = (e) => this.focusInto(e.target)
     el.addEventListener('focusin', this.onFocus)
+    // SectionBgVideo draws its <video> only once the section is near: it says so, and the scene takes it then.
+    this.onVideo = () => { if (this.conf.video && !this.off) { this.takeVideo(); this.p = -1; schedule() } }
+    el.addEventListener('sb-video', this.onVideo)
     // The Store builder changes blocks while the preview is open: find them again.
     if (isEditorMode() && typeof MutationObserver !== 'undefined') {
       this.mo = new MutationObserver(() => this.soon())
@@ -175,8 +178,11 @@ class Scene {
     this.inner = this.pin?.querySelector(':scope > .sb-inner') || null
     if (!this.pin || !this.inner) return
     const phone = isPhone()
-    const off = reduced() || (phone && c.phone === 'off') || (c.mode === 'sideways' && phone && c.phone === 'simple')
+    // Hidden on this screen (hide_on: display none) = no scene, no tall empty box, no video.
+    const hidden = !this.pin.getClientRects().length
+    const off = hidden || reduced() || (phone && c.phone === 'off') || (c.mode === 'sideways' && phone && c.phone === 'simple')
     this.reset()
+    this.video = null
     this.off = off
     el.classList.toggle('sc-off', off)
     // From here the script draws every block; the CSS-only first state (later blocks hidden) stops.
@@ -210,8 +216,7 @@ class Scene {
       this.watch(this.pin)
     }
     el.style.setProperty('--sc-run', `${this.run}px`)
-    this.video = c.video ? this.pin.querySelector(':scope > .sb-bg-video video') : null
-    if (this.video) { this.video.pause(); this.video.loop = false; this.video.autoplay = false; this.video.removeAttribute('autoplay') }
+    if (c.video) this.takeVideo()
     this.bg = c.bgm && c.bgm !== 'none' ? c.bgm : ''
     this.p = -1
   }
@@ -243,10 +248,53 @@ class Scene {
     if (this.conf.mode === 'sideways') this.drawRow(p)
     else this.drawStory(p)
     if (this.bg) this.drawBg(p)
-    if (this.video && this.video.duration && !this.video.seeking) {
-      const at = p * (this.video.duration - 0.05)
-      if (Math.abs(this.video.currentTime - at) > 0.03) this.video.currentTime = at
+    if (this.conf.video) this.scrub(p)
+  }
+
+  /** "Play the background video with the scroll": the pinned section's own <video> (drawn late, see onVideo). */
+  takeVideo() {
+    const v = this.pin?.querySelector(':scope > video.sb-bg-video') || null
+    this.video = v
+    if (!v) return
+    v.pause?.()
+    v.loop = false
+    v.autoplay = false
+    v.muted = true
+    if (v.__scTaken) return
+    v.__scTaken = true
+    v.addEventListener('loadedmetadata', () => { if (this.video === v) { this.p = -1; schedule() } })
+    v.addEventListener('seeked', () => { if (this.video === v) this.seekNext() })
+    // iPhones may not load anything (or show no frame on seeks) until the video has played once: one muted, inline
+    // play that stops at once. Only for this video, only once.
+    if (v.readyState < 2 && typeof v.play === 'function') {
+      v.__scPriming = true
+      const done = () => { v.__scPriming = false; v.pause(); this.seekNext() }
+      try {
+        const r = v.play()
+        if (r && typeof r.then === 'function') r.then(done, () => { v.__scPriming = false })
+        else done()
+      } catch { v.__scPriming = false }
     }
+  }
+
+  scrub(p) {
+    if (!this.video) this.takeVideo()
+    const v = this.video
+    if (!v) return
+    this.videoAt = p
+    if (!v.seeking) this.seekNext()
+  }
+
+  /** One seek at a time: the next one waits for 'seeked', then goes to wherever the scroll is by then. */
+  seekNext() {
+    const v = this.video
+    if (!v || v.__scPriming || v.seeking || this.videoAt == null) return
+    const d = v.duration
+    if (!d || !Number.isFinite(d)) return
+    const at = clamp(this.videoAt) * Math.max(0, d - 0.05)
+    if (Math.abs(v.currentTime - at) < 0.02) return
+    if (!v.paused) v.pause()
+    v.currentTime = at
   }
 
   drawRow(p) {
@@ -310,6 +358,7 @@ class Scene {
     this.mo?.disconnect()
     io?.unobserve(this.el)
     this.el.removeEventListener('focusin', this.onFocus)
+    this.el.removeEventListener('sb-video', this.onVideo)
     cancelAnimationFrame(this.pending)
     delete this.el.__scScene
     scenes.delete(this)

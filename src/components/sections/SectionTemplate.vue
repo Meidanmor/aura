@@ -21,7 +21,7 @@
       v-entrance="nested || scenePin ? '' : entranceOf(data.style)"
       :data-section-id="data.id"
   >
-    <SectionBgVideo v-if="container.video" :video="container.video" />
+    <SectionBgVideo v-if="container.video" :video="container.video" :scrub="scrubVideo" />
     <SectionBgSlides v-if="container.slideshow" :slideshow="container.slideshow" />
     <ProductTags v-if="container.tags" v-bind="container.tags" />
     <!-- "Make the whole section a link": a link covering the section, under its content (app.css .sb-cover-link). -->
@@ -219,6 +219,13 @@ const scene = computed(() => {
     classes: [`sb-scene--${mode}`, `sc-ph-${phone}`, s.scene_bg_motion && s.scene_bg_motion !== 'none' ? 'sc-bgm' : null],
     vars,
   }
+})
+
+// "Play the background video with the scroll": the pinned section's own video is moved by the scene, never played
+// ('wide' = the scene is off on phones, so the video plays as usual there).
+const scrubVideo = computed(() => {
+  if (!props.scenePin || ownScene.value !== 'story' || !style.value.scene_video) return ''
+  return style.value.scene_phone === 'off' ? 'wide' : 'all'
 })
 
 // A story's inner section (or the story itself) with "Put its blocks on top of each other".
