@@ -920,4 +920,10 @@ export default {
   "Another product": "מוצר נוסף",
   // Logo block (2026-11-29)
   "{name}, home page": "{name}, דף הבית",
+  // Openly Bookings (2026-12-02)
+  "My bookings": "התורים שלי",
+  "Book an appointment": "לקביעת תור",
+  "Soon you can see all your bookings here. For now, open a booking from the link in its email or text message.": "בקרוב יהיה אפשר לראות כאן את כל התורים שלך. בינתיים אפשר לפתוח תור מהקישור במייל או בהודעה.",
+  "Paying online for this service isn't open yet. Please contact us to book it.": "עדיין אי אפשר לשלם באתר על השירות הזה. אפשר ליצור איתנו קשר כדי לקבוע אותו.",
+  "Opening hours": "שעות פתיחה",
 }

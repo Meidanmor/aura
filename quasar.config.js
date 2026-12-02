@@ -7,6 +7,8 @@ import path from 'path'
 import { readFileSync, existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, resolve } from 'node:path'
+// Openly Bookings (QWOO_APP=book): the shared booking app. Unset: the store build, unchanged.
+import { isBookings, bookingsSwapVite, bookingsSwapEsbuild } from './src-book/build-config.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const appConfigPath = resolve(__dirname, 'public/config/pwa.json')
@@ -72,7 +74,9 @@ function faviconLinks() {
 
 export default defineConfig((ctx) => {
   const appConfig = loadAppConfig()
-  const appBranding = loadAppBranding()
+  const BOOK = isBookings()
+  // Openly Bookings: no build-time store colours (each business's come with its page: render.js siteHead).
+  const appBranding = BOOK ? { global_colors: {} } : loadAppBranding()
   return {
     // https://v2.quasar.dev/quasar-cli-vite/prefetch-feature
      preFetch: true,
@@ -167,6 +171,8 @@ export default defineConfig((ctx) => {
         APP_API_ORIGIN: (() => {
           try { return process.env.APP_API_ORIGIN ? new URL(process.env.APP_API_ORIGIN).origin : '' } catch { return '' }
         })(),
+        // Openly Bookings only (src-book/): which app this is.
+        ...(BOOK ? { QWOO_APP: 'book' } : {}),
       },
       // rawDefine: {}
       // ignorePublicFolder: true,
@@ -283,6 +289,8 @@ export default defineConfig((ctx) => {
               : path.resolve(__dirname, 'src/services/push/web.js'),
           ...viteConf.resolve.alias
         };
+        // Openly Bookings: the store modules it doesn't use are swapped for its own (src-book/build-config.js).
+        if (BOOK) viteConf.plugins = [bookingsSwapVite(__dirname), ...(viteConf.plugins || [])]
       },
     },
 
@@ -305,7 +313,8 @@ devServer: {
   host: '0.0.0.0',
   open: !ctx.mode.capacitor,
 
-  proxy: ctx.mode.capacitor ? {} : {
+  // Openly Bookings has no store backend: its server proxies /api/bk itself (src-ssr/book/).
+  proxy: ctx.mode.capacitor || BOOK ? {} : {
 
     '/wp-json': {
       target: process.env.WP_BACKEND_URL || '',
@@ -411,6 +420,12 @@ devServer: {
       ],
 
       manualMetaInjection: true,
+      // Openly Bookings: its own server and per-business site content (src-ssr/book/).
+      ...(BOOK ? {
+        extendSSRWebserverConf (esbuildConf) {
+          esbuildConf.plugins = [bookingsSwapEsbuild(__dirname), ...(esbuildConf.plugins || [])]
+        }
+      } : {}),
       // extendPackageJson (json) {},
       //extendSSRWebserverConf (/*esbuildConf*/) {manualMetaInjection: true /*Ensure Quasar uses meta from ssrContext*/ },
 

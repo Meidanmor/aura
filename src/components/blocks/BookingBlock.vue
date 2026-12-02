@@ -491,6 +491,8 @@ async function submit() {
   if (!paid.value) {
     const res = await bookingApi.book(hold.value.hold, payload)
     busy.value = false
+    // Openly Bookings before online payments (plans/bookings-api.md): a paid service can't be booked here yet.
+    if (res.data?.code === 'bk_pay_later') { problem.value = failText(res, t('Paying online for this service isn\'t open yet. Please contact us to book it.')); return }
     if (!res.ok) { problem.value = failText(res, t('Something went wrong. Please try again.')); if (res.status === 410 || res.status === 409) backToTimes(); return }
     done.value = res.data
     hold.value = null

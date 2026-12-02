@@ -62,12 +62,30 @@ async function fromBuild(siteUrl) {
   }
 }
 
+/**
+ * Openly Bookings (QWOO_APP=book, one deployment for every business): the business at this address,
+ * its home page and its own pages (config/pages.json, served per business by src-ssr/book/).
+ */
+async function bookingPages(siteUrl) {
+  const list = await publishedJson(siteUrl, 'config/pages.json').catch(() => null);
+  const pages = Array.isArray(list?.pages) ? list.pages : [];
+  return {
+    base: '',
+    urls: [
+      { path: '/', lastmod: '' },
+      ...pages
+        .filter((p) => p && p.role !== 'home' && (p.path || p.slug))
+        .map((p) => ({ path: '/' + String(p.path || p.slug).replace(/^\/+|\/+$/g, ''), lastmod: '' })),
+    ],
+  };
+}
+
 export default async function handler(req, res) {
   res.setHeader('Content-Type', 'application/xml; charset=utf-8');
 
   const protocol = req.headers['x-forwarded-proto'] || 'https';
   const ownUrl = `${protocol}://${req.headers.host}`;
-  const list = (await fromStore()) || (await fromBuild(ownUrl));
+  const list = process.env.QWOO_APP === 'book' ? await bookingPages(ownUrl) : (await fromStore()) || (await fromBuild(ownUrl));
   const siteUrl = (list.base || ownUrl).replace(/\/+$/, '');
   const entries = list.urls.map((u) => ({ loc: siteUrl + u.path, lastmod: u.lastmod }));
 

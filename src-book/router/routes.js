@@ -1,0 +1,39 @@
+import { extraLangs, mainLang, prefixOf } from 'src/i18n/lang.js'
+
+/**
+ * Openly Bookings: the pages of a business's booking site. Replaces src/router/routes.js in the
+ * bookings build (no shop, cart, checkout, account or blog). The pages themselves are the store's:
+ * the home page and the owner's pages (Store builder sections), and the booking page from the link
+ * in a booking's emails and text messages.
+ */
+const BookLayout = () => import('../layouts/BookLayout.vue')
+
+const pages = (suffix = '') => {
+  const named = (name) => name + suffix
+  return [
+    { path: '', name: named('home'), component: () => import('pages/IndexPage.vue') },
+    // A booking from the link in its emails / text messages (?k=key): see, move or cancel it.
+    { path: 'booking/:id(\\d+)', name: named('booking'), component: () => import('pages/BookingPage.vue') },
+    // The customer's bookings (phase 4: signed in by an email link or an SMS code).
+    { path: 'my-bookings', name: named('my-bookings'), component: () => import('../pages/MyBookingsPage.vue') },
+    // The business's own pages (/about, /prices…), and the Not found page.
+    { path: ':pagePath(.+)', name: named('custom-page'), component: () => import('pages/CustomPage.vue') },
+  ]
+}
+
+const routes = () => [
+  {
+    path: '/',
+    component: BookLayout,
+    meta: { lang: mainLang() },
+    children: pages(),
+  },
+  ...extraLangs().map((code) => ({
+    path: `/${prefixOf(code)}`,
+    component: BookLayout,
+    meta: { lang: code },
+    children: pages(`@${code}`),
+  })),
+]
+
+export default routes
