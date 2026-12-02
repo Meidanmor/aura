@@ -22,6 +22,7 @@
           <div class="co-sum__name">
             {{ item.name }}
             <GiftLineDetails v-if="item.gift" :gift="item.gift" />
+            <FieldLineDetails v-if="item.fields || item.extensions?.qwoo_fields?.answers" :item="item" />
             <div v-for="(variation, index) in item.variation || []" :key="index" class="text-caption">{{ variation.attribute }}: {{ optionLabel(variation) }}</div>
           </div>
           <div class="co-sum__amount" dir="ltr">{{ formatCurrency(item.totals?.line_total ?? (parseInt(toRaw(item.prices)?.price || 0) * item.quantity).toString()) }}</div>
@@ -54,6 +55,7 @@ import { formatCurrency } from 'src/utils/formatters.js'
 import { textStyle, tsKeys } from 'src/utils/text-style.js'
 import { toCssLength } from 'src/composables/useSectionStyle.js'
 import GiftLineDetails from 'src/components/shop/GiftLineDetails.vue'
+import FieldLineDetails from 'src/components/shop/FieldLineDetails.vue'
 import GiftCardsApplied from 'src/components/shop/GiftCardsApplied.vue'
 import CheckoutCouponBlock from './CheckoutCouponBlock.vue'
 import { t } from 'src/i18n/index.js'

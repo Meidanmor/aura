@@ -77,6 +77,8 @@
     </div>
 
     <template v-else-if="p.product.is_in_stock">
+      <!-- The product's questions for the shopper (writing on a cake, a photo to print…). -->
+      <ProductFieldsForm v-if="p.fields" :pf="p.fields" :prices="p.product.prices" :base-price="(p.selectedVariation?.prices || p.product.prices)?.price ?? null" />
       <div v-if="d.show_quantity !== false" class="row items-center q-mb-md">
         <q-btn :aria-label="t('Decrease quantity')" flat round :icon="matRemove" @click="p.decreaseQty" />
         <q-input :for="fid('f2')"
@@ -136,6 +138,7 @@
 
 <script setup>
 import { useFieldIds } from 'src/utils/field-id.js'
+import ProductFieldsForm from 'src/components/product/ProductFieldsForm.vue'
 import { computed, inject, onMounted, ref } from 'vue'
 import { matAdd, matArrowDropDown, matCancel, matRemove, matShoppingBag, matShoppingCart } from '@quasar/extras/material-icons'
 import { iconAlign } from 'src/utils/icon-align.js'

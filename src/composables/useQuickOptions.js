@@ -6,12 +6,16 @@ import { reactive } from 'vue'
  */
 export const quickOptions = reactive({ product: null })
 
-/** Products the sheet handles: ones sold in variations (sizes, colours…). Gift cards and grouped products open their page. */
+/**
+ * Products the sheet handles: ones sold in variations (sizes, colours…), and simple products that
+ * ask the shopper something (Qwoo_Product_Fields). Gift cards, services and grouped products open their page.
+ */
 export function canQuickChoose(product) {
-  return product?.type === 'variable'
+  if (!product || product.extensions?.qwoo_giftcard?.amounts || product.extensions?.qwoo_booking?.service_id) return false
+  if (product.type === 'simple' && Array.isArray(product.extensions?.qwoo_fields?.fields) && product.extensions.qwoo_fields.fields.length) return true
+  return product.type === 'variable'
     && Array.isArray(product.variations) && product.variations.length > 0
     && Array.isArray(product.attributes)
-    && !product.extensions?.qwoo_giftcard?.amounts
 }
 
 export function openQuickOptions(product) {

@@ -7,7 +7,8 @@
  * → { width, height, items: [ { k, ids, … } ], rows: [ { id, n, widths } ] }
  *   k: row_one | row_wide (sideways rows), wide_page | past_edge (sideways overflow), btn_wrap | heading_lines |
  *      word_cut | spaced (text; spaced = Hebrew / Arabic letters spread apart), ph | broken (pictures),
- *      first_no_words (the first screen has no heading), contrast.
+ *      first_no_words (the first screen has no heading), contrast, products_late (home: the first product card is
+ *      fully on screen only past two screens; run 8).
  *   ids: the block / section ids around the thing, innermost first (the designer's builder ids).
  *
  * Read-only: it never changes the page, except `markOneLine` / `unmarkOneLine`, which the shot uses so a text that
@@ -226,6 +227,37 @@ function pictures(max, add) {
   }
 }
 
+/* ---------- product cards (run 8, 2026-12-02) ---------- */
+
+// Names and prices inside grids first, one finding per grid: run 8's dark sideways row drew them #3b2416 on #3b2416,
+// and the page-wide scan (time-boxed, six findings) can run out before it reaches a row lower on the page.
+function cardContrast(add) {
+  const main = document.getElementById('main-content') || document.body
+  let n = 0
+  for (const grid of main.querySelectorAll('.product-grid-block')) {
+    if (n >= 4) break
+    const found = checkContrast(grid, performance.now() + 150)
+    if (!found.length) continue
+    n++
+    const c = found[0]
+    add({ k: 'contrast', ids: c.ids.slice(0, 4), text: c.text, ratio: c.ratio, need: c.need, picture: c.picture ? 1 : 0 })
+  }
+}
+
+// The home page's first product card, fully on screen only this far down (owner: products within two screens). A
+// card in a pinned scene counts from the scene's top (the pin is part of the page's length).
+function productsLate(vh, add) {
+  const main = document.getElementById('main-content')
+  if (!main) return
+  const cell = main.querySelector('.product-grid-block__cell')
+  if (!cell) return
+  const r = cell.getBoundingClientRect()
+  if (r.height < 2) return
+  const scene = cell.closest('.sb-scene')
+  const bottom = scene ? scene.getBoundingClientRect().top + window.scrollY + Math.min(r.height, vh) + 60 : r.bottom + window.scrollY
+  if (bottom > vh * 2) add({ k: 'products_late', y: Math.round(bottom), vh: Math.round(vh), ids: idsOf(cell).slice(-2) })
+}
+
 /* ---------- the first screen ---------- */
 
 function firstScreen(vh, add) {
@@ -257,6 +289,8 @@ export function measurePage({ max = 9000, home = false } = {}) {
     () => spacedLetters(max, add),
     () => pictures(max, add),
     () => { if (home) firstScreen(vh, add) },
+    () => cardContrast(add),
+    () => { if (home) productsLate(vh, add) },
     () => {
       const root = document.getElementById('q-app')
       if (!root) return

@@ -16,6 +16,7 @@
               </router-link>
             </div>
             <GiftLineDetails v-if="item.gift" :gift="item.gift" />
+            <FieldLineDetails v-if="item.fields || item.extensions?.qwoo_fields?.answers" :item="item" />
             <div v-if="item.variation && item.variation.length > 0">
               <div v-for="(variation, index) in item.variation" :key="index">{{ variation.attribute }}: {{ optionLabel(variation) }}</div>
             </div>
@@ -41,6 +42,7 @@ import { computed, inject, onMounted, ref } from 'vue'
 import { matAdd, matClose, matRemove } from '@quasar/extras/material-icons'
 import { formatCurrency } from 'src/utils/formatters.js'
 import GiftLineDetails from 'src/components/shop/GiftLineDetails.vue'
+import FieldLineDetails from 'src/components/shop/FieldLineDetails.vue'
 
 // Shown after this block mounts (not the page's isHydrated: the block hydrates after the page).
 const ready = ref(false)

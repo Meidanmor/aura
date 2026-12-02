@@ -78,6 +78,13 @@
                 <div v-else class="ty-order__nophoto" />
               </q-td>
             </template>
+            <!-- The product's name with what the order line keeps (answers to its questions, a gift card's details). -->
+            <template v-slot:body-cell-name="props">
+              <q-td class="text-center ty-order__name">
+                <div>{{ props.row.name }}</div>
+                <div v-for="m in (props.row.item_data || [])" :key="m.key || m.name" class="ty-order__meta">{{ plainText(m.key || m.name) }}: {{ plainText(m.display || m.value) }}</div>
+              </q-td>
+            </template>
             <template v-slot:body-cell-total="props">
               <q-td class="text-center">
                 {{ money(props.row.totals?.line_total, storeUnit) }}
@@ -107,6 +114,14 @@
 
 <script setup>
 import { computed, inject } from 'vue'
+// An order line's kept details as plain text (the store may send them with tags or entities).
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", nbsp: ' ' }
+const plainText = (v) => String(v ?? '')
+  .replace(/<[^>]*>/g, '')
+  .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+  .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+  .replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (_, k) => ENTITIES[k])
+  .trim()
 import InstallAsk from 'src/components/app/InstallAsk.vue'
 import TrackingLine from 'src/components/account/TrackingLine.vue'
 import { textStyle, tsKeys } from 'src/utils/text-style.js'
@@ -155,4 +170,6 @@ function reloadPage() {
 <style>
 .ty-order--plain .ty-order__box { box-shadow: none; background: transparent; padding: 0; }
 .ty-order__nophoto { width: 100px; height: 100px; border-radius: 6px; background: color-mix(in srgb, currentColor 8%, transparent); }
+.ty-order__name { white-space: normal; }
+.ty-order__meta, .orders-answer { font-size: 12px; opacity: .75; white-space: normal; overflow-wrap: anywhere; }
 </style>

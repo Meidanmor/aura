@@ -56,6 +56,8 @@
               >{{ opt.label }}</button>
             </div>
           </div>
+          <!-- The product's questions for the shopper (src/utils/product-fields.js). -->
+          <ProductFieldsForm :pf="o.fields" :prices="product.prices" :base-price="(o.selectedVariation.value?.prices || product.prices)?.price ?? null" compact />
           <div v-if="tried && o.shouldDisableCartButtons.value" class="text-negative text-caption" role="alert">{{ t('Please choose an option.') }}</div>
           <div v-else-if="outOfStock" class="text-negative text-caption" role="alert">{{ t('Out of stock') }}</div>
 
@@ -98,6 +100,7 @@ import { productPriceHtml } from 'src/utils/product-price.js'
 import { useSheetDrag } from 'src/composables/useSheetDrag.js'
 import { loopItemUrl } from 'src/components/loops/loop-item.js'
 import { t } from 'src/i18n/index.js'
+import ProductFieldsForm from 'src/components/product/ProductFieldsForm.vue'
 
 /**
  * "Choose options" from a product card (the card's Add to Cart Button → Products With
@@ -121,6 +124,7 @@ const adding = ref(false)
 // A product opened: nothing chosen yet. Its variations' prices come once from the store.
 watch(product, (p) => {
   o.resetVariations()
+  o.fields.reset()
   quantity.value = 1
   photoIndex.value = 0
   tried.value = false
@@ -133,6 +137,7 @@ watch(product, (p) => {
 watch(() => router.currentRoute.value.fullPath, close)
 
 const price = computed(() => productPriceHtml(product.value))
+// A product with questions and no options: its stock and limits are its own.
 const variationPrice = computed(() => productPriceHtml(o.selectedVariation.value))
 // The chosen variation's own photo first, then the product's.
 const photos = computed(() => {
@@ -146,8 +151,8 @@ watch(() => o.selectedVariation.value?.id, () => {
   const i = chosen?.src ? photos.value.findIndex((img) => img.src === chosen.src) : -1
   if (i >= 0) photoIndex.value = i
 })
-const outOfStock = computed(() => !!o.selectedVariation.value && o.selectedVariation.value.is_in_stock === false)
-const maxQty = computed(() => Number(o.selectedVariation.value?.add_to_cart?.maximum) || 99)
+const outOfStock = computed(() => (o.isVariable.value ? !!o.selectedVariation.value && o.selectedVariation.value.is_in_stock === false : product.value?.is_in_stock === false))
+const maxQty = computed(() => Number((o.isVariable.value ? o.selectedVariation.value : product.value)?.add_to_cart?.maximum) || 99)
 watch(maxQty, (max) => { if (quantity.value > max) quantity.value = max })
 
 function choose(name, value) {
@@ -176,16 +181,22 @@ async function add() {
     return
   }
   const chosen = o.chosenForCart()
-  if (!chosen) {
+  if (!chosen && o.isVariable.value) {
     tried.value = true
     return
   }
+  // Questions for the shopper: answered before the add.
+  if (!o.fields.validate()) {
+    o.fields.showFirstError(document.querySelector('.quick-options') || document)
+    return
+  }
+  const answers = o.fields.forCart()
   if (adding.value) return
   adding.value = true
   try {
     const p = product.value
     close()
-    await cart.add(p.id, quantity.value, chosen.id, chosen.variation, $q, '', true)
+    await cart.add(p.id, quantity.value, chosen ? chosen.id : null, chosen ? chosen.variation : null, $q, '', true, answers)
   } finally {
     adding.value = false
   }

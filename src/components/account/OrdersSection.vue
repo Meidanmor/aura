@@ -34,6 +34,13 @@
             hide-bottom
           >
 
+            <!-- The answers to the product's questions (Qwoo_Product_Fields) under its name. -->
+            <template v-slot:body-cell-name="props">
+              <q-td :props="props" class="orders-name">
+                <div>{{ props.row.name }}</div>
+                <div v-for="a in (props.row.answers || [])" :key="a.label" class="orders-answer">{{ a.label }}: {{ a.value }}</div>
+              </q-td>
+            </template>
             <template v-slot:body-cell-thumbnail="props">
               <q-td :props="props">
                 <q-img
@@ -125,6 +132,8 @@ async function load() {
 onMounted(load)
 </script>
 <style>
+.orders-name { white-space: normal; }
+.orders-answer { font-size: 12px; opacity: .75; white-space: normal; overflow-wrap: anywhere; }
 .q-expansion-item__container.relative-position .q-icon,
 .q-expansion-item__container.relative-position .q-item__label {
     fill: var(--q-secondary);

@@ -53,6 +53,7 @@ const {
   isVariable, selectedVariations, selectedVariation, variationError, variationLoading, resetVariations,
   shouldDisableCartButtons, availableAttributes, openingAttributes, getOptionsWithDisabled,
   choicePrice, choicePricesDiffer, choiceSamePrice, loadVariationPrices, onVariationChange, chosenForCart, applyStartChoices,
+  fields,
 } = useProductOptions(product, { syncAddress: true })
 // No such product (or not published): the page shows the 404 page and answers 404.
 const notFound = ref(false)
@@ -208,10 +209,17 @@ function handleAddToCart(e, { checkout = false } = {}) {
     variationError.value = t('Please choose an option.')
     return
   }
-  if (!chosen) {
-    return cart.add(product.value.id, quantity.value, null, null, $q, '', openDrawer.value);
+  // The product's questions for the shopper: every required one answered first.
+  if (!fields.validate()) {
+    e?.preventDefault?.()
+    fields.showFirstError()
+    return false
   }
-  return cart.add(product.value.id, quantity.value, chosen.id, chosen.variation, $q, '', openDrawer.value);
+  const answers = fields.forCart()
+  if (!chosen) {
+    return cart.add(product.value.id, quantity.value, null, null, $q, '', openDrawer.value, answers);
+  }
+  return cart.add(product.value.id, quantity.value, chosen.id, chosen.variation, $q, '', openDrawer.value, answers);
 }
 // The Button block ("Use this page's product") and Floating Add To Cart: this
 // product with the options chosen on the page. False while options are missing
@@ -220,6 +228,11 @@ async function addCurrentToCart({ checkout = false } = {}) {
   if (isVariable.value && !selectedVariation.value) {
     variationError.value = t('Please choose an option.')
     showChoices()
+    return false
+  }
+  if (fields.list.value.length && !fields.validate()) {
+    showChoices()
+    fields.showFirstError()
     return false
   }
   await handleAddToCart(null, { checkout })
@@ -457,6 +470,8 @@ provide('productPage', reactive({
   onVariationChange, variationError, isVariable, quantity, decreaseQty, increaseQty,
   shouldDisableCartButtons, addToCartHandler, addCurrentToCart, showChoices, addToWishlist,
   openLightbox,
+  // Kept raw: its refs stay refs (ProductFieldsForm reads them as such).
+  fields: markRaw(fields),
 }))
 </script>
 

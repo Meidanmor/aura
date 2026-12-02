@@ -118,6 +118,23 @@ function normalizeVariation(variation) {
   return [{ attribute: '', value: String(variation) }]
 }
 
+/**
+ * A cart line's answers to the product's questions, from the store's extensions.qwoo_fields:
+ * { key, answers (what add-item sends again), lines (what the cart shows) }.
+ */
+function fieldsFromServer(ext) {
+  const answers = { _key: ext.key }
+  for (const a of ext.answers || []) answers[a.id] = a.raw
+  return { key: ext.key, answers, lines: (ext.answers || []).map(a => ({ id: a.id, label: a.label, value: a.value, price: a.price })) }
+}
+
+// Extra prices of the answers (minor units) on a line's prices, until the store's own come back.
+function withExtra(prices, extra) {
+  if (!extra || !prices) return prices
+  const add = (v) => (v === '' || v == null ? v : String(Number(v) + Number(extra)))
+  return { ...prices, price: add(prices.price), regular_price: add(prices.regular_price), sale_price: add(prices.sale_price) }
+}
+
 function itemSignature(itemLike) {
   if (!itemLike) return '0::'
   const id = (typeof itemLike.id !== 'undefined' && itemLike.id !== null) ? String(itemLike.id) : '0'
@@ -131,7 +148,9 @@ function itemSignature(itemLike) {
   const giftKey = itemLike.gift?.key || itemLike.extensions?.qwoo_giftcard?.key || ''
   // Each booking too (Appointments): the time it holds.
   const bookKey = itemLike.booking?.key || itemLike.extensions?.qwoo_booking?.key || ''
-  return `${id}::${varSig}${giftKey ? `::g${giftKey}` : ''}${bookKey ? `::b${bookKey}` : ''}`
+  // And each set of answers to the product's questions (Qwoo_Product_Fields): same answers, same line.
+  const fieldsKey = itemLike.fields?.key || itemLike.extensions?.qwoo_fields?.key || ''
+  return `${id}::${varSig}${giftKey ? `::g${giftKey}` : ''}${bookKey ? `::b${bookKey}` : ''}${fieldsKey ? `::f${fieldsKey}` : ''}`
 }
 
 function buildSig(productId, variationArr) {
@@ -644,7 +663,8 @@ async function _runSync() {
                 quantity: Number(localItem.quantity),
                 variation: localItem.variation,
                 ...(localItem.gift ? { qwoo_gift: localItem.gift } : {}),
-                ...(localItem.booking ? { qwoo_booking: { hold: localItem.booking.hold } } : {})
+                ...(localItem.booking ? { qwoo_booking: { hold: localItem.booking.hold } } : {}),
+                ...(localItem.fields?.answers ? { qwoo_fields: localItem.fields.answers } : {})
               }
             })
           }
@@ -658,7 +678,8 @@ async function _runSync() {
             quantity: Number(localItem.quantity),
             variation: localItem.variation,
                 ...(localItem.gift ? { qwoo_gift: localItem.gift } : {}),
-                ...(localItem.booking ? { qwoo_booking: { hold: localItem.booking.hold } } : {})
+                ...(localItem.booking ? { qwoo_booking: { hold: localItem.booking.hold } } : {}),
+                ...(localItem.fields?.answers ? { qwoo_fields: localItem.fields.answers } : {})
           }
         })
       }
@@ -818,6 +839,7 @@ function hydrateLocalCartFromServer(serverCart) {
     variation: normalizeVariation(serverItem.variation || []),
     ...(serverItem.extensions?.qwoo_giftcard?.key ? { gift: { ...serverItem.extensions.qwoo_giftcard } } : {}),
     ...(serverItem.extensions?.qwoo_booking?.key ? { booking: { ...serverItem.extensions.qwoo_booking } } : {}),
+    ...(serverItem.extensions?.qwoo_fields?.key ? { fields: fieldsFromServer(serverItem.extensions.qwoo_fields) } : {}),
 
     // Data used by the UI
     prices: serverItem.prices || {},
@@ -892,7 +914,8 @@ async function mergeLocalCartWithServer() {
                 quantity: Number(localItem.quantity),
                 variation: localItem.variation,
                 ...(localItem.gift ? { qwoo_gift: localItem.gift } : {}),
-                ...(localItem.booking ? { qwoo_booking: { hold: localItem.booking.hold } } : {})
+                ...(localItem.booking ? { qwoo_booking: { hold: localItem.booking.hold } } : {}),
+                ...(localItem.fields?.answers ? { qwoo_fields: localItem.fields.answers } : {})
               }
             })
           }
@@ -908,7 +931,8 @@ async function mergeLocalCartWithServer() {
             quantity: Number(localItem.quantity),
             variation: localItem.variation,
                 ...(localItem.gift ? { qwoo_gift: localItem.gift } : {}),
-                ...(localItem.booking ? { qwoo_booking: { hold: localItem.booking.hold } } : {})
+                ...(localItem.booking ? { qwoo_booking: { hold: localItem.booking.hold } } : {}),
+                ...(localItem.fields?.answers ? { qwoo_fields: localItem.fields.answers } : {})
           }
         })
       }
@@ -1090,7 +1114,7 @@ function _addToExistingLocalItem(localItem, quantity, $q, openDrawer = true) {
   _finishAdd($q, openDrawer)
 }
 
-function _addFromApiItem(apiItem, quantity, variationArr, variationId, $q, openDrawer = true) {
+function _addFromApiItem(apiItem, quantity, variationArr, variationId, $q, openDrawer = true, fields = null) {
   const maxAllowed = getMaxAllowed(apiItem)
   const existingItem = state.local_cart.items.find(
       i => itemSignature(i) === itemSignature(apiItem) && !i._removed
@@ -1120,6 +1144,7 @@ function _addFromApiItem(apiItem, quantity, variationArr, variationId, $q, openD
     quantity_limits: apiItem.quantity_limits
         ? { ...apiItem.quantity_limits }
         : { editable: true, maximum: maxAllowed, minimum: 1, multiple_of: 1 },
+    ...(fields ? { fields } : {}),
     _local: true,
     _synced: false
   }
@@ -1128,7 +1153,7 @@ function _addFromApiItem(apiItem, quantity, variationArr, variationId, $q, openD
   _finishAdd($q, openDrawer)
 }
 
-async function _addNewItem(productId, quantity, variationArr, variationId, productDataFromUI, $q, openDrawer = true) {
+async function _addNewItem(productId, quantity, variationArr, variationId, productDataFromUI, $q, openDrawer = true, fields = null) {
   let productData = productDataFromUI
   if (!productData) {
     try { productData = await getCachedProduct(productId) } catch { productData = null }
@@ -1152,6 +1177,11 @@ async function _addNewItem(productId, quantity, variationArr, variationId, produ
   }
 
   const localItemNew = buildLocalItemFromProduct(sourceProduct, variationArr, quantity, variationId)
+  if (fields) {
+    localItemNew.fields = fields
+    localItemNew.prices = withExtra(localItemNew.prices, fields.extra)
+    localItemNew.key = generateLocalKeyForSig(itemSignature(localItemNew))
+  }
   const maxAllowedNew = getMaxAllowed(localItemNew)
   if (maxAllowedNew !== Infinity && localItemNew.quantity > maxAllowedNew) {
     localItemNew.quantity = maxAllowedNew
@@ -1165,7 +1195,8 @@ async function _addNewItem(productId, quantity, variationArr, variationId, produ
 /* -------------------------
    Public cart mutations
    ------------------------- */
-async function add(productId, quantity = 1, _variationId = null, variation = {}, $q = null, productDataFromUI = null, openDrawer = true) {
+// fields: the answers to the product's questions (src/utils/product-fields.js forCart()), or null.
+async function add(productId, quantity = 1, _variationId = null, variation = {}, $q = null, productDataFromUI = null, openDrawer = true, fields = null) {
   markCartChanged()
   state.loading.cart = true
   state.error = null
@@ -1174,15 +1205,16 @@ async function add(productId, quantity = 1, _variationId = null, variation = {},
 
   // Use variationId for signature when available, just like the stored item
   const sigId = _variationId || productId
-  const sig = buildSig(sigId, variationArr)
+  const sig = buildSig(sigId, variationArr) + (fields?.key ? `::f${fields.key}` : '')
+  const lineFields = fields ? { key: fields.key, answers: fields.answers, lines: fields.lines, extra: fields.extra } : null
 
   const localItem = state.local_cart.items.find(i => itemSignature(i) === sig)
   const apiItem = localItem ? null : (state.cart_array?.items || []).find(i => itemSignature(i) === sig)
   const result = await (localItem
     ? _addToExistingLocalItem(localItem, quantity, $q, openDrawer)
     : apiItem
-      ? _addFromApiItem(apiItem, quantity, variationArr, _variationId, $q, openDrawer)
-      : _addNewItem(productId, quantity, variationArr, _variationId, productDataFromUI, $q, openDrawer))
+      ? _addFromApiItem(apiItem, quantity, variationArr, _variationId, $q, openDrawer, lineFields)
+      : _addNewItem(productId, quantity, variationArr, _variationId, productDataFromUI, $q, openDrawer, lineFields))
   trackAdd(sig, quantity)
   return result
 }

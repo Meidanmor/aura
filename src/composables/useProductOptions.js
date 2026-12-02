@@ -3,6 +3,7 @@ import { fetchProductById } from 'src/api/woocommerce.js'
 import productsStore from 'src/stores/products'
 import { formatStoreAmount } from 'src/utils/formatters.js'
 import { t } from 'src/i18n/index.js'
+import { useProductFields } from 'src/utils/product-fields.js'
 
 /**
  * Choosing a product's options (its variations): which choices are still possible, the price
@@ -185,6 +186,8 @@ export function useProductOptions(product, { syncAddress = false } = {}) {
   }
 
   const isVariable = computed(() => product.value?.type === 'variable')
+  // The product's questions for the shopper (text, choices, a file…) and their answers.
+  const fields = useProductFields(product)
 
   const selectedVariations = ref({})
   const selectedVariation = ref(null)
@@ -346,5 +349,6 @@ export function useProductOptions(product, { syncAddress = false } = {}) {
     isVariable, selectedVariations, selectedVariation, variationError, variationLoading, resetVariations,
     shouldDisableCartButtons, availableAttributes, openingAttributes, getOptionsWithDisabled,
     choicePrice, choicePricesDiffer, choiceSamePrice, loadVariationPrices, onVariationChange, chosenForCart, applyStartChoices,
+    fields,
   }
 }
