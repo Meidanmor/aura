@@ -243,6 +243,7 @@
           <a v-if="done?.outlook" :href="done.outlook" target="_blank" rel="noopener">Outlook</a>
           <a v-if="done?.ics" :href="done.ics">{{ t('Apple / other') }}</a>
         </div>
+        <router-link v-if="formLink" class="qbk__cta qbk__formlink" :to="formLink">{{ t('Fill in "{name}" now', { name: done.form.name }) }}</router-link>
         <router-link v-if="manageLink" class="qbk__link" :to="manageLink">{{ t('Move or cancel') }}</router-link>
         <button type="button" class="qbk__link" @click="again">{{ t('Book another time') }}</button>
       </div>
@@ -708,9 +709,11 @@ const formAnswers = ref(null)
 const formProblem = ref('')
 function signAndBook(f) { formAnswers.value = f; submit() }
 watch(() => [svc.value?.id, slot.value?.start], () => { needForm.value = null; formAnswers.value = null; formProblem.value = '' })
-// A refusal that carries the form: show it (or its own problem when the form was sent).
+// A refusal that carries the form: show it (or its own problem when the form was sent). Only a refusal with the
+// form's questions counts: a booking that went through also answers `form` ({ name, when, signed_id }) when its
+// service asks one before the visit (owner test round 1, 2026-12-02: that drew blank inputs, one per key).
 function formAsked(res) {
-  if (!res?.data?.form) return false
+  if (res?.ok || !Array.isArray(res?.data?.form?.fields)) return false
   if (needForm.value && formAnswers.value) formProblem.value = failText(res, t('Something went wrong. Please try again.'))
   needForm.value = res.data.form
   return true
@@ -718,6 +721,8 @@ function formAsked(res) {
 const done = ref(null)
 const doneText = computed(() => String(d.value.done_text || info.value?.confirm_text || '').trim())
 const manageLink = computed(() => (done.value?.id && done.value?.key ? `/booking/${done.value.id}?k=${done.value.key}` : ''))
+// A form to sign before the visit (not signed yet): straight to it on the booking's page.
+const formLink = computed(() => (manageLink.value && done.value?.form?.name && done.value.form.when !== 'booking' && !done.value.form.signed_id ? manageLink.value + '&form=1' : ''))
 async function submit() {
   busy.value = true
   problem.value = ''
@@ -823,6 +828,7 @@ function again() {
 .qbk__face { width: 28px; height: 28px; border-radius: 50%; background: var(--qbk-line) center / cover no-repeat; display: grid; place-items: center; font-style: normal; font-size: .8em; font-weight: 700; }
 .qbk__with { margin: 0 0 12px; }
 .qbk__select { border: 1px solid var(--qbk-line); border-radius: 8px; padding: 6px 10px; background: transparent; color: inherit; font: inherit; }
+.qbk__formlink { display: block; box-sizing: border-box; text-align: center; text-decoration: none; }
 .qbk__cta { margin-top: 14px; width: 100%; border: 0; border-radius: 12px; padding: 12px 18px; background: var(--qbk-accent); color: var(--qbk-on, #fff); font: inherit; font-weight: 600; cursor: pointer; }
 .qbk__cta:disabled { opacity: .5; cursor: default; }
 /* Phones: once a time is picked, Continue stays at the bottom of the screen (it sat under a long list of times). */

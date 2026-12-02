@@ -18,7 +18,9 @@ const pages = (suffix = '') => {
     { path: 'pay/:ref(\\d+-[a-f0-9]{32})', name: named('pay'), component: () => import('../pages/PayPage.vue') },
     // The customer's bookings (phase 4: signed in by an email link or an SMS code).
     { path: 'my-bookings', name: named('my-bookings'), component: () => import('../pages/MyBookingsPage.vue') },
-    // The business's own pages (/about, /prices…), and the Not found page.
+    // The accessibility statement (the bottom line and the accessibility panel link it), written from the business's details.
+    { path: 'accessibility-statement', name: named('accessibility-statement'), component: () => import('../pages/A11yStatementPage.vue') },
+    // The business's own pages (/about, /prices…; older businesses: no new ones since owner test round 1), and the Not found page.
     { path: ':pagePath(.+)', name: named('custom-page'), component: () => import('pages/CustomPage.vue') },
   ]
 }

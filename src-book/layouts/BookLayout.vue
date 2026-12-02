@@ -2,21 +2,8 @@
   <q-layout view="hHh lpR fFf">
     <!-- Keyboard: the first Tab offers to jump past the header (WCAG 2.4.1). -->
     <a class="skip-link" href="#main-content" @click.prevent="skipToMain">{{ t('Skip to content') }}</a>
-    <AnnouncementBar v-if="headerSettings?.announcement?.enabled && (typeof headerSettings?.announcement?.text === 'string' && headerSettings.announcement.text.trim().length > 0)" :announcement="headerSettings?.announcement" />
-
-    <div v-if="aboveHeader.length" class="above-header">
-      <SectionRenderer :sections="aboveHeader" page="header" />
-    </div>
-
-    <AppHeader
-        :header-config="shownHeader || {}"
-        :is-super-admin="false"
-        :app-logo="brandSettings?.logo"
-        :logo-width="brandSettings?.logo_width"
-        :logo-height="brandSettings?.logo_height"
-        :sticky-header="shownHeader?.settings?.sticky"
-        :menu="Array.isArray(headerSettings?.menu) ? headerSettings.menu : null"
-    />
+    <!-- No site header or footer (owner test round 1): a booking site is its page; the owner builds the top of
+         it from the page's own sections. Older versions' header / footer configs are left unread. -->
     <!-- The drawers the page's Menu widgets asked for (src/composables/useDrawers.js): browser only. -->
     <template v-if="uiHydrated">
       <q-drawer
@@ -61,17 +48,16 @@
       </main>
     </q-page-container>
 
-    <AppFooter
-        :sections="Array.isArray(shownFooter?.sections) ? shownFooter.sections : []"
-        :app-logo="brandSettings?.logo"
-        :footer-text="footerSettings?.footer_text"
-        :columns="Array.isArray(footerSettings?.columns) ? footerSettings.columns : null"
-    />
-
-    <!-- Returning customers (and the installed app) find their bookings here, under any footer the owner builds. -->
-    <nav v-if="!route.path.endsWith('/my-bookings')" class="bk-mylink" :aria-label="t('My bookings')">
-      <router-link to="/my-bookings">{{ t('My bookings') }}</router-link>
-    </nav>
+    <!-- The built-in bottom line: home, My bookings, the accessibility statement (returning customers and the
+         installed app find their bookings here). -->
+    <footer class="bk-mylink">
+      <nav :aria-label="t('Booking site')">
+        <router-link v-if="route.path !== '/'" to="/">{{ siteName || t('Home') }}</router-link>
+        <router-link v-if="!route.path.endsWith('/my-bookings')" to="/my-bookings">{{ t('My bookings') }}</router-link>
+        <router-link to="/accessibility-statement">{{ t('Accessibility statement') }}</router-link>
+      </nav>
+      <small>© {{ year }}{{ siteName ? ' ' + siteName : '' }}</small>
+    </footer>
 
     <SeoWait />
 
@@ -113,9 +99,7 @@ const BRAND_VARS = { primary: 'primary', secondary: 'secondary', accent: 'accent
 import { initLoadingBar } from 'src/composables/useLoadingBar.js'
 import { getApiOrigin } from 'src/utils/server/get-api-origin.js'
 import { useI18n } from 'src/i18n/index.js'
-import AppHeader from 'src/components/app/AppHeader.vue'
-import AppFooter from 'src/components/app/AppFooter.vue'
-import AnnouncementBar from 'src/components/app/AnnouncementBar.vue'
+import { storeName } from 'src/utils/site-info.js'
 import MobileNavDrawer from 'src/components/app/MobileNavDrawer.vue'
 import DrawerSections from 'src/components/app/DrawerSections.vue'
 import A11yButton from 'src/components/app/A11yButton.vue'
@@ -124,7 +108,6 @@ import ContactButton from 'src/components/app/ContactButton.vue'
 import InstallHost from 'src/components/app/InstallHost.vue'
 import BkAfterBook from '../components/BkAfterBook.vue'
 import SeoWait from 'src/components/app/SeoWait.js'
-import SectionRenderer from 'src/components/sections/SectionRenderer.vue'
 
 defineOptions({
   async preFetch ({ ssrContext }) {
@@ -169,7 +152,8 @@ provide('pushOffer', { keyReady: ref(false), supported: ref(false), permission: 
 
 const shownHeader = computed(() => pickChrome(headerSettings.value, route))
 const shownFooter = computed(() => pickChrome(footerSettings.value, route))
-const aboveHeader = computed(() => (shownHeader.value?.sections || []).filter((s) => s?.location === 'above'))
+const siteName = storeName()
+const year = new Date().getFullYear()
 
 const PRIVATE_PAGE = /(^|\/)(booking|my-bookings)(\/|$)/
 const privatePage = computed(() => PRIVATE_PAGE.test(route.path))
@@ -281,7 +265,9 @@ onUnmounted(() => {
 
 
 <style scoped>
-.bk-mylink { display: flex; justify-content: center; padding: 6px 16px calc(14px + env(safe-area-inset-bottom, 0px)); }
+.bk-mylink { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 18px 16px calc(14px + env(safe-area-inset-bottom, 0px)); }
+.bk-mylink nav { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 4px; }
+.bk-mylink small { opacity: .65; font-size: .8em; }
 .bk-mylink a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; color: inherit; opacity: .8; font-size: .9em; text-decoration: underline; text-underline-offset: 3px; }
 .bk-mylink a:hover, .bk-mylink a:focus-visible { opacity: 1; }
 </style>
