@@ -15,9 +15,8 @@
  */
 import { BACKEND_USER_AGENT, clientIp } from './uploads.js'
 import { contentTag, currentSite, originOf, sharedAnswers } from './site-content.js'
-
-const BACKEND = (process.env.WP_BACKEND_URL || '').replace(/\/+$/, '')
-const SECRET = process.env.PROXY_SHARED_SECRET || ''
+// Read when needed: the demos build serves several stores, each answer is kept under its own store (tenantKey).
+import { backendUrl, proxySecret, tenantKey } from './backend.js'
 /** QWOO_API_CACHE=off (a Vercel environment variable) turns it off: every answer comes from the store again. */
 const OFF = process.env.QWOO_API_CACHE === 'off'
 
@@ -64,7 +63,7 @@ const answer = (entry, state) => new Response(entry.body, { status: entry.status
 export async function cachedAnswer(path, lang, call) {
   const tag = OFF ? null : contentTag()
   if (!tag) return call()
-  const key = `${lang || ''} ${path}`
+  const key = `${tenantKey()}${lang || ''} ${path}`
 
   const hit = entries.get(key)
   if (hit && hit.tag === tag && Date.now() - hit.at < MAX_AGE_MS) {
@@ -103,16 +102,16 @@ const signedIn = (req) => /(^|;\s*)wordpress_logged_in_/.test(String(req.headers
  */
 export function apiCacheMiddleware() {
   return async (req, res, next) => {
-    if (OFF || !BACKEND || !SECRET || req.method !== 'GET' || !req.url.startsWith('/wp-json/') || signedIn(req)) return next()
+    if (OFF || !backendUrl() || !proxySecret() || req.method !== 'GET' || !req.url.startsWith('/wp-json/') || signedIn(req)) return next()
     // The stamp checked like on a page (a plain file, usually no wait at all).
     await currentSite(originOf(req))
     if (!contentTag() || !cacheablePath(req.url)) return next()
 
     const lang = typeof req.headers['x-qwoo-lang'] === 'string' ? req.headers['x-qwoo-lang'].slice(0, 12) : ''
     try {
-      const ans = await cachedAnswer(req.url, lang, () => fetch(BACKEND + req.url, {
+      const ans = await cachedAnswer(req.url, lang, () => fetch(backendUrl() + req.url, {
         headers: {
-          'X-Proxy-Secret': SECRET,
+          'X-Proxy-Secret': proxySecret(),
           'User-Agent': BACKEND_USER_AGENT,
           'X-Qwoo-Uploads': '1',
           ...(clientIp(req) ? { 'X-Qwoo-Client-IP': clientIp(req) } : {}),

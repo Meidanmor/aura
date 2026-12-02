@@ -38,6 +38,9 @@ export const bookingApi = {
   book: (hold, form) => post('book', { hold, ...form }),
   manage: (id, k) => get('manage', { id, k }),
   act: (id, k, action, start = '') => post('manage', { id, k, action, start }),
+  // Phase 6b: sign the form before the visit; stop / start the come-back messages.
+  sign: (id, k, form) => post('manage', { id, k, action: 'form', form }),
+  care: (id, k, action) => post('manage', { id, k, action }),
   mine: () => get('mine'),
   // Phase 6a: the waitlist, its kept-time link, packages (check a code, buy one: a store answers its hidden product).
   waitlist: (form) => post('waitlist', form),

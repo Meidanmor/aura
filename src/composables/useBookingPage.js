@@ -26,6 +26,8 @@ export function useBookingPage() {
     sample: false,
     // The customer's steps on the page: answering "Are you coming?", moving, cancelling.
     saying: false, moving: false, cancelling: false,
+    // Phase 6b: the form's own problem line.
+    formError: '',
     days: {}, date: '', pick: '', loadingTimes: false,
   })
   let id = 0
@@ -154,5 +156,27 @@ export function useBookingPage() {
     s.notice = t('Your booking is cancelled.')
   }
 
-  return { s, load, showSample, statusText, answerUntil, openDays, answer, startMove, doMove, doCancel }
+  /* ---------- phase 6b: the form before the visit, the come-back messages ---------- */
+  async function sign(form) {
+    if (s.sample) { s.b = { ...s.b, form: { ...(s.b.form || {}), done: true, fields: null } }; s.notice = t('Thank you! Your form was sent.'); return }
+    s.busy = true
+    s.formError = ''
+    const res = await bookingApi.sign(id, key, form)
+    s.busy = false
+    if (!res.ok) { s.formError = failText(res, t('Something went wrong. Please try again.')); return }
+    s.b = res.data
+    s.notice = t('Thank you! Your form was sent.')
+  }
+  async function care(action) {
+    if (s.sample) return
+    s.busy = true
+    s.error = ''
+    const res = await bookingApi.care(id, key, action)
+    s.busy = false
+    if (!res.ok) { s.error = failText(res, t('Something went wrong. Please try again.')); return }
+    s.b = res.data
+    s.notice = action === 'optout' ? t('Done. We won\'t send you these messages any more.') : t('Done. You\'ll get our messages again.')
+  }
+
+  return { s, load, showSample, statusText, answerUntil, openDays, answer, startMove, doMove, doCancel, sign, care }
 }

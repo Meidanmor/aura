@@ -54,6 +54,9 @@
           <iframe :src="payFrame.url" class="pay-frame__body" :title="t('Secure payment')" allow="payment" referrerpolicy="no-referrer-when-downgrade" />
         </div>
       </q-dialog>
+
+      <!-- One of Openly's demo stores: Place order shows "This is a demo store · Build yours". -->
+      <DemoStoreCard v-if="demoCard" v-model="demoCard" :build-url="demoBuild" />
     </div>
 </template>
 
@@ -88,6 +91,7 @@ import { isSaved, saveAddress as keepAddress } from 'src/composables/useSavedAdd
 import { ecommerceOf, eventItem, track } from 'src/utils/custom-code.js'
 import { t as i18nT, useI18n } from 'src/i18n/index.js'
 import { storeName } from 'src/utils/site-info.js'
+const DemoStoreCard = defineAsyncComponent(() => import('components/checkout/DemoStoreCard.vue'))
 
 const { t } = useI18n()
 const brand = inject('brandSettings', ref(null))
@@ -366,10 +370,26 @@ const handleCheckboxBlur = (newVal) => {
   }
 }
 
+/* One of Openly's demo stores (the site pointer's "demo", qwoo-core Qwoo_Demo_Store): no order is placed. */
+const demoCard = ref(false)
+const demoBuild = ref('')
+const httpsUrl = (v) => (typeof v === 'string' && /^https:\/\/[^\s"'<>]+$/.test(v) ? v : '')
+function showDemoCard(url) {
+  demoBuild.value = httpsUrl(url)
+  demoCard.value = true
+}
+const demoStore = () => (typeof window !== 'undefined' ? window.__QWOO_SITE__?.demo || null : null)
+
 const submitOrder = async (walletOverride = null) => {
   if (cart.isOffline()) {
     $q.notify({ type: 'warning', message: t("You're offline. Connect to the internet to place your order."), icon: matError, position: 'top', timeout: 6000 })
     if (walletOverride) walletOverride.complete('fail')
+    return
+  }
+  // A demo store: the card, before any payment step (it may have no payment method at all).
+  if (demoStore()) {
+    showDemoCard(demoStore().build_url)
+    walletOverride?.complete?.('fail')
     return
   }
   // Bot trap — only for the manually-typed form path. Apple/Google
@@ -525,6 +545,14 @@ const submitOrder = async (walletOverride = null) => {
     await cart.fetchCart()
   } catch (err) {
     console.error('Checkout error:', err.message)
+    // A demo store the page didn't know about (an older pointer): the store said so when the order was placed.
+    if (err?.code === 'qwoo_demo_store') {
+      showDemoCard(err.data?.build_url || (String(err.message || '').match(/https:\/\/\S+/) || [''])[0])
+      if (isWallet) walletOverride.complete('fail')
+      if (cartSnapshot) cart.restoreLocalCart(cartSnapshot)
+      isProcessingOrder.value = false
+      return
+    }
     // fetch() itself failed: the connection, not the order.
     const shown = err instanceof TypeError ? t('No connection to the store. Check your internet and try again.') : err.message
     // At the top: at the bottom the cookie notice covered it, so the order just seemed not to go through.

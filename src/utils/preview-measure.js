@@ -6,7 +6,8 @@
  *
  * → { width, height, items: [ { k, ids, … } ], rows: [ { id, n, widths } ] }
  *   k: row_one | row_wide (sideways rows), wide_page | past_edge (sideways overflow), btn_wrap | heading_lines |
- *      word_cut (text), ph | broken (pictures), first_no_words (the first screen has no heading), contrast.
+ *      word_cut | spaced (text; spaced = Hebrew / Arabic letters spread apart), ph | broken (pictures),
+ *      first_no_words (the first screen has no heading), contrast.
  *   ids: the block / section ids around the thing, innermost first (the designer's builder ids).
  *
  * Read-only: it never changes the page, except `markOneLine` / `unmarkOneLine`, which the shot uses so a text that
@@ -68,13 +69,42 @@ function textOverhang(el, box) {
   return over
 }
 
-const inScroller = (el) => !!el.closest(SCROLLERS) || (() => {
+/*
+ * Inside a row that really scrolls or moves sideways on purpose. Run 7 (2026-12-02): a gallery wall of three category
+ * cards ran past a phone's edge and wasn't reported, because its grid only *could* scroll (overflow-x auto, nothing
+ * to scroll) or sat in a carousel-like class. Now the row must stay inside the screen and actually hold more than it
+ * shows; a row that itself runs past the edge is reported.
+ */
+const vwNow = () => document.documentElement.clientWidth || window.innerWidth
+const insideScreen = (n) => { const r = n.getBoundingClientRect(); return r.left >= -8 && r.right <= vwNow() + 8 }
+const inScroller = (el) => {
+  const named = el.closest(SCROLLERS)
+  if (named && (named.matches('.sb-scene, .q-drawer, .q-menu, .q-dialog') || insideScreen(named))) return true
   for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
     const ox = getComputedStyle(n).overflowX
-    if (ox === 'auto' || ox === 'scroll') return true
+    if ((ox === 'auto' || ox === 'scroll') && n.scrollWidth > n.clientWidth + 2 && insideScreen(n)) return true
   }
   return false
-})()
+}
+
+const HEBREW = /[֐-׿؀-ۿ]/
+/** Hebrew / Arabic text drawn with letter spacing (run 7: "כ ס ף ,  ב ע ב ו ד ת  י ד" in the hero's kicker). */
+function spacedLetters(max, add) {
+  const main = document.getElementById('main-content') || document.body
+  let n = 0
+  for (const el of main.querySelectorAll('p, span, h1, h2, h3, h4, h5, h6, a, .q-btn, button, div')) {
+    if (n >= 4) return
+    if (!el.firstChild || [...el.childNodes].every((c) => c.nodeType !== 3 || !c.nodeValue.trim())) continue
+    const ls = parseFloat(getComputedStyle(el).letterSpacing)
+    if (!(ls > 0.5)) continue
+    const text = textOf(el)
+    if (!HEBREW.test(text)) continue
+    const r = shown(el)
+    if (!r || r.top + window.scrollY > max) continue
+    n++
+    add({ k: 'spaced', ids: idsOf(el), text, px: Math.round(ls * 10) / 10 })
+  }
+}
 
 /* ---------- sideways rows ---------- */
 
@@ -224,6 +254,7 @@ export function measurePage({ max = 9000, home = false } = {}) {
     () => sidewaysRows(vw, add, out.rows),
     () => overflow(vw, max, add),
     () => texts(vw, max, add),
+    () => spacedLetters(max, add),
     () => pictures(max, add),
     () => { if (home) firstScreen(vh, add) },
     () => {

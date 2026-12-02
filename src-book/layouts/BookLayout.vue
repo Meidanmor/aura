@@ -68,6 +68,11 @@
         :columns="Array.isArray(footerSettings?.columns) ? footerSettings.columns : null"
     />
 
+    <!-- Returning customers (and the installed app) find their bookings here, under any footer the owner builds. -->
+    <nav v-if="!route.path.endsWith('/my-bookings')" class="bk-mylink" :aria-label="t('My bookings')">
+      <router-link to="/my-bookings">{{ t('My bookings') }}</router-link>
+    </nav>
+
     <SeoWait />
 
     <!-- The business's WhatsApp / phone (its details), the accessibility tool, one layout for both. -->
@@ -274,3 +279,9 @@ onUnmounted(() => {
 })
 </script>
 
+
+<style scoped>
+.bk-mylink { display: flex; justify-content: center; padding: 6px 16px calc(14px + env(safe-area-inset-bottom, 0px)); }
+.bk-mylink a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; color: inherit; opacity: .8; font-size: .9em; text-decoration: underline; text-underline-offset: 3px; }
+.bk-mylink a:hover, .bk-mylink a:focus-visible { opacity: 1; }
+</style>

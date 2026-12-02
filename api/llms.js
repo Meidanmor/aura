@@ -9,14 +9,15 @@ const SEO_FALLBACK = {
     description: ''
 };
 
-async function fetchHomepageSeo() {
-    const backend = process.env.WP_BACKEND_URL;
+async function fetchHomepageSeo(siteUrl) {
+    // Openly's demo stores (QWOO_APP=demos): through this address's own /wp-json proxy (it knows the demo).
+    const backend = process.env.QWOO_APP === 'demos' ? siteUrl : process.env.WP_BACKEND_URL;
     const proxySecret = process.env.PROXY_SHARED_SECRET;
     if (!backend) return SEO_FALLBACK;
 
     try {
         const res = await fetch(`${backend}/wp-json/qwoo/v1/seo?path=homepage`, {
-            headers: {'x-proxy-secret': proxySecret}
+            headers: {'x-proxy-secret': proxySecret || ''}
         });
         if (!res.ok) return SEO_FALLBACK;
         const json = await res.json();
@@ -36,7 +37,7 @@ export default async function handler(req, res) {
     const protocol = req.headers['x-forwarded-proto'] || 'https';
     const siteUrl = `${protocol}://${req.headers.host}`;
 
-    const { title: siteName, description: siteDescription } = await fetchHomepageSeo();
+    const { title: siteName, description: siteDescription } = await fetchHomepageSeo(siteUrl);
 
     // The products backup the store publishes (data/*.json).
     const [productsData, categoriesData] = await Promise.all([

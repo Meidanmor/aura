@@ -14,6 +14,7 @@
  * fetches the configs before the app starts.
  */
 import { isExtraLang } from '../src/i18n/lang.js'
+import { tenantKey } from './backend.js'
 
 /** The window globals the script sets, by their render.js state key. */
 export const SHARED_KEYS = { brandConfig: '__BRAND_CONFIG__', headerConfig: '__HEADER_CONFIG__', footerConfig: '__FOOTER_CONFIG__' }
@@ -24,7 +25,7 @@ export const stateJson = (value) => JSON.stringify(value).replace(/</g, '\\u003c
 /** The logo address as MainLayout's preFetch sets it (resolveHeroImageSrc) when the config says where it is. */
 const LOGO_PATH_RE = /^\/(homepage-hero|branding)\/[^/]+$/
 
-const cache = new Map() // `${version}|${lang}` -> { json, script } | null
+const cache = new Map() // `${store}|${version}|${lang}` -> { json, script } | null (store: tenantKey(), '' in the store build)
 
 /**
  * What the shared script holds for a version and language: { json: { brandConfig: '…', … },
@@ -33,7 +34,8 @@ const cache = new Map() // `${version}|${lang}` -> { json, script } | null
  */
 export function sharedState(site, lang) {
     if (!site?.version || !lang) return null
-    const key = `${site.version}|${lang}`
+    const tk = tenantKey()
+    const key = `${tk}|${site.version}|${lang}`
     if (cache.has(key)) return cache.get(key)
 
     // As loadPageConfig() reads them on the server (src/utils/config-loader.js).
@@ -62,8 +64,8 @@ export function sharedState(site, lang) {
         state = { json, script }
     }
 
-    // Only the live version's entries are worth keeping.
-    for (const k of cache.keys()) if (!k.startsWith(`${site.version}|`)) cache.delete(k)
+    // Only the live version's entries are worth keeping (each store's own, in the demos build).
+    for (const k of cache.keys()) if (k.startsWith(`${tk}|`) && !k.startsWith(`${tk}|${site.version}|`)) cache.delete(k)
     cache.set(key, state)
     return state
 }

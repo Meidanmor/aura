@@ -15,6 +15,8 @@ export async function publishedJson(siteUrl, file) {
   } catch {
     // the copy built in below
   }
+  // The demos build (one deployment for every demo): never the build's sample store.
+  if (process.env.QWOO_APP === 'demos') return null;
   try {
     return JSON.parse(fs.readFileSync(path.join(process.cwd(), 'public', file), 'utf-8'));
   } catch {

@@ -9,6 +9,8 @@ import { fileURLToPath } from 'node:url'
 import { dirname, resolve } from 'node:path'
 // Openly Bookings (QWOO_APP=book): the shared booking app. Unset: the store build, unchanged.
 import { isBookings, bookingsSwapVite, bookingsSwapEsbuild } from './src-book/build-config.js'
+// Openly's demo stores (QWOO_APP=demos): one storefront for every demo (src-ssr/demos/). Unset: the store build.
+import { isDemos, demosSwapEsbuild } from './src-ssr/demos/build-config.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const appConfigPath = resolve(__dirname, 'public/config/pwa.json')
@@ -63,6 +65,8 @@ function loadAppBranding() {
 // from its content (scripts/fetch-content.mjs runs before the build); a store
 // without its own icon shows none, so the browser isn't sent to look for one.
 function faviconLinks() {
+  // The demos build: each demo's own icons come with its page (render.js siteHead), never the build's.
+  if (isDemos()) return '<link rel="icon" href="data:,">'
   const has = (file) => existsSync(resolve(__dirname, 'public', file))
   const links = [
     has('icons/favicon-32x32.png') && '<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32x32.png">',
@@ -73,10 +77,12 @@ function faviconLinks() {
 }
 
 export default defineConfig((ctx) => {
-  const appConfig = loadAppConfig()
   const BOOK = isBookings()
+  const DEMOS = isDemos()
+  // The demos build: nothing of the sample store in public/ (name, languages, colours); each demo's own come live.
+  const appConfig = DEMOS ? {} : loadAppConfig()
   // Openly Bookings: no build-time store colours (each business's come with its page: render.js siteHead).
-  const appBranding = BOOK ? { global_colors: {} } : loadAppBranding()
+  const appBranding = BOOK || DEMOS ? { global_colors: {} } : loadAppBranding()
   return {
     // https://v2.quasar.dev/quasar-cli-vite/prefetch-feature
      preFetch: true,
@@ -155,7 +161,7 @@ export default defineConfig((ctx) => {
         STORE_NAME: String(appConfig.name || ''),
         STORE_DESCRIPTION: String(appConfig.description || ''),
         // The store's languages (src/i18n): the main one and any extra ones.
-        QWOO_LANGUAGES: JSON.stringify(loadLanguages()),
+        QWOO_LANGUAGES: DEMOS ? '{}' : JSON.stringify(loadLanguages()),
         // Origin of the WordPress backend (wp-admin). The Live Preview
         // bridge only accepts messages from this origin (config-loader.js).
         WP_BACKEND_ORIGIN: (() => {
@@ -173,6 +179,8 @@ export default defineConfig((ctx) => {
         })(),
         // Openly Bookings only (src-book/): which app this is.
         ...(BOOK ? { QWOO_APP: 'book' } : {}),
+        // Openly's demo stores (src-ssr/demos/): which app this is.
+        ...(DEMOS ? { QWOO_APP: 'demos' } : {}),
       },
       // rawDefine: {}
       // ignorePublicFolder: true,
@@ -314,7 +322,8 @@ devServer: {
   open: !ctx.mode.capacitor,
 
   // Openly Bookings has no store backend: its server proxies /api/bk itself (src-ssr/book/).
-  proxy: ctx.mode.capacitor || BOOK ? {} : {
+  // The demos build: its server proxies /wp-json to each request's demo itself (src-ssr/demos/).
+  proxy: ctx.mode.capacitor || BOOK || DEMOS ? {} : {
 
     '/wp-json': {
       target: process.env.WP_BACKEND_URL || '',
@@ -424,6 +433,12 @@ devServer: {
       ...(BOOK ? {
         extendSSRWebserverConf (esbuildConf) {
           esbuildConf.plugins = [bookingsSwapEsbuild(__dirname), ...(esbuildConf.plugins || [])]
+        }
+      } : {}),
+      // Openly's demo stores: the request's demo decides the backend (src-ssr/demos/).
+      ...(DEMOS ? {
+        extendSSRWebserverConf (esbuildConf) {
+          esbuildConf.plugins = [demosSwapEsbuild(__dirname), ...(esbuildConf.plugins || [])]
         }
       } : {}),
       // extendPackageJson (json) {},

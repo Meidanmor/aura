@@ -139,7 +139,7 @@
             </select>
           </div>
           <p v-if="problem && !wl" class="qbk__problem" role="alert">{{ problem }}</p>
-          <button type="button" class="qbk__cta" :disabled="!slot || busy" @click="takeTime">{{ busy ? t('One moment…') : t('Continue') }}</button>
+          <button type="button" class="qbk__cta" :class="{ 'qbk__cta--stick': slot }" :disabled="!slot || busy" @click="takeTime">{{ busy ? t('One moment…') : t('Continue') }}</button>
           <!-- Phase 6a: a full time or day → the waitlist. -->
           <button v-if="waitlistOn && !wl && !wlDone" type="button" class="qbk__link qbk__wl-open" @click="openWaitlist">{{ t('Full? Join the waitlist') }}</button>
           <p v-if="wlDone" class="qbk__note qbk__wl-done" role="status">{{ wlDone }}</p>
@@ -194,7 +194,8 @@
         <!-- People never see this field; bots fill it in. -->
         <input v-model="form.website" class="qbk__hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
         <!-- Phase 6a: a package code pays for the session. -->
-        <div class="qbk__passbox">
+        <!-- Only when the business has a package (an older backend sends no pass_codes: shown as before). -->
+        <div v-if="info?.pass_codes !== false || pass || passCode" class="qbk__passbox">
           <button v-if="!passOpen && !pass" type="button" class="qbk__link" @click="passOpen = true">{{ t('Have a package code?') }}</button>
           <div v-else-if="!pass" class="qbk__passrow">
             <q-input v-model="passCode" :for="fid('pass')" :label="t('Package code')" outlined dense maxlength="12" class="qbk__ltr qbk__passin" autocomplete="off" />
@@ -209,10 +210,21 @@
           <b v-else-if="paid || payOnline">{{ t('To pay now: {amount}', { amount: money(visitDue * seats) }) }}</b>
           <b v-else-if="visitPrice && d.show_prices !== false">{{ money(visitPrice * seats) }}<small v-if="svc.pay === 'there'"> · {{ t('paid there') }}</small></b>
         </div>
+        <!-- Phase 6b: birthday and "send me news" (when the business asks), the rules before booking, the form. -->
+        <div v-if="info.care?.birthday" class="qbk__q">
+          <label :for="fid('bday')">{{ t('Birthday (optional)') }}</label>
+          <input :id="fid('bday')" v-model="form.birthday" type="date" class="qbk__select" dir="ltr" max="2030-12-31">
+        </div>
+        <label v-if="info.care?.consent" class="qbk__check"><input :id="fid('careok')" v-model="form.care_ok" type="checkbox"> <span>{{ t('Send me news and a birthday greeting (you can stop any time)') }}</span></label>
+        <div v-if="svc.policy?.length" class="qbk__policy">
+          <b>{{ t('Good to know') }}</b>
+          <ul><li v-for="(line, i) in svc.policy" :key="i">{{ line }}</li></ul>
+        </div>
         <p v-if="info.terms" class="qbk__note">{{ info.terms }}</p>
         <p v-if="problem" class="qbk__problem" role="alert">{{ problem }}</p>
-        <button type="submit" class="qbk__cta" :disabled="busy">{{ busy ? t('One moment…') : paid || payOnline ? t('Continue to payment') : svc.approval ? t('Ask for this time') : (d.button_text || t('Book')) }}</button>
-        <p v-if="svc.approval" class="qbk__note">{{ t('The store confirms each booking. We\'ll keep the time for you until they answer.') }}</p>
+        <BookingFormFill v-if="needForm" :form="needForm" :busy="busy" :problem="formProblem" :submit-label="paid || payOnline ? t('Sign and continue') : t('Sign and book')" @submit="signAndBook" />
+        <button v-if="!needForm" type="submit" class="qbk__cta" :disabled="busy">{{ busy ? t('One moment…') : paid || payOnline ? t('Continue to payment') : svc.approval ? t('Ask for this time') : (d.button_text || t('Book')) }}</button>
+        <p v-if="svc.approval" class="qbk__note">{{ t('We confirm each booking ourselves. We\'ll keep the time for you until we answer.') }}</p>
       </form>
 
       <!-- 4. Done -->
@@ -250,6 +262,7 @@ import { fetchProductById } from 'src/api/woocommerce.js'
 import { bookingApi, failText, moneyText, shopperZone } from 'src/composables/useBooking.js'
 import cart from 'src/stores/cart.js'
 import { headerOffset } from 'src/composables/useAnchorSpy.js'
+import BookingFormFill from 'components/booking/BookingFormFill.vue'
 
 /**
  * "Booking" (Store builder; Appointments): a service (or a list to choose from),
@@ -688,7 +701,20 @@ onBeforeUnmount(() => {
 })
 
 /* ---------------- the form ---------------- */
-const form = reactive({ name: '', email: '', phone: '', address: '', answers: {}, website: '' })
+const form = reactive({ name: '', email: '', phone: '', address: '', answers: {}, website: '', birthday: '', care_ok: false })
+// Phase 6b: the service's form, when booking asks for it (the answer says bk_form_needed with its questions).
+const needForm = ref(null)
+const formAnswers = ref(null)
+const formProblem = ref('')
+function signAndBook(f) { formAnswers.value = f; submit() }
+watch(() => [svc.value?.id, slot.value?.start], () => { needForm.value = null; formAnswers.value = null; formProblem.value = '' })
+// A refusal that carries the form: show it (or its own problem when the form was sent).
+function formAsked(res) {
+  if (!res?.data?.form) return false
+  if (needForm.value && formAnswers.value) formProblem.value = failText(res, t('Something went wrong. Please try again.'))
+  needForm.value = res.data.form
+  return true
+}
 const done = ref(null)
 const doneText = computed(() => String(d.value.done_text || info.value?.confirm_text || '').trim())
 const manageLink = computed(() => (done.value?.id && done.value?.key ? `/booking/${done.value.id}?k=${done.value.key}` : ''))
@@ -697,12 +723,16 @@ async function submit() {
   problem.value = ''
   let lang = ''
   try { lang = document.documentElement.lang || '' } catch { /* no document */ }
-  const payload = { name: form.name, email: form.email, phone: form.phone, address: form.address, answers: form.answers, website: form.website, lang, tz: zone.value, ...(pass.value ? { pass: passCode.value.trim() } : {}) }
+  formProblem.value = ''
+  const payload = { name: form.name, email: form.email, phone: form.phone, address: form.address, answers: form.answers, website: form.website, lang, tz: zone.value, ...(pass.value ? { pass: passCode.value.trim() } : {}), ...(form.birthday ? { birthday: form.birthday } : {}), ...(form.care_ok ? { care_ok: true } : {}), ...(formAnswers.value ? { form: formAnswers.value } : {}) }
   if (!paid.value) {
     const res = await bookingApi.book(hold.value.hold, payload)
     busy.value = false
     // Openly Bookings before online payments (plans/bookings-api.md): a paid service can't be booked here yet.
     if (res.data?.code === 'bk_pay_later') { problem.value = failText(res, t('Paying online for this service isn\'t open yet. Please contact us to book it.')); return }
+    if (formAsked(res)) return
+    // Missed bookings: online booking is closed for them (or needs a payment this place can't take): the message says whom to contact.
+    if (/noshow/.test(String(res.data?.code || ''))) { problem.value = failText(res, t('Please contact us to book.')); return }
     if (!res.ok) { problem.value = failText(res, t('Something went wrong. Please try again.')); if (res.status === 410 || res.status === 409) backToTimes(); return }
     done.value = res.data
     hold.value = null
@@ -711,6 +741,7 @@ async function submit() {
     return
   }
   const saved = await bookingApi.details(hold.value.hold, payload)
+  if (!saved.ok && formAsked(saved)) { busy.value = false; return }
   if (!saved.ok) { busy.value = false; problem.value = failText(saved, t('Something went wrong. Please try again.')); if (saved.status === 410) backToTimes(); return }
   try {
     const product = await fetchProductById(svc.value.product_id)
@@ -727,6 +758,8 @@ function again() {
   done.value = null
   slot.value = null
   Object.assign(form, { answers: {} })
+  needForm.value = null
+  formAnswers.value = null
   if (fixedService.value || list.value.length === 1) { step.value = 'time'; loadMonth() } else backToServices()
 }
 </script>
@@ -734,6 +767,8 @@ function again() {
 <style scoped>
 .qbk { display: grid; gap: 16px; --qbk-accent: var(--q-secondary); --qbk-card: transparent; --qbk-line: rgba(127, 127, 127, .28); }
 .qbk__title { font-size: 1.6em; font-weight: 600; }
+.qbk__policy { border: 1px solid var(--qbk-line); border-radius: 12px; padding: 10px 12px; font-size: .9em; }
+.qbk__policy ul { margin: 6px 0 0; padding-inline-start: 18px; display: grid; gap: 4px; }
 .qbk__card { background: var(--qbk-card); border: 1px solid var(--qbk-line); border-radius: 14px; padding: 16px; min-width: 0; }
 .qbk__loading { display: grid; gap: 10px; }
 .qbk__loading span { height: 14px; border-radius: 7px; background: var(--qbk-line); opacity: .5; }
@@ -776,7 +811,7 @@ function again() {
 .qbk__dayname { display: block; margin-bottom: 4px; font-size: 1.05em; }
 .qbk__part { font-size: .72em; letter-spacing: .06em; text-transform: uppercase; opacity: .6; margin: 12px 0 6px; font-weight: 600; }
 .qbk__times { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 6px; }
-.qbk__time { border: 1px solid var(--qbk-line); background: transparent; color: inherit; border-radius: 10px; padding: 8px 4px; font: inherit; font-variant-numeric: tabular-nums; cursor: pointer; display: grid; }
+.qbk__time { min-height: 44px; border: 1px solid var(--qbk-line); background: transparent; color: inherit; border-radius: 10px; padding: 8px 4px; font: inherit; font-variant-numeric: tabular-nums; cursor: pointer; display: grid; }
 .qbk__time small { font-size: .68em; opacity: .7; }
 .qbk__time.on { background: var(--qbk-accent); border-color: var(--qbk-accent); color: var(--qbk-on, #fff); }
 .qbk__time.on small { opacity: 1; }
@@ -790,6 +825,8 @@ function again() {
 .qbk__select { border: 1px solid var(--qbk-line); border-radius: 8px; padding: 6px 10px; background: transparent; color: inherit; font: inherit; }
 .qbk__cta { margin-top: 14px; width: 100%; border: 0; border-radius: 12px; padding: 12px 18px; background: var(--qbk-accent); color: var(--qbk-on, #fff); font: inherit; font-weight: 600; cursor: pointer; }
 .qbk__cta:disabled { opacity: .5; cursor: default; }
+/* Phones: once a time is picked, Continue stays at the bottom of the screen (it sat under a long list of times). */
+@media (max-width: 599px) { .qbk__cta--stick { position: sticky; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 3; box-shadow: 0 6px 20px rgba(0, 0, 0, .18); } }
 .qbk__problem { color: var(--q-negative, #c10015); margin: 10px 0 0; font-size: .9em; }
 .qbk__form { display: grid; gap: 12px; max-width: 560px; }
 .qbk__hold { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; border-radius: 10px; padding: 10px 12px; background: color-mix(in srgb, var(--qbk-accent) 10%, transparent); font-size: .9em; }
@@ -808,7 +845,7 @@ function again() {
 .qbk__adds a { border: 1px solid var(--qbk-line); border-radius: 8px; padding: 6px 12px; color: inherit; text-decoration: none; font-weight: 600; }
 .qbk__skel { display: block; background: var(--qbk-line); border-color: transparent; opacity: .45; animation: qbk-pulse 1.2s ease-in-out infinite alternate; cursor: default; }
 .qbk__sday.qbk__skel { height: 52px; }
-.qbk__time.qbk__skel { height: 38px; }
+.qbk__time.qbk__skel { height: 44px; }
 .qbk__skel-line { height: 18px; width: 55%; border-radius: 6px; margin: 2px 0 8px; }
 .qbk__skel-part { height: 10px; width: 70px; border-radius: 5px; margin: 14px 0 8px; }
 @keyframes qbk-pulse { to { opacity: .2; } }

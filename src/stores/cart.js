@@ -1579,7 +1579,13 @@ async function placeOrder(payload) {
     })
 
     const data = await res.json()
-    if (!res.ok) throw new Error(data.message || 'Checkout failed')
+    if (!res.ok) {
+      // The store's error code and data go along (a demo store answers qwoo_demo_store: CheckoutPage shows its card).
+      const err = new Error(data.message || 'Checkout failed')
+      err.code = data.code
+      err.data = data.data
+      throw err
+    }
     // Cancel any pending sync
     cancelPendingSync()
 

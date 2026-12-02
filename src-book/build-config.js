@@ -60,12 +60,23 @@ export function bookingsSwapVite(root) {
 }
 
 export function bookingsSwapEsbuild(root) {
-  const map = table(root, SERVER_SWAPS)
+  return swapEsbuild(root, SERVER_SWAPS, 'openly-bookings-swap')
+}
+
+/**
+ * An esbuild plugin that swaps server modules ([from, to] paths under root) wherever they're imported.
+ * Shared with the demos build (src-ssr/demos/build-config.js).
+ */
+export function swapEsbuild(root, pairs, name) {
+  const map = table(root, pairs)
   const targets = new Set([...map.values()].map(norm))
+  // Only imports that end like one of the swapped files are looked at.
+  const names = [...new Set(pairs.map(([from]) => from.split('/').pop().replace(/\.(js|json)$/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))]
+  const filter = new RegExp(`(${names.join('|')})(\\.js|\\.json)?$`)
   return {
-    name: 'openly-bookings-swap',
+    name,
     setup(build) {
-      build.onResolve({ filter: /(server|site-content)(\.js)?$|branding\.json$/ }, async (args) => {
+      build.onResolve({ filter }, async (args) => {
         if (args.pluginData?.bookingsSwap || targets.has(norm(args.importer))) return undefined
         const found = await build.resolve(args.path, { resolveDir: args.resolveDir, kind: args.kind, importer: args.importer, pluginData: { bookingsSwap: true } })
         if (found.errors?.length || !found.path) return undefined

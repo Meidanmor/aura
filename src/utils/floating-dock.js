@@ -31,7 +31,7 @@ export const DOCK_DEFAULTS = {
 }
 const KEY = 'qwoo_dock'
 // Things that aren't ours but sit at the bottom: the stacks go above them.
-const OBSTACLES = '.ia, .ckb-banner, .sticky-cart, .floating-cart, .widget-floating'
+const OBSTACLES = '.ia, .ckb-banner, .sticky-cart, .floating-cart, .widget-floating, .qbk__cta--stick'
 
 export const dock = reactive({
   cfg: DOCK_DEFAULTS,

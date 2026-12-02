@@ -43,6 +43,15 @@
         </template>
       </dl>
 
+      <!-- Phase 6b: the service's form, filled in before the visit (the email's link adds ?form=1). -->
+      <div v-if="b.form && !['cancelled', 'expired'].includes(b.status) && !s.moving && !s.cancelling" id="bkp-form" ref="formBox" class="bkp-box bkp-form">
+        <p v-if="b.form.done" class="bkp-note bkp-ok">✓ {{ t('"{name}" is signed. Thank you!', { name: b.form.name }) }}</p>
+        <template v-else-if="b.form.fields">
+          <b>{{ t('Please fill in before your visit') }}</b>
+          <BookingFormFill :form="b.form.fields" :busy="s.busy" :problem="s.formError" @submit="bp.sign($event)" />
+        </template>
+      </div>
+
       <div v-if="on('show_calendar') && ['confirmed', 'pending'].includes(b.status) && !s.moving && !s.cancelling" class="bkp-adds">
         <span>{{ t('Add to your calendar:') }}</span>
         <a :href="b.google" target="_blank" rel="noopener">Google</a>
@@ -93,6 +102,21 @@
         <q-btn v-if="on('show_store')" flat no-caps color="secondary" :label="storeLabel" to="/" />
       </div>
 
+      <!-- Phase 6b: "Stop these messages" (the link in a come-back message adds ?care=stop: asked here, never stopped by a link scanner). -->
+      <div v-if="b.care && (b.care.stopped || careAsk)" id="bkp-care" class="bkp-box bkp-care">
+        <template v-if="b.care.stopped">
+          <span class="bkp-note">{{ t('You don\'t get our reminders and news.') }}</span>
+          <q-btn flat no-caps color="secondary" :loading="s.busy" :label="t('Send them again')" @click="bp.care('optin')" />
+        </template>
+        <template v-else>
+          <b>{{ t('Stop our reminders and news?') }}</b>
+          <span class="bkp-note">{{ t('Your booking messages (confirmations, reminders) still come.') }}</span>
+          <div class="bkp-actions">
+            <q-btn color="secondary" no-caps unelevated :loading="s.busy" :label="t('Yes, stop them')" @click="bp.care('optout')" />
+          </div>
+        </template>
+      </div>
+
       <p v-if="contactShown" class="bkp-contact">
         {{ t('Questions?') }}
         <a v-if="b.contact.phone" :href="`tel:${b.contact.phone.replace(/[^\d+]/g, '')}`" dir="ltr">{{ b.contact.phone }}</a>
@@ -104,8 +128,10 @@
 </template>
 
 <script setup>
-import { computed, inject } from 'vue'
+import { computed, inject, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { useI18n, currentLocale } from 'src/i18n/index.js'
+import BookingFormFill from 'components/booking/BookingFormFill.vue'
 import { resolveGlobalColor } from 'src/utils/resolve-global-color.js'
 import { inkOn } from 'src/utils/on-color.js'
 import { textStyle, tsKeys } from 'src/utils/text-style.js'
@@ -126,7 +152,17 @@ const b = computed(() => bp?.s.b || null)
 const OFF_FIRST = ['show_again', 'show_map', 'show_contact']
 const on = (key) => (OFF_FIRST.includes(key) ? d.value[key] === true : d.value[key] !== false)
 
+// Phase 6b: ?care=stop asks to stop the come-back messages; ?form=1 scrolls to the form (its own card shows it).
+const route = useRoute()
+const careAsk = ref(false)
+const formBox = ref(null)
+onMounted(() => { careAsk.value = route.query.care === 'stop' })
+watch(() => !!b.value?.form && !b.value.form.done, (open) => {
+  if (open && route.query.form) setTimeout(() => formBox.value?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }), 150)
+})
+
 const rows = computed(() => (b.value?.rows || []).filter((r) => {
+  if (r.kind === 'form') return false
   if (r.kind === 'staff' && !on('show_staff')) return false
   if ((r.kind === 'paid' || r.kind === 'rest') && !on('show_price')) return false
   return true

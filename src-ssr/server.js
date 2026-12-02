@@ -18,6 +18,8 @@ import { payReturnMiddleware } from './pay-return.js'
 import { codeTestMiddleware } from './custom-code.js'
 import { uploadsHandler, BACKEND_USER_AGENT, SPOOFABLE_IP_HEADERS, clientIp } from './uploads.js'
 import { apiCacheMiddleware } from './api-cache.js'
+// The backend: one per deployment, or each request's demo in the demos build (src-ssr/backend.js).
+import { PER_REQUEST, backendUrl, proxySecret } from './backend.js'
 import {
   defineSsrCreate,
   defineSsrListen,
@@ -45,6 +47,15 @@ export const create = defineSsrCreate(({ folders }) => {
     app.use(compression())
   }
 
+  storeMiddlewares(app, { folders })
+  return app
+})
+
+/**
+ * Everything a store's storefront answers before the static files and the page render. The demos
+ * build (src-ssr/demos/server.js) puts its "which demo is this" step first, then calls this.
+ */
+export function storeMiddlewares(app, { folders } = {}) {
   // The store's published files, read while running (before the built-in
   // static files, which they replace). See site-content.js.
   app.use(siteContentMiddleware({ publicDir: folders?.public || '' }))
@@ -55,17 +66,18 @@ export const create = defineSsrCreate(({ folders }) => {
   // The owner's private link for custom code in Testing (custom-code.js).
   app.use(codeTestMiddleware())
 
-  const backendTarget = process.env.WP_BACKEND_URL // server-only env var, no VITE_ prefix
+  // server-only env var, no VITE_ prefix (src-ssr/backend.js). The demos build: each request's own.
+  const backendTarget = backendUrl()
 
-  if (backendTarget) {
-    const proxySecret = process.env.PROXY_SHARED_SECRET
+  if (backendTarget || PER_REQUEST) {
+    const secret = proxySecret()
 
     // Without this, every proxied request to a protected route (wc/store,
     // qwoo) silently goes out with no X-Proxy-Secret header (or the literal
     // string "undefined") and gets rejected by the backend — which looks
     // like a mysterious outage rather than the misconfiguration it is.
     // Fail at startup instead, where it's obvious what's wrong.
-    if (!proxySecret) {
+    if (!secret) {
       throw new Error(
         'PROXY_SHARED_SECRET is not set but WP_BACKEND_URL is configured. ' +
         'Set PROXY_SHARED_SECRET (copied from Technical Settings → CORS & Frontend Domain ' +
@@ -73,12 +85,14 @@ export const create = defineSsrCreate(({ folders }) => {
       )
     }
 
-    app.use(uploadsHandler(backendTarget))
+    app.use(uploadsHandler(PER_REQUEST ? backendUrl : backendTarget))
     // The store's public answers (products, SEO, blog…), kept until something changes (api-cache.js).
     app.use(apiCacheMiddleware())
 
     app.use(createProxyMiddleware({
-      target: backendTarget,
+      // The demos build: a placeholder target, the request's demo backend comes from router().
+      target: backendTarget || 'http://127.0.0.1',
+      ...(PER_REQUEST ? { router: () => backendUrl() } : {}),
       changeOrigin: true,
       secure: true,
       // Only what the storefront calls: the REST API, and Stripe's card check after 3-D Secure
@@ -89,12 +103,12 @@ export const create = defineSsrCreate(({ folders }) => {
             (pathname === '/' && WC_AJAX_ACTIONS.includes(req.query['wc-ajax']))
         )
       },
-      cookieDomainRewrite: {
+      cookieDomainRewrite: PER_REQUEST ? { '*': '' } : {
         [new URL(backendTarget).hostname]: ''
       },
       on: {
         proxyReq: (proxyReq, req) => {
-          proxyReq.setHeader('X-Proxy-Secret', proxySecret)
+          proxyReq.setHeader('X-Proxy-Secret', secret)
           proxyReq.setHeader('User-Agent', BACKEND_USER_AGENT) // see uploads.js
           // The shopper's real address for the store's rate limits; never one the browser wrote.
           for (const name of SPOOFABLE_IP_HEADERS) proxyReq.removeHeader(name)
@@ -128,9 +142,7 @@ export const create = defineSsrCreate(({ folders }) => {
       }
     }))
   }
-
-  return app
-})
+}
 /**
  * You need to make the server listen to the indicated port
  * and return the listening instance or whatever you need to

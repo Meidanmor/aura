@@ -25,9 +25,8 @@ import { slimConfig } from '../src/utils/slim-config.js'
 import { BACKEND_USER_AGENT } from './uploads.js'
 import { sharedState } from './shared-state.js'
 import { allLangs } from '../src/i18n/lang.js'
-
-const BACKEND = (process.env.WP_BACKEND_URL || '').replace(/\/+$/, '')
-const SECRET = process.env.PROXY_SHARED_SECRET || ''
+// The backend and its secret, read when needed (one store per deployment; per request in the demos build).
+import { backendUrl, proxySecret, tenantKey } from './backend.js'
 
 /** Tells the store this storefront reads its published files (it switches publishing over). */
 const STOREFRONT_VERSION = '2'
@@ -72,15 +71,35 @@ const TYPES = {
   woff2: 'font/woff2',
 }
 
-let pointer = null // { version, manifest, files }; version null: nothing published on the store yet
-let checkedAt = 0
-let nextCheck = 0
-let checking = null
-let routeAt = 0 // the last answer from the store itself (not its pointer file)
-let fileFails = 0
-let fileOff = false // the pointer file came through a CDN cache: never trusted again by this instance
-let site = null // the live version (see build())
-let code = null // tracking & custom code (custom-code.js): { stamp, … } from qwoo/v1/site/code
+/**
+ * What this server knows about the store's live content. One set per store: the store build has one
+ * (tenantKey() is always ''); the demos build one per demo, so nothing one demo published is ever served
+ * for another.
+ */
+const fresh = () => ({
+  pointer: null, // { version, manifest, files }; version null: nothing published on the store yet
+  checkedAt: 0,
+  nextCheck: 0,
+  checking: null,
+  routeAt: 0, // the last answer from the store itself (not its pointer file)
+  routeChecking: null,
+  fileFails: 0,
+  fileOff: false, // the pointer file came through a CDN cache: never trusted again by this instance
+  site: null, // the live version (see build())
+  code: null, // tracking & custom code (custom-code.js): { stamp, … } from qwoo/v1/site/code
+  uploads: undefined, // the backend's uploads address as a pattern (see uploadsRe())
+})
+const stores = new Map()
+/** The request's store (the one store, in the store build). */
+function T() {
+  const key = tenantKey()
+  let t = stores.get(key)
+  if (!t) {
+    t = fresh()
+    stores.set(key, t)
+  }
+  return t
+}
 
 /* ---------------- the live version ---------------- */
 
@@ -94,11 +113,12 @@ const httpUrl = (value) => (typeof value === 'string' && /^https?:\/\//.test(val
 
 /** Which version is live, from the store itself. */
 async function pointerFromStore() {
-  const data = await getJson(`${BACKEND}/wp-json/qwoo/v1/site`, {
-    'x-proxy-secret': SECRET,
+  const secret = proxySecret()
+  const data = await getJson(`${backendUrl()}/wp-json/qwoo/v1/site`, {
+    'x-proxy-secret': secret,
     'x-qwoo-storefront': STOREFRONT_VERSION,
     // Proves the version comes from this storefront (the store checks it with the same secret).
-    'x-qwoo-storefront-sig': createHmac('sha256', SECRET).update('qwoo-storefront').digest('hex'),
+    'x-qwoo-storefront-sig': createHmac('sha256', secret).update('qwoo-storefront').digest('hex'),
   })
   return asPointer(data)
 }
@@ -111,11 +131,11 @@ const CACHED_RE = /^(hit|stale|updating|revalidated)$/i
  * the store whenever it changes): a plain file, so no WordPress start-up (a few ms instead of a
  * few hundred). Its address comes from qwoo/v1/site.
  */
-async function pointerFromFile(url) {
+async function pointerFromFile(t, url) {
   const res = await fetch(`${url}?t=${Date.now()}`, { cache: 'no-store', headers: { 'user-agent': BACKEND_USER_AGENT }, signal: AbortSignal.timeout(2000) })
   if (!res.ok) throw new Error(`the pointer file answered ${res.status}`)
   if (CACHED_RE.test(res.headers.get('x-hcdn-cache-status') || '')) {
-    fileOff = true
+    t.fileOff = true
     throw new Error('the pointer file came from a CDN cache: asking the store instead')
   }
   return asPointer(await res.json(), url)
@@ -125,29 +145,34 @@ async function pointerFromFile(url) {
 // library (videos, files) keep it in the published designs, so shoppers loaded them from the backend
 // (a third-party host to PageSpeed, no CDN). They go through this domain instead (server.js proxies
 // /wp-content/uploads with a year at the CDN), like the store's API answers already do.
-const UPLOADS_RE = (() => {
+// A demo sub-site's backend has a folder (https://demos.<backend>/forme): its files are under that folder too.
+function uploadsRe(t) {
+  if (t.uploads !== undefined) return t.uploads
   try {
-    const host = new URL(BACKEND).host.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    return new RegExp(`https?://${host}/wp-content/uploads/`, 'g')
-  } catch { return null }
-})()
-function ownUploads(value) {
-  if (!UPLOADS_RE) return value
-  if (typeof value === 'string') return value.includes('/wp-content/uploads/') ? value.replace(UPLOADS_RE, '/wp-content/uploads/') : value
-  if (Array.isArray(value)) return value.map(ownUploads)
+    const url = new URL(backendUrl())
+    const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    t.uploads = new RegExp(`https?://${esc(url.host)}${esc(url.pathname.replace(/\/+$/, ''))}/wp-content/uploads/`, 'g')
+  } catch { t.uploads = null }
+  return t.uploads
+}
+function ownUploads(value, re) {
+  if (!re) return value
+  if (typeof value === 'string') return value.includes('/wp-content/uploads/') ? value.replace(re, '/wp-content/uploads/') : value
+  if (Array.isArray(value)) return value.map((v) => ownUploads(v, re))
   if (value && typeof value === 'object') {
     const out = {}
-    for (const k of Object.keys(value)) out[k] = ownUploads(value[k])
+    for (const k of Object.keys(value)) out[k] = ownUploads(value[k], re)
     return out
   }
   return value
 }
 
-function build(data, p) {
+function build(t, data, p) {
   const json = data.json && typeof data.json === 'object' ? { ...data.json } : {}
   // Store builder configs without their empty style fields (slim-config.js): smaller pages.
   for (const key of Object.keys(json)) if (key.startsWith('config/')) json[key] = slimConfig(json[key])
-  for (const key of Object.keys(json)) if (key.startsWith('config/') && key !== 'config/pwa.json') json[key] = ownUploads(json[key])
+  const re = uploadsRe(t)
+  for (const key of Object.keys(json)) if (key.startsWith('config/') && key !== 'config/pwa.json') json[key] = ownUploads(json[key], re)
   const pwa = json['config/pwa.json'] || {}
   const languages = json['config/languages.json']
   return {
@@ -238,6 +263,8 @@ const asPointer = (data, file = '') => ({
   app: data?.app !== false,
   // A template's demo store (qwoo-core Qwoo_Gallery_Demo): the platform's dashboard origin that may frame it.
   gallery: galleryOf(data?.gallery),
+  // One of Openly's demo stores (qwoo-core Qwoo_Demo_Store): the checkout shows "This is a demo store · Build yours".
+  demo: data?.demo && typeof data.demo === 'object' ? { build_url: /^https:\/\/[^\s"'<>]{4,300}$/.test(data.demo.build_url || '') ? data.demo.build_url : '' } : null,
   // Suspended by the platform: "This store is unavailable" for everyone (coming-soon.js).
   ...(data?.suspended === true
     ? { suspended: true, name: String(data.name || '').slice(0, 120), lang: data.lang === 'he' ? 'he' : 'en' }
@@ -259,7 +286,7 @@ async function viaCdn(cdnUrl, storeCall, race) {
   }
 }
 
-async function loadVersion(p, origin, race) {
+async function loadVersion(t, p, origin, race) {
   const check = (data) => {
     if (data?.version !== p.version) throw new Error('the store sent another version')
     return data
@@ -269,15 +296,15 @@ async function loadVersion(p, origin, race) {
     async () => check(await getJson(p.manifest)),
     race,
   ).then(check)
-  site = build(data, p)
+  t.site = build(t, data, p)
 }
 
 /** Makes a pointer the live one (its version and custom code loaded first). */
-async function apply(p, origin, race) {
-  if (p.version && p.version !== site?.version) await loadVersion(p, origin, race)
-  if (p.code !== code?.hash) await loadCode(p.code)
+async function apply(t, p, origin, race) {
+  if (p.version && p.version !== t.site?.version) await loadVersion(t, p, origin, race)
+  if (p.code !== t.code?.hash) await loadCode(t, p.code)
   // A pointer file's answer lists no file address: keep the one the store gave.
-  pointer = p.file || !pointer?.file ? p : { ...p, file: pointer.file }
+  t.pointer = p.file || !t.pointer?.file ? p : { ...p, file: t.pointer.file }
 }
 
 /**
@@ -286,39 +313,38 @@ async function apply(p, origin, race) {
  * (scheduled sales and posts) running on a store whose pages all come from api-cache.js.
  * In the background: never holds a page.
  */
-let routeChecking = null
-function routeCheck(origin) {
-  if (routeChecking) return
-  routeAt = Date.now()
-  routeChecking = pointerFromStore()
-    .then((p) => apply(p, origin, false))
+function routeCheck(t, origin) {
+  if (t.routeChecking) return
+  t.routeAt = Date.now()
+  t.routeChecking = pointerFromStore()
+    .then((p) => apply(t, p, origin, false))
     .catch((err) => console.error('[site] asking the store failed:', err?.message || err))
-    .finally(() => { routeChecking = null })
+    .finally(() => { t.routeChecking = null })
 }
 
-function refresh(origin) {
-  if (!checking) {
-    const race = !checkedAt
+function refresh(t, origin) {
+  if (!t.checking) {
+    const race = !t.checkedAt
     let wait = CHECK_MS
-    checking = (async () => {
+    t.checking = (async () => {
       let p = null
-      if (pointer?.file && !fileOff) {
+      if (t.pointer?.file && !t.fileOff) {
         try {
-          p = await pointerFromFile(pointer.file)
-          fileFails = 0
+          p = await pointerFromFile(t, t.pointer.file)
+          t.fileFails = 0
           wait = FILE_CHECK_MS
         } catch (err) {
           // Missing or slow: the store answers this time; after three in a row, for good.
-          if (++fileFails >= 3) fileOff = true
+          if (++t.fileFails >= 3) t.fileOff = true
           console.error('[site] reading the pointer file failed:', err?.message || err)
         }
-        if (p && Date.now() - routeAt > ROUTE_MS) routeCheck(origin)
+        if (p && Date.now() - t.routeAt > ROUTE_MS) routeCheck(t, origin)
       }
       if (!p) {
         p = asPointer(await viaCdn(origin ? `${origin}/__site/current` : '', pointerFromStore, race))
-        routeAt = Date.now()
+        t.routeAt = Date.now()
       }
-      await apply(p, origin, race)
+      await apply(t, p, origin, race)
       // Nothing published on the store yet: no need to ask as often.
       if (!p.version) wait = NOT_YET_MS
     })()
@@ -328,12 +354,12 @@ function refresh(origin) {
         console.error('[site] checking the published version failed:', err?.message || err)
       })
       .finally(() => {
-        checkedAt = Date.now()
-        nextCheck = checkedAt + wait
-        checking = null
+        t.checkedAt = Date.now()
+        t.nextCheck = t.checkedAt + wait
+        t.checking = null
       })
   }
-  return checking
+  return t.checking
 }
 
 /**
@@ -341,19 +367,20 @@ function refresh(origin) {
  * files are used). Only the very first request of a server instance waits.
  */
 export async function currentSite(origin = '') {
-  if (!BACKEND) return null
-  if (!checkedAt) await refresh(origin)
+  if (!backendUrl()) return null
+  const t = T()
+  if (!t.checkedAt) await refresh(t, origin)
   // Due for a check: wait for it briefly (the pointer file, or a CDN hit), so a page right
   // after a publish or a change shows it; a slow answer finishes in the background.
   // This instance still holds the starter (nothing published when it last asked) or hasn't
   // asked for minutes: a first publish (or several) may have happened since, so wait longer
   // (a brand-new backend can be slow) rather than draw the old look once.
-  else if (Date.now() > nextCheck) {
-    const unsure = !(pointer?.version && site) || Date.now() - checkedAt > STALE_MS
+  else if (Date.now() > t.nextCheck) {
+    const unsure = !(t.pointer?.version && t.site) || Date.now() - t.checkedAt > STALE_MS
     const ms = unsure ? STALE_WAIT_MS : CHECK_WAIT_MS
-    await Promise.race([refresh(origin), new Promise((resolve) => setTimeout(resolve, ms))])
+    await Promise.race([refresh(t, origin), new Promise((resolve) => setTimeout(resolve, ms))])
   }
-  return pointer?.version && site ? site : null
+  return t.pointer?.version && t.site ? t.site : null
 }
 
 /**
@@ -361,17 +388,18 @@ export async function currentSite(origin = '') {
  * it holds Testing code). Signed with the proxy secret, which the browser
  * never has (it can reach qwoo routes through the proxy, not sign them).
  */
-async function loadCode(hash) {
+async function loadCode(t, hash) {
   if (!hash) {
-    code = null
+    t.code = null
     return
   }
   try {
-    const data = await getJson(`${BACKEND}/wp-json/qwoo/v1/site/code`, {
-      'x-proxy-secret': SECRET,
-      'x-qwoo-code-sig': createHmac('sha256', SECRET).update('qwoo-site-code').digest('hex'),
+    const secret = proxySecret()
+    const data = await getJson(`${backendUrl()}/wp-json/qwoo/v1/site/code`, {
+      'x-proxy-secret': secret,
+      'x-qwoo-code-sig': createHmac('sha256', secret).update('qwoo-site-code').digest('hex'),
     })
-    code = data && typeof data === 'object' ? { ...data, hash } : null
+    t.code = data && typeof data === 'object' ? { ...data, hash } : null
   } catch (err) {
     // Keep what we had (asked again on the next check).
     console.error('[site] loading the custom code failed:', err?.message || err)
@@ -380,7 +408,7 @@ async function loadCode(hash) {
 
 /** Tracking & custom code from the last check, or null (none set up, or an older store). */
 export function siteCode() {
-  return code
+  return T().code
 }
 
 /**
@@ -388,12 +416,13 @@ export function siteCode() {
  * stamp. null: an older store (no stamp), nothing is kept.
  */
 export function contentTag() {
+  const pointer = T().pointer
   return pointer?.stamp ? `${pointer.version || '-'}|${pointer.stamp}` : null
 }
 
 /** Whether product answers are the same for every shopper (see asPointer). */
 export function sharedAnswers() {
-  return pointer?.shared !== false
+  return T().pointer?.shared !== false
 }
 
 /** An https origin from the store's pointer, else ''. */
@@ -407,17 +436,19 @@ function galleryOf(value) {
  * the platform, owner 2026-11-26: no build to turn it on or off), or '' (before the first check too).
  */
 export function siteGallery() {
-  return pointer?.gallery || ''
+  return T().pointer?.gallery || ''
 }
 
 /** Whether the store is hidden or suspended, from the last check (null before the first one). */
 export function siteVisibility() {
+  const pointer = T().pointer
   return pointer ? { hidden: !!pointer.hidden, suspended: !!pointer.suspended, preview: pointer.preview || '', name: pointer.name || '', lang: pointer.lang || 'en' } : null
 }
 
 /** The page's view of the live version, for the browser (window.__QWOO_SITE__). */
 export function clientSite(s) {
-  return s ? { version: s.version, languages: s.languages, name: s.name, description: s.description, badge: !!pointer?.free, shop: pointer?.shop || null, product_start: pointer?.product_start || null, webp: !!pointer?.webp, a11y: pointer?.a11y || { on: true }, floating: pointer?.floating || null, app_icon: hasAppIcon(s) } : null
+  const pointer = T().pointer
+  return s ? { version: s.version, languages: s.languages, name: s.name, description: s.description, badge: !!pointer?.free, shop: pointer?.shop || null, product_start: pointer?.product_start || null, webp: !!pointer?.webp, a11y: pointer?.a11y || { on: true }, floating: pointer?.floating || null, app_icon: hasAppIcon(s), ...(pointer?.demo ? { demo: pointer.demo } : {}) } : null
 }
 
 /**
@@ -508,7 +539,7 @@ async function serveFile(req, res, s, rel, file) {
 
 /* The installable app's manifest: the built one with the store's name, colours and icons. */
 let builtManifest = null
-function webManifest(s, publicDir) {
+function webManifest(pointer, s, publicDir) {
   if (!builtManifest) {
     try {
       builtManifest = JSON.parse(readFileSync(join(publicDir, 'manifest.json'), 'utf-8'))
@@ -550,13 +581,15 @@ export function originOf(req) {
  */
 export function siteContentMiddleware({ publicDir }) {
   return async (req, res, next) => {
-    if (!BACKEND || (req.method !== 'GET' && req.method !== 'HEAD') || SKIP_RE.test(req.path)) return next()
+    if (!backendUrl() || (req.method !== 'GET' && req.method !== 'HEAD') || SKIP_RE.test(req.path)) return next()
+    const t = T()
 
     try {
       // Which version is live: cached by the CDN for a few seconds.
       if (req.path === '/__site/current') {
         let p = null
-        if (pointer?.file && !fileOff) p = await pointerFromFile(pointer.file).then((x) => ({ ...x, file: pointer.file })).catch(() => null)
+        const file = t.pointer?.file
+        if (file && !t.fileOff) p = await pointerFromFile(t, file).then((x) => ({ ...x, file })).catch(() => null)
         if (!p) p = await pointerFromStore()
         res.setHeader('Cache-Control', 'no-store')
         // Never an older answer than that (no stale-while-revalidate): a publish shows within seconds.
@@ -566,7 +599,8 @@ export function siteContentMiddleware({ publicDir }) {
       // A version never changes: cached for good.
       const m = req.path.match(/^\/__site\/m\/([a-f0-9]{20,40})$/)
       if (m) {
-        if (!pointer?.manifest) await refresh('')
+        if (!t.pointer?.manifest) await refresh(t, '')
+        const pointer = t.pointer
         const url = pointer?.manifest ? pointer.manifest.replace(/[a-f0-9]{20,40}\.json$/, `${m[1]}.json`) : ''
         const upstream = url ? await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) }) : null
         if (!upstream?.ok) {
@@ -585,7 +619,9 @@ export function siteContentMiddleware({ publicDir }) {
     }
 
     const s = await currentSite(originOf(req))
-    // One store per deployment: the render reads it from here.
+    const pointer = t.pointer
+    // One store per deployment: the render reads it from here. (The demos build makes these globals
+    // per request: src-ssr/demos/tenant.js.)
     globalThis.__QWOO_SITE = s
     // The same answer as window.__QWOO_SITE__.badge (clientSite), so the server and browser draw the same footer.
     globalThis.__QWOO_BADGE = !!(s && pointer?.free)
@@ -632,7 +668,7 @@ export function siteContentMiddleware({ publicDir }) {
       const tag = `"${s.version}${pointer?.app === false ? '-b' : ''}"`
       res.setHeader('ETag', tag)
       if (req.headers['if-none-match'] === tag) return res.status(304).end()
-      return res.end(JSON.stringify(webManifest(s, publicDir)))
+      return res.end(JSON.stringify(webManifest(pointer, s, publicDir)))
     }
 
     let rel = ''

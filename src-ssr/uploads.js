@@ -39,7 +39,9 @@ const UPLOAD_PASS_HEADERS = ['content-type', 'content-length', 'content-range', 
  * so the next visitor tries again.
  */
 export function uploadsHandler (backendTarget) {
-  const base = backendTarget.replace(/\/+$/, '')
+  // A function in the demos build: each request's demo has its own backend (src-ssr/backend.js).
+  const fixed = typeof backendTarget === 'function' ? '' : String(backendTarget).replace(/\/+$/, '')
+  const baseOf = typeof backendTarget === 'function' ? () => String(backendTarget() || '').replace(/\/+$/, '') : () => fixed
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
   return async (req, res, next) => {
@@ -54,6 +56,8 @@ export function uploadsHandler (backendTarget) {
       if (req.headers[name]) headers[name] = req.headers[name]
     }
 
+    const base = baseOf()
+    if (!base) return next()
     let answer
     try {
       for (let tries = 0; ; tries++) {

@@ -15,8 +15,11 @@ function escapeXml(value) {
  * products and categories with their last change, minus anything the owner
  * keeps out of search engines. { base, urls: [ { path, lastmod } ] } or null.
  */
-async function fromStore(lang = '') {
-  const backend = process.env.WP_BACKEND_URL;
+async function fromStore(lang = '', ownUrl = '') {
+  // Openly's demo stores (QWOO_APP=demos, one deployment for every demo): through this address's own
+  // /wp-json proxy, which knows the demo's backend and adds the secret.
+  const demos = process.env.QWOO_APP === 'demos';
+  const backend = demos ? ownUrl : process.env.WP_BACKEND_URL;
   if (!backend) return null;
   try {
     const res = await fetch(`${backend}/wp-json/qwoo/v1/sitemap`, {
@@ -85,14 +88,15 @@ export default async function handler(req, res) {
 
   const protocol = req.headers['x-forwarded-proto'] || 'https';
   const ownUrl = `${protocol}://${req.headers.host}`;
-  const list = process.env.QWOO_APP === 'book' ? await bookingPages(ownUrl) : (await fromStore()) || (await fromBuild(ownUrl));
+  const list = process.env.QWOO_APP === 'book' ? await bookingPages(ownUrl)
+    : (await fromStore('', ownUrl)) || (process.env.QWOO_APP === 'demos' ? { base: '', urls: [{ path: '/', lastmod: '' }] } : await fromBuild(ownUrl));
   const siteUrl = (list.base || ownUrl).replace(/\/+$/, '');
   const entries = list.urls.map((u) => ({ loc: siteUrl + u.path, lastmod: u.lastmod }));
 
   // Each extra language's own addresses (/en/…): the store lists what exists
   // in it (its pages and translated posts), behind its prefix.
   for (const { code, prefix } of await extraLanguages(ownUrl)) {
-    const own = await fromStore(code);
+    const own = await fromStore(code, ownUrl);
     if (!own) continue;
     const base = (own.base || `${siteUrl}/${prefix}`).replace(/\/+$/, '');
     for (const u of own.urls) entries.push({ loc: u.path === '/' ? base : base + u.path, lastmod: u.lastmod });

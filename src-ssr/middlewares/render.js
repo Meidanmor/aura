@@ -15,6 +15,8 @@ import { cacheablePath, cachedAnswer } from '../api-cache.js'
 import { brandFontPreloads, brandFontsCss } from '../../src/utils/brand-fonts.js'
 import { contentSecurityPolicy, pageCode } from '../custom-code.js'
 import { A11Y_HEAD_SCRIPT } from '../../src/utils/a11y-prefs.js'
+// The store's backend, read per request (one store per deployment; each request's demo in the demos build).
+import { backendUrl, proxySecret } from '../backend.js'
 
 /*
  * The language of each page being rendered (an extra language lives under
@@ -23,8 +25,6 @@ import { A11Y_HEAD_SCRIPT } from '../../src/utils/a11y-prefs.js'
  * server's own calls to the store's API say which language they want.
  */
 const langStore = globalThis.__QWOO_LANG_ALS || (globalThis.__QWOO_LANG_ALS = new AsyncLocalStorage())
-const BACKEND = (process.env.WP_BACKEND_URL || '').replace(/\/+$/, '')
-const PROXY_SECRET = process.env.PROXY_SHARED_SECRET || ''
 if (!globalThis.__QWOO_FETCH_LANG) {
     globalThis.__QWOO_FETCH_LANG = true
     const original = globalThis.fetch
@@ -42,6 +42,8 @@ if (!globalThis.__QWOO_FETCH_LANG) {
             // The page's calls to its own /wp-json go straight to the store, signed like the proxy in
             // server.js signs them: through the public address each one went out to Vercel's edge and
             // ran this function a second time before reaching the store.
+            const BACKEND = backendUrl()
+            const PROXY_SECRET = proxySecret()
             if (BACKEND && PROXY_SECRET && origin && typeof input !== 'object' && url.startsWith(`${origin}/wp-json/`)) {
                 headers.set('X-Proxy-Secret', PROXY_SECRET)
                 // The visitor's real address, for the store's rate limits (uploads.js clientIp).
@@ -80,21 +82,28 @@ function alternateLinks(ssrContext, req) {
 }
 
 
-const WP_BACKEND_URL = process.env.WP_BACKEND_URL || ''
-
 // The only origins ever allowed to embed this site in an iframe: the WP
 // backend itself and, optionally, the store platform's owner dashboard
-// (QWOO_EDITOR_ORIGIN). Derived once from server config, never trusted from
-// the request — a client-supplied admin_origin query param is only ever used
+// (QWOO_EDITOR_ORIGIN). Derived from server config (the backend: this request's, src-ssr/backend.js),
+// never trusted from the request — a client-supplied admin_origin query param is only ever used
 // to CHECK AGAINST these, never to set the policy directly.
-const EDITOR_ORIGINS = [WP_BACKEND_URL, process.env.QWOO_EDITOR_ORIGIN || ''].map((value) => {
+const originOfUrl = (value) => {
     try {
         return value ? new URL(value).origin : ''
     } catch (err) {
         console.warn('[render] Not a valid URL — live-preview framing stays disabled for it:', value + err)
         return ''
     }
-}).filter(Boolean)
+}
+const EDITOR_ORIGIN = originOfUrl(process.env.QWOO_EDITOR_ORIGIN || '')
+const backendOrigins = new Map()
+/** The backend's origin (a demo sub-site's backend has a folder: https://demos.<backend>/forme → its origin). */
+const backendOrigin = () => {
+    const backend = backendUrl()
+    if (!backendOrigins.has(backend)) backendOrigins.set(backend, originOfUrl(backend))
+    return backendOrigins.get(backend)
+}
+const editorOrigins = () => [backendOrigin(), EDITOR_ORIGIN].filter(Boolean)
 
 // A template's demo store (Vercel env QWOO_GALLERY=1, platform 0.197.0): the owner dashboard (QWOO_EDITOR_ORIGIN,
 // never the backend) may show its public pages in a frame, for "Start from a template".
@@ -345,8 +354,11 @@ export default defineSsrMiddleware(({ app, resolve, render, /*folders*/ }) => {
             return res.status(404).end()
         }
         const nonce = randomBytes(16).toString('base64')
+        // The backend's origin, for the page's rules and preconnect (with a folder, a CSP source would allow only that one path).
+        const WP_BACKEND_URL = backendOrigin()
 
-        const colors = branding.global_colors || {};
+        // Dev only: the live version's colours when there is one (the demos build has no built-in ones), else the build's.
+        const colors = (process.env.DEV && globalThis.__QWOO_SITE?.json?.['config/branding.json']?.global_colors) || branding.global_colors || {};
         const brandDevFixStyle = process.env.DEV ? `
   <style data-branding-dev-fix>
     :root {
@@ -367,7 +379,7 @@ export default defineSsrMiddleware(({ app, resolve, render, /*folders*/ }) => {
         const editorOrigin = typeof req.query?.admin_origin === 'string' ? req.query.admin_origin : ''
         const isEditorRequest =
             req.query?.qwoo_editor === '1' &&
-            EDITOR_ORIGINS.includes(editorOrigin)
+            editorOrigins().includes(editorOrigin)
 
         // The view-only preview of an AI app's change (qwoo_view=1) can also be shown inside
         // Claude or ChatGPT: there the dashboard's preview page sits in the app's own frames,
