@@ -23,13 +23,34 @@ const post = (path, body) => call(path, { method: 'POST', headers: { 'Content-Ty
 
 export const bookingApi = {
   services: (id = 0) => get('services', id ? { id } : {}),
-  times: (service, from, to, seats = 1, staff = 0, taken = false) => get('times', { service, from, to, seats, staff, ...(taken ? { taken: 1 } : {}) }),
-  hold: (service, start, seats = 1, staff = 0) => post('hold', { service, start, seats, staff }),
+  times: (service, from, to, seats = 1, staff = 0, taken = false, parts = '') => get('times', { service, from, to, seats, staff, ...(taken ? { taken: 1 } : {}), ...(parts ? { parts } : {}) }),
+  hold: (service, start, seats = 1, staff = 0, parts = []) => post('hold', { service, start, seats, staff, parts }),
   release: (hold) => post('release', { hold }),
   details: (hold, form) => post('details', { hold, ...form }),
-  book: (hold, form) => post('book', { hold, ...form }),
+  // Booked: BkAfterBook (phase 4) offers alerts on this phone and adding the app (openly:booked { id, key }).
+  book: (hold, form) => post('book', { hold, ...form }).then((res) => {
+    // Phase 3: a paid service goes on to the payment page (/pay/<id>-<sig>; the time waits there for 60 minutes).
+    // The block keeps showing "One moment…" while the page loads.
+    if (res.ok && res.data?.pay_url && typeof window !== 'undefined' && /^\/pay\/\d+-[a-f0-9]{32}$/.test(res.data.pay_url)) {
+      window.location.assign(res.data.pay_url)
+      return new Promise(() => {})
+    }
+    if (res.ok && res.data?.id && typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('openly:booked', { detail: { id: res.data.id, key: res.data.key || '', status: res.data.status || '' } }))
+    return res
+  }),
   manage: (id, k) => get('manage', { id, k }),
   act: (id, k, action, start = '') => post('manage', { id, k, action, start }),
   // My bookings (phase 4: signed in by an email link or an SMS code).
   mine: () => get('mine'),
+  // Phase 6a: the waitlist, its kept-time link, packages (check a code; buy one → the payment page).
+  waitlist: (form) => post('waitlist', form),
+  claim: (token) => get('claim', { token }),
+  passCheck: (code, service, email = '') => get('pass', { code, service, email }),
+  passStart: (form) => post('pass/start', form).then((res) => {
+    if (res.ok && res.data?.pay_url && typeof window !== 'undefined' && /^\/pay\/\d+-[a-f0-9]{32}$/.test(res.data.pay_url)) {
+      window.location.assign(res.data.pay_url)
+      return new Promise(() => {})
+    }
+    return res
+  }),
 }

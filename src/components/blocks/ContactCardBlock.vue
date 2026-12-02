@@ -74,7 +74,7 @@ const bodyText = computed(() => textStyle(d.value, tsKeys('text')))
 <style>
 .ccard { width: 100%; display: flex; flex-direction: column; align-items: var(--cc-align, flex-start); gap: 12px; }
 .ccard--card { padding: 20px; border-radius: 14px; border: 1px solid color-mix(in srgb, currentColor 12%, transparent); background: var(--cc-bg, transparent); }
-.ccard__title { margin: 0; font-size: 1.15rem; line-height: 1.35; }
+.ccard__title { margin: 0; font-size: 1.15rem; line-height: 1.35; color: inherit; }
 .ccard__rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--cc-gap, 12px); }
 .ccard__row { display: flex; align-items: flex-start; gap: 10px; line-height: 1.5; }
 .ccard__icon { flex: none; width: 20px; height: 20px; margin-top: 2px; fill: var(--cc-icon, var(--q-secondary)); }

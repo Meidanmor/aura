@@ -76,6 +76,8 @@
     <FloatingDock v-if="uiHydrated" />
     <!-- Add the business to the home screen (when its app settings allow installs). -->
     <InstallHost v-if="uiHydrated && !previewFrame" />
+    <!-- Phase 4: after a booking, alerts on this phone (or adding the app first on an iPhone). -->
+    <BkAfterBook v-if="uiHydrated && !previewFrame" />
   </q-layout>
 </template>
 
@@ -115,6 +117,7 @@ import A11yButton from 'src/components/app/A11yButton.vue'
 import FloatingDock from 'src/components/app/FloatingDock.vue'
 import ContactButton from 'src/components/app/ContactButton.vue'
 import InstallHost from 'src/components/app/InstallHost.vue'
+import BkAfterBook from '../components/BkAfterBook.vue'
 import SeoWait from 'src/components/app/SeoWait.js'
 import SectionRenderer from 'src/components/sections/SectionRenderer.vue'
 

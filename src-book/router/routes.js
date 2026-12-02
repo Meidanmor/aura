@@ -14,6 +14,8 @@ const pages = (suffix = '') => {
     { path: '', name: named('home'), component: () => import('pages/IndexPage.vue') },
     // A booking from the link in its emails / text messages (?k=key): see, move or cancel it.
     { path: 'booking/:id(\\d+)', name: named('booking'), component: () => import('pages/BookingPage.vue') },
+    // Phase 3: paying for a booking (a paid service booked here, or a payment link from the business).
+    { path: 'pay/:ref(\\d+-[a-f0-9]{32})', name: named('pay'), component: () => import('../pages/PayPage.vue') },
     // The customer's bookings (phase 4: signed in by an email link or an SMS code).
     { path: 'my-bookings', name: named('my-bookings'), component: () => import('../pages/MyBookingsPage.vue') },
     // The business's own pages (/about, /prices…), and the Not found page.

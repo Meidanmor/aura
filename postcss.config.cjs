@@ -25,6 +25,9 @@ module.exports = {
       content: [
         './src/**/*.vue',
         './src/**/*.js',
+        // Openly Bookings (QWOO_APP=book): its own pages and components, else their classes are purged.
+        './src-book/**/*.vue',
+        './src-book/**/*.js',
         './index.html',
         './.quasar/**/*.js' // Important for SSR!
       ],

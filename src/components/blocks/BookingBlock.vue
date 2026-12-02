@@ -24,6 +24,29 @@
           </span>
           <span class="qbk__go" aria-hidden="true"><span class="qbk__flip">›</span></span>
         </button>
+        <!-- Phase 6a: packages (punch cards) customers can buy here. -->
+        <template v-if="packages.length">
+          <b class="qbk__subh">{{ t('Packages') }}</b>
+          <div v-for="p in packages" :key="`p${p.id}`" class="qbk__card qbk__pkg">
+            <div class="qbk__pkg-row">
+              <span class="qbk__svc-text">
+                <b :class="titleText.class">{{ p.name }}</b>
+                <small>{{ tn('{n} session', '{n} sessions', p.sessions) }} · {{ money(p.price) }}<template v-if="p.days"> · {{ t('good for {n} days', { n: p.days }) }}</template></small>
+                <small v-if="p.service_names?.length">{{ p.service_names.join(', ') }}</small>
+              </span>
+              <button v-if="p.buy && buying?.id !== p.id" type="button" class="qbk__mini" @click="startBuy(p)">{{ t('Buy') }}</button>
+            </div>
+            <form v-if="buying?.id === p.id" class="qbk__form qbk__buy" @submit.prevent="buy">
+              <q-input v-model="buyForm.name" :for="fid('bname')" :label="t('Full name')" outlined dense autocomplete="name" maxlength="190" />
+              <q-input v-model="buyForm.email" :for="fid('bemail')" :label="t('Email')" type="email" outlined dense autocomplete="email" maxlength="190" />
+              <q-input v-model="buyForm.phone" :for="fid('bphone')" :label="t('Phone')" type="tel" outlined dense autocomplete="tel" maxlength="40" class="qbk__ltr" />
+              <p class="qbk__note">{{ t('We\'ll email you the package code. Use it when you book: the session is already paid.') }}</p>
+              <p v-if="problem" class="qbk__problem" role="alert">{{ problem }}</p>
+              <button type="submit" class="qbk__cta" :disabled="busy">{{ busy ? t('One moment…') : t('Continue to payment: {amount}', { amount: money(p.price) }) }}</button>
+              <button type="button" class="qbk__link" @click="buying = null">{{ t('Back') }}</button>
+            </form>
+          </div>
+        </template>
       </div>
 
       <!-- 2. Day and time -->
@@ -45,6 +68,15 @@
             </button>
           </div>
           <p v-else-if="svc.staff?.length === 1" class="qbk__note qbk__with">{{ t('With {name}', { name: svc.staff[0].name }) }}</p>
+
+          <!-- Phase 6a: add-ons and services added to the same visit (back to back). -->
+          <div v-if="extras.length" class="qbk__extras" role="group" :aria-label="t('Add to your visit')">
+            <span class="qbk__part">{{ t('Add to your visit') }}</span>
+            <button v-for="x in extras" :key="x.key" type="button" class="qbk__extra" :class="{ on: parts.includes(x.key) }" :aria-pressed="parts.includes(x.key)" @click="togglePart(x.key)">
+              <span>{{ parts.includes(x.key) ? '✓ ' : '+ ' }}{{ x.name }}</span>
+              <small>{{ [x.minutes ? lengthText(x.minutes) : '', x.price && d.show_prices !== false ? money(x.price) : ''].filter(Boolean).join(' · ') }}</small>
+            </button>
+          </div>
 
           <div class="qbk__mon-h">
             <button type="button" class="qbk__arrow" :aria-label="t('Previous month')" :disabled="!canBack" @click="shiftMonth(-1)"><span class="qbk__flip">‹</span></button>
@@ -106,8 +138,33 @@
               <option v-for="n in Math.min(svc.max_seats, slot.left || 1)" :key="n" :value="n">{{ n }}</option>
             </select>
           </div>
-          <p v-if="problem" class="qbk__problem" role="alert">{{ problem }}</p>
+          <p v-if="problem && !wl" class="qbk__problem" role="alert">{{ problem }}</p>
           <button type="button" class="qbk__cta" :disabled="!slot || busy" @click="takeTime">{{ busy ? t('One moment…') : t('Continue') }}</button>
+          <!-- Phase 6a: a full time or day → the waitlist. -->
+          <button v-if="waitlistOn && !wl && !wlDone" type="button" class="qbk__link qbk__wl-open" @click="openWaitlist">{{ t('Full? Join the waitlist') }}</button>
+          <p v-if="wlDone" class="qbk__note qbk__wl-done" role="status">{{ wlDone }}</p>
+          <form v-if="wl" class="qbk__form qbk__wl" @submit.prevent="joinWaitlist">
+            <b>{{ t('Join the waitlist') }}</b>
+            <p class="qbk__note">{{ t('We\'ll tell you as soon as a place opens up.') }}</p>
+            <div class="qbk__q">
+              <label :for="fid('wl-day')">{{ t('Day') }}</label>
+              <input :id="fid('wl-day')" v-model="wl.date" class="qbk__select" type="date" :min="todayYmd" @change="loadTaken">
+            </div>
+            <div class="qbk__q">
+              <label :for="fid('wl-time')">{{ t('Time') }}</label>
+              <select :id="fid('wl-time')" v-model="wl.start" class="qbk__select">
+                <option value="">{{ t('Any time that day') }}</option>
+                <option v-for="s in wl.taken" :key="s.start" :value="s.start">{{ s.time }}</option>
+              </select>
+            </div>
+            <q-input v-model="wl.name" :for="fid('wl-name')" :label="t('Full name')" outlined dense autocomplete="name" maxlength="190" />
+            <q-input v-model="wl.email" :for="fid('wl-email')" :label="t('Email')" type="email" outlined dense autocomplete="email" maxlength="190" />
+            <q-input v-model="wl.phone" :for="fid('wl-phone')" :label="t('Phone (for a text message)')" type="tel" outlined dense autocomplete="tel" maxlength="40" class="qbk__ltr" />
+            <input v-model="wl.website" class="qbk__hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+            <p v-if="problem" class="qbk__problem" role="alert">{{ problem }}</p>
+            <button type="submit" class="qbk__cta" :disabled="busy">{{ busy ? t('One moment…') : t('Join the waitlist') }}</button>
+            <button type="button" class="qbk__link" @click="wl = null; problem = ''">{{ t('Back') }}</button>
+          </form>
         </div>
       </div>
 
@@ -136,14 +193,25 @@
         </template>
         <!-- People never see this field; bots fill it in. -->
         <input v-model="form.website" class="qbk__hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <!-- Phase 6a: a package code pays for the session. -->
+        <div class="qbk__passbox">
+          <button v-if="!passOpen && !pass" type="button" class="qbk__link" @click="passOpen = true">{{ t('Have a package code?') }}</button>
+          <div v-else-if="!pass" class="qbk__passrow">
+            <q-input v-model="passCode" :for="fid('pass')" :label="t('Package code')" outlined dense maxlength="12" class="qbk__ltr qbk__passin" autocomplete="off" />
+            <button type="button" class="qbk__mini" :disabled="busy || passCode.trim().length < 8" @click="checkPass">{{ t('Use it') }}</button>
+          </div>
+          <p v-if="pass" class="qbk__passok">✓ {{ t('Paid with your package "{name}"', { name: pass.package }) }} · {{ tn('{n} session left after this', '{n} sessions left after this', Math.max(0, pass.left - 1)) }} <button type="button" class="qbk__link" @click="pass = null; passCode = ''">{{ t('Don\'t use it') }}</button></p>
+          <p v-if="passProblem" class="qbk__problem" role="alert">{{ passProblem }}</p>
+        </div>
         <div class="qbk__total">
-          <span>{{ svc.name }} · {{ chosenText }}</span>
-          <b v-if="paid">{{ t('To pay now: {amount}', { amount: money(svc.due_now * seats) }) }}</b>
-          <b v-else-if="svc.price && d.show_prices !== false">{{ money(svc.price * seats) }}<small v-if="svc.pay === 'there'"> · {{ t('paid there') }}</small></b>
+          <span>{{ visitName }} · {{ chosenText }}</span>
+          <b v-if="pass">{{ partsPrice ? t('To pay there: {amount}', { amount: money(partsPrice * seats) }) : t('Paid with your package') }}</b>
+          <b v-else-if="paid || payOnline">{{ t('To pay now: {amount}', { amount: money(visitDue * seats) }) }}</b>
+          <b v-else-if="visitPrice && d.show_prices !== false">{{ money(visitPrice * seats) }}<small v-if="svc.pay === 'there'"> · {{ t('paid there') }}</small></b>
         </div>
         <p v-if="info.terms" class="qbk__note">{{ info.terms }}</p>
         <p v-if="problem" class="qbk__problem" role="alert">{{ problem }}</p>
-        <button type="submit" class="qbk__cta" :disabled="busy">{{ busy ? t('One moment…') : paid ? t('Continue to payment') : svc.approval ? t('Ask for this time') : (d.button_text || t('Book')) }}</button>
+        <button type="submit" class="qbk__cta" :disabled="busy">{{ busy ? t('One moment…') : paid || payOnline ? t('Continue to payment') : svc.approval ? t('Ask for this time') : (d.button_text || t('Book')) }}</button>
         <p v-if="svc.approval" class="qbk__note">{{ t('The store confirms each booking. We\'ll keep the time for you until they answer.') }}</p>
       </form>
 
@@ -153,7 +221,8 @@
         <b class="qbk__done-h" :class="titleText.class">{{ done?.status === 'requested' ? t('Request sent') : t('You\'re booked!') }}</b>
         <p v-if="done?.status === 'requested'" class="qbk__note">{{ t('We\'re keeping the time for you. You\'ll get an email when it\'s confirmed.') }}</p>
         <p v-if="done?.staff">{{ t('With {name}', { name: done.staff }) }}</p>
-        <p>{{ svc.name }} · {{ chosenText }}</p>
+        <p>{{ visitName }} · {{ chosenText }}</p>
+        <p v-if="done?.pass" class="qbk__note">{{ t('Paid with your package "{name}"', { name: done.pass.package }) }} · {{ tn('{n} session left', '{n} sessions left', done.pass.left) }}</p>
         <p v-if="doneText" class="qbk__desc" :class="bodyText.class" :style="bodyText.style">{{ doneText }}</p>
         <p class="qbk__note">{{ t('We emailed the details to {email}.', { email: form.email }) }}</p>
         <div v-if="done?.status !== 'requested'" class="qbk__adds">
@@ -271,12 +340,109 @@ watch(step, () => {
     topCheck = setTimeout(() => toTop(false), 900)
   })
 })
-const paid = computed(() => !!svc.value && ['full', 'deposit'].includes(svc.value.pay) && svc.value.product_id > 0)
+/* Phase 6a: add-ons and services added to the visit (one booking, the times and prices added up). */
+const parts = ref([])
+const extras = computed(() => {
+  const s = svc.value
+  if (!s || (s.capacity || 1) > 1) return []
+  return [
+    ...(s.addons || []).map((a) => ({ key: a.id, name: a.name, minutes: a.minutes, price: a.price })),
+    ...(info.value?.services || []).filter((x) => x.id !== s.id && x.together && !x.hidden && (x.capacity || 1) === 1).map((x) => ({ key: `s${x.id}`, name: x.name, minutes: x.duration, price: x.price })),
+  ]
+})
+const chosenExtras = computed(() => extras.value.filter((x) => parts.value.includes(x.key)))
+const partsPrice = computed(() => chosenExtras.value.reduce((a, x) => a + Number(x.price || 0), 0))
+const visitPrice = computed(() => Number(svc.value?.price || 0) + partsPrice.value)
+const visitName = computed(() => [svc.value?.name, ...chosenExtras.value.map((x) => x.name)].filter(Boolean).join(' + '))
+const visitDue = computed(() => {
+  const s = svc.value
+  if (!s) return 0
+  if (s.pay === 'full') return visitPrice.value
+  if (s.pay === 'deposit') return Number(s.due_now || 0) // the server works out the exact deposit
+  return 0
+})
+function togglePart(k) {
+  parts.value = parts.value.includes(k) ? parts.value.filter((x) => x !== k) : [...parts.value, k]
+  date.value = ''
+  slot.value = null
+  loadMonth()
+}
+/* Packages: a code pays for the session; buying one goes to the payment page (or the store's checkout). */
+const packages = computed(() => (info.value?.packages || []).filter((p) => !fixedService.value || !p.services?.length || p.services.includes(fixedService.value)))
+const pass = ref(null)
+const passOpen = ref(false)
+const passCode = ref('')
+const passProblem = ref('')
+async function checkPass() {
+  passProblem.value = ''
+  busy.value = true
+  const res = await bookingApi.passCheck(passCode.value.trim(), svc.value.id, form.email)
+  busy.value = false
+  if (!res.ok) { passProblem.value = failText(res, t('We couldn\'t find a package with this code.')); return }
+  pass.value = res.data
+}
+const buying = ref(null)
+const buyForm = reactive({ name: '', email: '', phone: '' })
+const startBuy = (p) => { buying.value = p; problem.value = '' }
+async function buy() {
+  busy.value = true
+  problem.value = ''
+  const res = await bookingApi.passStart({ package: buying.value.id, ...buyForm })
+  if (!res.ok) { busy.value = false; problem.value = failText(res, t('Something went wrong. Please try again.')); return }
+  // A store: the package's own product goes to the cart, then the checkout.
+  if (res.data?.product_id) {
+    try {
+      const product = await fetchProductById(res.data.product_id)
+      await cart.addBooking(product, { key: res.data.hold, hold: res.data.hold, when: res.data.name }, res.data.price)
+      router.push('/checkout')
+    } catch {
+      problem.value = t('Something went wrong. Please try again.')
+    }
+  }
+  busy.value = false
+}
+/* The waitlist */
+const waitlistOn = computed(() => !!info.value?.waitlist?.on)
+const wl = ref(null)
+const wlDone = ref('')
+function openWaitlist() {
+  problem.value = ''
+  wl.value = { date: date.value || todayYmd.value, start: '', taken: [], name: form.name, email: form.email, phone: form.phone, website: '' }
+  loadTaken()
+}
+async function loadTaken() {
+  if (!wl.value?.date) return
+  const day = wl.value.date
+  const res = await bookingApi.times(svc.value.id, day, day, seats.value, who.value, true, parts.value.join(','))
+  if (wl.value?.date !== day) return
+  wl.value.taken = res.ok ? (res.data?.days?.[day] || []).filter((s) => s.taken) : []
+  if (!wl.value.taken.some((s) => s.start === wl.value.start)) wl.value.start = ''
+}
+async function joinWaitlist() {
+  busy.value = true
+  problem.value = ''
+  let lang = ''
+  try { lang = document.documentElement.lang || '' } catch { /* no document */ }
+  const w = wl.value
+  const res = await bookingApi.waitlist({ service: svc.value.id, staff: who.value, seats: seats.value, parts: parts.value, date: w.date, start: w.start, name: w.name, email: w.email, phone: w.phone, website: w.website, lang })
+  busy.value = false
+  if (!res.ok) {
+    problem.value = failText(res, t('Something went wrong. Please try again.'))
+    if (res.data?.code === 'bk_free' || res.data?.code === 'free') { date.value = w.date; loadMonth() }
+    return
+  }
+  Object.assign(form, { name: w.name, email: w.email, phone: w.phone })
+  wl.value = null
+  wlDone.value = t('You\'re on the waitlist (number {n}). We emailed you, and we\'ll tell you when a place opens up.', { n: res.data?.position || 1 })
+}
+const paid = computed(() => !pass.value && !!svc.value && ['full', 'deposit'].includes(svc.value.pay) && svc.value.product_id > 0)
+// Openly Bookings (phase 3): the platform takes this service's payment on its own payment page after Book.
+const payOnline = computed(() => !pass.value && !paid.value && !!svc.value?.pay_online)
 const stepNames = computed(() => {
   const s = []
   if (!fixedService.value) s.push({ key: 'service', label: t('Service') })
   s.push({ key: 'time', label: t('Day and time') }, { key: 'details', label: t('Your details') })
-  if (paid.value) s.push({ key: 'pay', label: t('Payment') })
+  if (paid.value || payOnline.value) s.push({ key: 'pay', label: t('Payment') })
   return s
 })
 const stepIndex = computed(() => Math.max(0, stepNames.value.findIndex((s) => s.key === step.value)) + (step.value === 'done' ? 99 : 0))
@@ -301,7 +467,20 @@ onMounted(async () => {
   info.value = res.ok ? res.data : null
   if (!res.ok) problem.value = failText(res, '')
   loading.value = false
+  // Phase 6a: ?claim=<token> (the waitlist kept a time), ?pass=<code> (a package), ?date= (a waitlist day link).
+  let q = null
+  try { q = new URLSearchParams(location.search) } catch { /* no location */ }
+  const code = q?.get('pass') || ''
+  if (code) passCode.value = code.slice(0, 12)
+  if (q?.get('claim') && await claimTime(q.get('claim'))) { await nextTick(); quiet = false; return }
   if (list.value.length === 1) chooseService(list.value[0])
+  else {
+    // "Book again" (Openly Bookings' My bookings): /?service=<id> opens that service's times.
+    let want = 0
+    try { want = Number(new URLSearchParams(location.search).get('service')) || 0 } catch { /* no location */ }
+    const again = want && list.value.find((s) => s.id === want)
+    if (again) chooseService(again)
+  }
   await nextTick()
   quiet = false
 })
@@ -329,6 +508,10 @@ function pickWho(id) {
 }
 function chooseService(s) {
   who.value = s.staff?.length === 1 || (s.staff?.length > 1 && !s.anyone) ? s.staff[0].id : 0
+  parts.value = []
+  pass.value = null
+  wl.value = null
+  wlDone.value = ''
   svc.value = s
   step.value = 'time'
   month.value = todayYmd.value.slice(0, 7)
@@ -346,13 +529,36 @@ function shiftMonth(n) {
   loadMonth()
 }
 let asked = 0
+/* The waitlist link: the time kept for this person, their details filled in, straight to the form. */
+async function claimTime(token) {
+  const res = await bookingApi.claim(String(token).slice(0, 64))
+  if (!res.ok) { problem.value = failText(res, t('This place isn\'t kept any more.')); return false }
+  const c = res.data
+  const s = (info.value?.services || []).find((x) => x.id === c.service)
+  if (!s) return false
+  chooseService(s)
+  parts.value = Array.isArray(c.parts) ? c.parts : []
+  who.value = c.staff_id || 0
+  date.value = String(c.local || '').slice(0, 10)
+  // After the date's own watcher (it clears the chosen time).
+  await nextTick()
+  slot.value ={ start: c.start, time: String(c.local || '').slice(11, 16) }
+  seats.value = c.seats || 1
+  Object.assign(form, { name: c.name || '', email: c.email || '', phone: c.phone || '' })
+  hold.value = { hold: c.hold, id: c.id, until: c.until, staff: c.staff }
+  now.value = Date.now()
+  clearInterval(ticker)
+  ticker = setInterval(() => { now.value = Date.now() }, 1000)
+  step.value = 'details'
+  return true
+}
 async function loadMonth() {
   const [y, m] = month.value.split('-').map(Number)
   const last = new Date(y, m, 0).getDate()
   const from = `${month.value}-01` < todayYmd.value ? todayYmd.value : `${month.value}-01`
   const ask = ++asked
   loadingTimes.value = true
-  const res = await bookingApi.times(svc.value.id, from, `${month.value}-${pad(last)}`, seats.value, who.value, grey.value)
+  const res = await bookingApi.times(svc.value.id, from, `${month.value}-${pad(last)}`, seats.value, who.value, grey.value, parts.value.join(','))
   if (ask !== asked) return
   days.value = res.ok ? (res.data?.days || {}) : {}
   nextMonthLoaded.value = ''
@@ -362,7 +568,7 @@ async function loadMonth() {
     const at = new Date(y, m, 1)
     const next = `${at.getFullYear()}-${pad(at.getMonth() + 1)}`
     const nlast = new Date(at.getFullYear(), at.getMonth() + 1, 0).getDate()
-    const more = await bookingApi.times(svc.value.id, `${next}-01`, `${next}-${pad(nlast)}`, seats.value, who.value, grey.value)
+    const more = await bookingApi.times(svc.value.id, `${next}-01`, `${next}-${pad(nlast)}`, seats.value, who.value, grey.value, parts.value.join(','))
     if (ask !== asked) return
     if (more.ok) {
       days.value = { ...days.value, ...(more.data?.days || {}) }
@@ -370,6 +576,10 @@ async function loadMonth() {
     }
   }
   loadingTimes.value = false
+  // A waitlist "day" link (?date=): that day, when it has free times.
+  let want = ''
+  try { want = new URLSearchParams(location.search).get('date') || '' } catch { /* no location */ }
+  if (!date.value && want && freeOn(want)) date.value = want
   if (!date.value) date.value = Object.keys(days.value).find((k) => freeOn(k)) || ''
 }
 const weekStart = computed(() => Number(info.value?.week_start || 0))
@@ -451,7 +661,7 @@ async function takeTime() {
   if (!slot.value) return
   busy.value = true
   problem.value = ''
-  const res = await bookingApi.hold(svc.value.id, slot.value.start, seats.value, who.value)
+  const res = await bookingApi.hold(svc.value.id, slot.value.start, seats.value, who.value, parts.value)
   busy.value = false
   if (!res.ok) {
     problem.value = failText(res, t('That time was just taken. Please pick another one.'))
@@ -487,7 +697,7 @@ async function submit() {
   problem.value = ''
   let lang = ''
   try { lang = document.documentElement.lang || '' } catch { /* no document */ }
-  const payload = { name: form.name, email: form.email, phone: form.phone, address: form.address, answers: form.answers, website: form.website, lang, tz: zone.value }
+  const payload = { name: form.name, email: form.email, phone: form.phone, address: form.address, answers: form.answers, website: form.website, lang, tz: zone.value, ...(pass.value ? { pass: passCode.value.trim() } : {}) }
   if (!paid.value) {
     const res = await bookingApi.book(hold.value.hold, payload)
     busy.value = false
@@ -504,7 +714,7 @@ async function submit() {
   if (!saved.ok) { busy.value = false; problem.value = failText(saved, t('Something went wrong. Please try again.')); if (saved.status === 410) backToTimes(); return }
   try {
     const product = await fetchProductById(svc.value.product_id)
-    await cart.addBooking(product, { key: hold.value.hold, hold: hold.value.hold, when: chosenText.value }, svc.value.due_now * seats.value)
+    await cart.addBooking(product, { key: hold.value.hold, hold: hold.value.hold, when: chosenText.value }, visitDue.value * seats.value)
     hold.value = null
     clearInterval(ticker)
     router.push('/checkout')
@@ -606,6 +816,24 @@ function again() {
 .qbk__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: -1px; }
 .qbk__smark { flex: none; align-self: center; font-size: .72em; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; opacity: .7; padding: 0 2px; }
 .qbk__snext { border-style: dashed; }
+.qbk__subh { margin: 10px 0 0; font-size: 1.05em; }
+.qbk__pkg { display: grid; gap: 10px; }
+.qbk__pkg-row { display: flex; gap: 12px; align-items: center; }
+.qbk__mini { flex: none; border: 1px solid var(--qbk-accent); background: transparent; color: inherit; border-radius: 10px; padding: 8px 14px; font: inherit; font-weight: 600; cursor: pointer; }
+.qbk__mini:disabled { opacity: .5; cursor: default; }
+.qbk__buy { max-width: none; }
+.qbk__extras { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+.qbk__extras .qbk__part { width: 100%; margin: 0 0 2px; }
+.qbk__extra { display: grid; text-align: start; border: 1px solid var(--qbk-line); background: transparent; color: inherit; border-radius: 12px; padding: 6px 12px; font: inherit; font-size: .9em; cursor: pointer; }
+.qbk__extra small { font-size: .78em; opacity: .7; }
+.qbk__extra.on { border-color: var(--qbk-accent); background: color-mix(in srgb, var(--qbk-accent) 12%, transparent); }
+.qbk__wl-open { display: block; margin: 12px auto 0; }
+.qbk__wl { margin-top: 14px; border-top: 1px solid var(--qbk-line); padding-top: 14px; }
+.qbk__wl-done { text-align: center; }
+.qbk__passbox { display: grid; gap: 6px; }
+.qbk__passrow { display: flex; gap: 8px; align-items: center; }
+.qbk__passin { flex: 1; min-width: 0; }
+.qbk__passok { margin: 0; font-size: .9em; }
 .qbk__snext b { font-size: 1.3em; line-height: 1; }
 @media (max-width: 700px) {
   .qbk__grid { grid-template-columns: minmax(0, 1fr); }

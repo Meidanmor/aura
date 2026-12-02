@@ -33,7 +33,11 @@ const SKIP_RE = /^\/(assets|_quasar|js|css|fonts)\/|^\/(sw|service-worker)\.js$|
 const NOT_PAGE_RE = /^\/(assets|api|__site|__media|icons|_quasar|js|css|fonts|config|data)\/|\.[a-z0-9]{2,5}$/i
 
 /** The booking routes the browser may call (the platform's bk/appointments/*, plans/bookings-api.md). */
-const API_RE = /^\/appointments\/(services|times|hold|release|details|book|manage|ics|feed|mine)$/
+const API_RE = /^\/appointments\/(services|times|hold|release|details|book|manage|ics|feed|mine|waitlist|claim|pass|pass\/start)$/
+/** Phase 4: the customer's sign-in, My bookings and phone alerts (the platform's bk/customer/*). */
+const CUSTOMER_RE = /^\/customer\/(config|start|verify|me|booking|signout|push|push-off|passes)$/
+/** Phase 3: the payment page (the platform's bk/pay/*; the providers' notices go to the platform itself). */
+const PAY_RE = /^\/pay\/(view|start|check|cancel)$/
 const API_TIMEOUT_MS = 15000
 /** Cookies the platform may set for its own customer sign-in (phase 4) and get back. */
 const BK_COOKIE_RE = /^(__Host-)?bk[\w-]*$/
@@ -82,7 +86,7 @@ function apiProxy() {
   return (req, res) => body(req, res, async (err) => {
     if (err) return jsonAnswer(res, err.status || 400, { code: 'bk_bad_request', message: 'Bad request.' })
     const t = bkStore.getStore()?.tenant
-    if (!t || !API_RE.test(req.path) || !['GET', 'POST', 'HEAD'].includes(req.method)) return jsonAnswer(res, 404, { code: 'rest_no_route', message: 'Not found.' })
+    if (!t || !(API_RE.test(req.path) || CUSTOMER_RE.test(req.path) || PAY_RE.test(req.path)) || !['GET', 'POST', 'HEAD'].includes(req.method)) return jsonAnswer(res, 404, { code: 'rest_no_route', message: 'Not found.' })
     const query = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : ''
     const headers = {}
     if (req.method === 'POST') headers['content-type'] = 'application/json'

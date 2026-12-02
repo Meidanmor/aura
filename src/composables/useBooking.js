@@ -31,14 +31,19 @@ const post = (path, body) => call(path, { method: 'POST', headers: { 'Content-Ty
 
 export const bookingApi = {
   services: (id = 0) => get('services', id ? { id } : {}),
-  times: (service, from, to, seats = 1, staff = 0, taken = false) => get('times', { service, from, to, seats, staff, ...(taken ? { taken: 1 } : {}) }),
-  hold: (service, start, seats = 1, staff = 0) => post('hold', { service, start, seats, staff }),
+  times: (service, from, to, seats = 1, staff = 0, taken = false, parts = '') => get('times', { service, from, to, seats, staff, ...(taken ? { taken: 1 } : {}), ...(parts ? { parts } : {}) }),
+  hold: (service, start, seats = 1, staff = 0, parts = []) => post('hold', { service, start, seats, staff, parts }),
   release: (hold) => post('release', { hold }),
   details: (hold, form) => post('details', { hold, ...form }),
   book: (hold, form) => post('book', { hold, ...form }),
   manage: (id, k) => get('manage', { id, k }),
   act: (id, k, action, start = '') => post('manage', { id, k, action, start }),
   mine: () => get('mine'),
+  // Phase 6a: the waitlist, its kept-time link, packages (check a code, buy one: a store answers its hidden product).
+  waitlist: (form) => post('waitlist', form),
+  claim: (token) => get('claim', { token }),
+  passCheck: (code, service, email = '') => get('pass', { code, service, email }),
+  passStart: (form) => post('pass/start', form),
 }
 
 /** The shopper's own time zone (null outside a browser). */
