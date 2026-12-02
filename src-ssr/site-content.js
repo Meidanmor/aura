@@ -27,6 +27,7 @@ import { sharedState } from './shared-state.js'
 import { allLangs } from '../src/i18n/lang.js'
 // The backend and its secret, read when needed (one store per deployment; per request in the demos build).
 import { backendUrl, proxySecret, tenantKey } from './backend.js'
+import { iconHref, iconTagMatches } from './icon-tag.js'
 
 /** Tells the store this storefront reads its published files (it switches publishing over). */
 const STOREFRONT_VERSION = '2'
@@ -492,8 +493,9 @@ async function fileBytes(s, file) {
   return bytes
 }
 
-function cacheHeaders(res, rel, ext) {
-  if (STABLE_RE.test(rel)) {
+function cacheHeaders(res, rel, ext, tagged = false) {
+  // A name that changes with the file, or an icon asked for with its content tag (?v=, icon-tag.js).
+  if (STABLE_RE.test(rel) || tagged) {
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable')
     res.setHeader('Vercel-CDN-Cache-Control', 'max-age=31536000, immutable')
   } else if (ext === 'json') {
@@ -516,7 +518,7 @@ async function serveFile(req, res, s, rel, file) {
   if (ext === 'svg') res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox")
   // Fonts are always fetched with CORS (the native app loads them from this address).
   if (ext === 'woff2') res.setHeader('Access-Control-Allow-Origin', '*')
-  cacheHeaders(res, rel, ext)
+  cacheHeaders(res, rel, ext, ext !== 'json' && iconTagMatches(req, file))
 
   if (req.headers['if-none-match'] === etag) return res.status(304).end()
 
@@ -551,10 +553,18 @@ function webManifest(pointer, s, publicDir) {
   for (const [key, value] of Object.entries(s.json['config/pwa.json'] || {})) {
     if (value !== undefined && value !== null && value !== '') out[key] = value
   }
-  const has = (src) => !!s.files[String(src || '').replace(/^\//, '')]
+  // No name in the store's app settings: its own name, never the build's sample one (the demos build
+  // has no store of its own: every demo would be "QWoo App").
+  const pwa = s.json['config/pwa.json'] || {}
+  if (s.name && !String(pwa.name || '').trim()) out.name = s.name
+  if (s.name && !String(pwa.short_name || pwa.name || '').trim()) out.short_name = String(s.name).slice(0, 30)
+  const fileOf = (src) => s.files[String(src || '').replace(/^\//, '').replace(/\?.*$/, '')]
   const own = s.json['config/icons.json']?.icons
   const icons = Array.isArray(own) && own.length ? own : builtManifest.icons || []
-  out.icons = icons.filter((icon) => has(icon.src))
+  // Each icon's address carries its content tag: a new icon is a new address (icon-tag.js).
+  out.icons = icons
+    .filter((icon) => fileOf(icon.src))
+    .map((icon) => ({ ...icon, src: iconHref(`/${String(icon.src).replace(/^\//, '').replace(/\?.*$/, '')}`, fileOf(icon.src)) }))
   // The owner turned "add to home screen" off: a plain website to the browsers, so Chrome, Edge and
   // Samsung Internet stop offering to install it, and iPhones add a bookmark that opens in Safari.
   // The service worker and push on Android and computers don't need it.
@@ -665,7 +675,8 @@ export function siteContentMiddleware({ publicDir }) {
     if (req.path === '/manifest.json') {
       res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8')
       res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate')
-      const tag = `"${s.version}${pointer?.app === false ? '-b' : ''}"`
+      // -2: the icon addresses carry their content tag since 2026-12-02 (a cached copy is asked again once).
+      const tag = `"${s.version}-2${pointer?.app === false ? '-b' : ''}"`
       res.setHeader('ETag', tag)
       if (req.headers['if-none-match'] === tag) return res.status(304).end()
       return res.end(JSON.stringify(webManifest(pointer, s, publicDir)))

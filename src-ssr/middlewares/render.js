@@ -17,6 +17,7 @@ import { contentSecurityPolicy, pageCode } from '../custom-code.js'
 import { A11Y_HEAD_SCRIPT } from '../../src/utils/a11y-prefs.js'
 // The store's backend, read per request (one store per deployment; each request's demo in the demos build).
 import { backendUrl, proxySecret } from '../backend.js'
+import { iconHref } from '../icon-tag.js'
 
 /*
  * The language of each page being rendered (an extra language lives under
@@ -262,10 +263,12 @@ function siteHead(site) {
         .map(([key, ink]) => `--q-on-${key}:${ink};`)
         .join('')
     const has = (file) => !!site.files[file]
+    // Each link carries the file's content tag (icon-tag.js): a new icon is a new address, never a browser's old copy.
+    const href = (file) => attr(iconHref(`/${file}`, site.files[file]))
     const icons = [
-        has('icons/favicon-32x32.png') && '<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32x32.png">',
-        has('favicon.ico') && '<link rel="icon" href="/favicon.ico" sizes="any">',
-        has('icons/apple-touch-icon.png') && '<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">',
+        has('icons/favicon-32x32.png') && `<link rel="icon" type="image/png" sizes="32x32" href="${href('icons/favicon-32x32.png')}">`,
+        has('favicon.ico') && `<link rel="icon" href="${href('favicon.ico')}" sizes="any">`,
+        has('icons/apple-touch-icon.png') && `<link rel="apple-touch-icon" href="${href('icons/apple-touch-icon.png')}">`,
     ].filter(Boolean)
     const theme = site.json['config/pwa.json']?.theme_color
     const appName = appTitle(site)

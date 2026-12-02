@@ -10,6 +10,8 @@
  *   src-ssr/backend.js           → src-ssr/demos/backend.js  (the request's demo's backend)
  *   public/config/branding.json  → src-ssr/demos/branding.json (no built-in store colours in render.js)
  */
+import fs from 'node:fs'
+import path from 'node:path'
 import { swapEsbuild } from '../../src-book/build-config.js'
 
 export const isDemos = () => process.env.QWOO_APP === 'demos'
@@ -21,3 +23,20 @@ const SERVER_SWAPS = [
 ]
 
 export const demosSwapEsbuild = (root) => swapEsbuild(root, SERVER_SWAPS, 'openly-demos-swap')
+
+/**
+ * After a build of the demos or the booking app ON VERCEL: the sample store's files leave public/.
+ *
+ * Vercel serves public/ as plain files before the server is asked (the store build does the same in
+ * scripts/after-build.mjs), so the sample's /icons/*, /favicon.ico and /config/* answered for every demo
+ * and business: every demo showed aura's own icon and favicon (found 2026-12-02). The server's own copy
+ * (dist/ssr/client) is never served for them (demos/server.js, book/site-content.js answer first).
+ * Locally nothing is removed (the files belong to this repo) unless QWOO_DROP_SAMPLE=1 asks for it.
+ */
+const SAMPLE_CONTENT = ['config', 'data', 'sections', 'homepage-hero', 'branding', 'brand-fonts', 'icons', 'favicon.ico']
+export function dropSampleContent(root) {
+  if (!process.env.VERCEL && process.env.QWOO_DROP_SAMPLE !== '1') return
+  const target = path.resolve(root, 'public')
+  for (const name of SAMPLE_CONTENT) fs.rmSync(path.join(target, name), { recursive: true, force: true })
+  console.log("[content] Shared app: the sample store's files were removed from public/ (each site serves its own).")
+}

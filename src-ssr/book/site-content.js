@@ -21,6 +21,7 @@ import { sharedState } from '../shared-state.js'
 import { allLangs } from '../../src/i18n/lang.js'
 import { bkFetch, bkJson } from './platform.js'
 import { BOOKINGS_SHOP, here, mediaPath } from './tenant.js'
+import { iconTagMatches } from '../icon-tag.js'
 
 const CHECK_MS = 3000
 // The platform answers bk/site from WordPress (~0.3–1 s), not a plain file like a store: a page waits a little longer for a
@@ -190,6 +191,8 @@ function iconFiles(icons) {
   return {
     'icons/favicon-32x32.png': file(pick(32)),
     'icons/apple-touch-icon.png': file(pick(180)),
+    // The install card's picture (src/components/app/InstallAsk.vue, InstallGuide.vue).
+    'icons/icon-128x128.png': file(pick(128)),
   }
 }
 
@@ -273,7 +276,8 @@ function fileHeaders(res, rel, ext) {
 
 async function serveFile(req, res, s, rel, file) {
   const t = here().tenant
-  if (file.media) return serveMedia(req, res, file.media, { icon: true })
+  // An icon asked for with its content tag (?v=, the page head's links) can be kept for good.
+  if (file.media) return serveMedia(req, res, file.media, { icon: !iconTagMatches(req, file) })
   const ext = String(file.ext || 'bin')
   const etag = `"${file.sha}"`
   fileHeaders(res, rel, ext)

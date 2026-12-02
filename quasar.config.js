@@ -10,7 +10,7 @@ import { dirname, resolve } from 'node:path'
 // Openly Bookings (QWOO_APP=book): the shared booking app. Unset: the store build, unchanged.
 import { isBookings, bookingsSwapVite, bookingsSwapEsbuild } from './src-book/build-config.js'
 // Openly's demo stores (QWOO_APP=demos): one storefront for every demo (src-ssr/demos/). Unset: the store build.
-import { isDemos, demosSwapEsbuild } from './src-ssr/demos/build-config.js'
+import { isDemos, demosSwapEsbuild, dropSampleContent } from './src-ssr/demos/build-config.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const appConfigPath = resolve(__dirname, 'public/config/pwa.json')
@@ -146,6 +146,10 @@ export default defineConfig((ctx) => {
       },
 
       vueRouterMode: 'history', // available values: 'hash', 'history'
+
+      // The demos and booking apps: the sample store's files must not stay in public/ on Vercel (served
+      // before the server, so every site showed aura's own icons). The store build: scripts/after-build.mjs.
+      ...(BOOK || DEMOS ? { afterBuild () { dropSampleContent(__dirname) } } : {}),
       // vueRouterBase,
       // vueDevtools,
       // vueOptionsAPI: false,
