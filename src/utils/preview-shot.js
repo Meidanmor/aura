@@ -2,7 +2,9 @@
  * Pictures of the Store builder preview for the dashboard assistant (it checks its own work).
  *
  *   dashboard → frame  { source: 'qwoo-admin', type: 'shot', ask, scale, max }
- *   frame → dashboard  { source: 'qwoo-frontend', type: 'shot', ask, ok, first, page, width, height, screen } | { ok: false, error }
+ *   dashboard → frame  … measure: 1 (also measure the drawn page: preview-measure.js), home: 1 (first-screen words
+ *                      check), first_only: 1 (no whole-page picture)
+ *   frame → dashboard  { source: 'qwoo-frontend', type: 'shot', ask, ok, first, page, width, height, screen, measure? } | { ok: false, error }
  *
  * first: the first screen as a shopper sees it, without shopper overlays (cookie banner, popups, push ask,
  * floating buttons: they would cover what the assistant checks); page: the whole page (up to `max` px tall),
@@ -23,6 +25,10 @@ body.q-body--prevent-scroll { position: static !important; overflow: visible !im
 /* Entrance animations shown finished: a block waiting below the screen was an empty gap in the picture. */
 [data-anim] { opacity: 1 !important; transform: none !important; clip-path: none !important; filter: none !important; animation: none !important; transition: none !important; }
 [data-anim] * { animation-delay: 0s !important; animation-duration: 0s !important; }
+/* A phone frame lays out like a phone: no classic scrollbar taking 15 px of its width (2026-12-02). */
+@media (max-width: 600px) { html { scrollbar-width: none !important; } html::-webkit-scrollbar { display: none !important; } }
+/* A text that fits on one line on the page stays on one line in the picture (preview-measure.js markOneLine). */
+[data-qshot-1l] { white-space: nowrap !important; }
 `
 
 /** `url("…")` addresses in a computed background-image. */
@@ -201,6 +207,7 @@ export function installPreviewShot() {
     const reply = (msg) => window.parent.postMessage({ source: 'qwoo-frontend', type: 'shot', ask: String(d.ask || ''), ...msg }, origin)
     if (busy) return reply({ ok: false, error: 'busy' })
     busy = true
+    let marked = null
     const hide = document.createElement('style')
     hide.setAttribute('data-qwoo-shot', '')
     hide.textContent = HIDE_CSS
@@ -211,20 +218,32 @@ export function installPreviewShot() {
       const max = Math.min(14000, Math.max(1000, Number(d.max) || 9000))
       await document.fonts?.ready
       await scrollThrough(max)
+      // Fonts the scroll brought in (texts lower down) are drawn before anything is measured or drawn.
+      await document.fonts?.ready
       flattenPictures()
       await pseudoBackgrounds(hide, max)
       await picturesReady(3000, max)
+      // Drawn-result checks (2026-12-02): measured on the page itself (real fonts, real layout), before the drawing.
+      // Texts on one line here stay on one line in the pictures (the assistant saw buttons break that didn't, 2026-12-02).
+      let measure
+      try {
+        const { measurePage, markOneLine } = await import('src/utils/preview-measure.js')
+        if (d.measure) measure = measurePage({ max, home: !!d.home })
+        marked = markOneLine(max)
+      } catch { /* the pictures still go */ }
       const root = document.documentElement
       const width = window.innerWidth
       const screen = window.innerHeight
       const height = Math.min(root.scrollHeight, max)
       const options = { backgroundColor: background(), quality: 0.82, timeout: 8000, fetchFn: fetchPicture, fetch: { requestInit: { cache: 'force-cache' } } }
       const first = await domToJpeg(root, { ...options, width, height: screen, scale: Math.min(1, scale * 1.25) })
-      const page = await domToJpeg(root, { ...options, width, height, scale })
-      reply({ ok: true, first, page, width, height, screen })
+      // first_only: the first screen is enough (the other pages of the designer's last look).
+      const page = d.first_only ? '' : await domToJpeg(root, { ...options, width, height, scale })
+      reply({ ok: true, first, page, width, height, screen, ...(measure ? { measure } : {}) })
     } catch (e) {
       reply({ ok: false, error: String(e?.message || e).slice(0, 200) })
     } finally {
+      if (marked) import('src/utils/preview-measure.js').then((m) => m.unmarkOneLine(marked)).catch(() => {})
       hide.remove()
       busy = false
     }

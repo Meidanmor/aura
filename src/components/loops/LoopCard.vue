@@ -1,5 +1,5 @@
 <template>
-  <div class="lt-card" :class="[`lt-card--${type}`, shape.classes]" :style="shape.vars">
+  <div class="lt-card" :class="[`lt-card--${type}`, shape.classes, { 'lt-card--current': current }]" :style="shape.vars">
     <SectionTemplate v-for="s in linked" :key="s.id" :data="s" page="loop" nested />
   </div>
 </template>
@@ -14,6 +14,7 @@
  * whole card" gives the card its shape (ratio or height).
  */
 import { computed, provide } from 'vue'
+import { useRoute } from 'vue-router'
 import SectionTemplate from '../sections/SectionTemplate.vue'
 import { LOOP_ITEM, loopItemName, loopItemUrl } from './loop-item.js'
 import { asResponsive, toCssLength, DEVICES } from 'src/composables/useSectionStyle.js'
@@ -34,6 +35,17 @@ const linked = computed(() => {
   if (!url) return list
   const label = loopItemName(props.type, props.item)
   return list.map((s) => ({ ...s, style: { ...(s.style || {}), link_url: url, link_new_tab: false, link_label: label } }))
+})
+
+// The category page's own card (run 6, 2026-12-02: the category chips on a category page didn't show which one is
+// open). Same path on the server and in the browser, so no hydration change.
+const route = useRoute()
+const clean = (p) => { try { return decodeURIComponent(String(p || '')).replace(/\/+$/, '').toLowerCase() } catch { return String(p || '').replace(/\/+$/, '').toLowerCase() } }
+const current = computed(() => {
+  if (props.type !== 'category') return false
+  const url = clean(loopItemUrl(props.type, props.item))
+  const here = clean(route?.path)
+  return !!url && (here === url || here.endsWith(url))
 })
 
 const IMAGE_BLOCKS = new Set(['lp_image', 'lc_image', 'lpo_image'])
@@ -68,6 +80,9 @@ const shape = computed(() => {
 /* ---- Card designs (loop templates) ---- */
 .lt-card { position: relative; height: 100%; min-width: 0; }
 .lt-card > .sb-container { height: 100%; }
+/* The open category's card: a ring in the card's own text colour and a light tint of it. */
+.lt-card--current > .sb-container { box-shadow: inset 0 0 0 2px currentColor; background-image: linear-gradient(color-mix(in srgb, currentColor 8%, transparent), color-mix(in srgb, currentColor 8%, transparent)); }
+.lt-card--current { font-weight: 600; }
 .lt-card > .sb-container > .sb-inner { flex: 1 1 auto; width: 100%; }
 
 /* An image behind the whole card: under the cover link and the other blocks. */

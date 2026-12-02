@@ -48,8 +48,16 @@ function say (el, text) {
   }
   bubble.textContent = text
   const r = el.getBoundingClientRect()
-  bubble.style.left = `${Math.round(r.left + r.width / 2)}px`
-  bubble.style.top = `${Math.round(r.top - 8)}px`
+  // Inside the screen (owner's phone, 2026-12-02: a code near the edge had "Copied" cut off): the bubble's middle
+  // moves in from the edges by half its width, and it goes under the code when there's no room above.
+  const w = bubble.offsetWidth || 80
+  const h = bubble.offsetHeight || 28
+  const edge = 8
+  const view = document.documentElement.clientWidth || window.innerWidth
+  const mid = Math.min(Math.max(r.left + r.width / 2, edge + w / 2), view - edge - w / 2)
+  const below = r.top - 8 - h < edge
+  bubble.style.left = `${Math.round(mid)}px`
+  bubble.style.top = `${Math.round(below ? r.bottom + 8 + h : r.top - 8)}px`
   bubble.classList.add('is-on')
   clearTimeout(hideTimer)
   hideTimer = setTimeout(() => bubble && bubble.classList.remove('is-on'), 1600)
