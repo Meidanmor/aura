@@ -22,3 +22,6 @@ export const proxySecret = () => SECRET
 
 /** What server caches are kept per ('' : one store, one set of caches). */
 export const tenantKey = () => ''
+
+/** The store's name when its published files have none (the demos build: the demo's name from the platform). */
+export const fallbackName = () => ''

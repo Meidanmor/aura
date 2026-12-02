@@ -26,7 +26,7 @@ import { BACKEND_USER_AGENT } from './uploads.js'
 import { sharedState } from './shared-state.js'
 import { allLangs } from '../src/i18n/lang.js'
 // The backend and its secret, read when needed (one store per deployment; per request in the demos build).
-import { backendUrl, proxySecret, tenantKey } from './backend.js'
+import { backendUrl, proxySecret, tenantKey, fallbackName } from './backend.js'
 import { iconHref, iconTagMatches } from './icon-tag.js'
 
 /** Tells the store this storefront reads its published files (it switches publishing over). */
@@ -556,8 +556,9 @@ function webManifest(pointer, s, publicDir) {
   // No name in the store's app settings: its own name, never the build's sample one (the demos build
   // has no store of its own: every demo would be "QWoo App").
   const pwa = s.json['config/pwa.json'] || {}
-  if (s.name && !String(pwa.name || '').trim()) out.name = s.name
-  if (s.name && !String(pwa.short_name || pwa.name || '').trim()) out.short_name = String(s.name).slice(0, 30)
+  const storeName = String(s.name || fallbackName() || '').trim()
+  if (storeName && !String(pwa.name || '').trim()) out.name = storeName
+  if (storeName && !String(pwa.short_name || pwa.name || '').trim()) out.short_name = storeName.slice(0, 30)
   const fileOf = (src) => s.files[String(src || '').replace(/^\//, '').replace(/\?.*$/, '')]
   const own = s.json['config/icons.json']?.icons
   const icons = Array.isArray(own) && own.length ? own : builtManifest.icons || []
@@ -675,8 +676,8 @@ export function siteContentMiddleware({ publicDir }) {
     if (req.path === '/manifest.json') {
       res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8')
       res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate')
-      // -2: the icon addresses carry their content tag since 2026-12-02 (a cached copy is asked again once).
-      const tag = `"${s.version}-2${pointer?.app === false ? '-b' : ''}"`
+      // -3: icon addresses with their content tag + the name fallback (2026-12-02; a cached copy is asked again once).
+      const tag = `"${s.version}-3${pointer?.app === false ? '-b' : ''}"`
       res.setHeader('ETag', tag)
       if (req.headers['if-none-match'] === tag) return res.status(304).end()
       return res.end(JSON.stringify(webManifest(pointer, s, publicDir)))

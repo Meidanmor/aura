@@ -16,7 +16,7 @@ import { brandFontPreloads, brandFontsCss } from '../../src/utils/brand-fonts.js
 import { contentSecurityPolicy, pageCode } from '../custom-code.js'
 import { A11Y_HEAD_SCRIPT } from '../../src/utils/a11y-prefs.js'
 // The store's backend, read per request (one store per deployment; each request's demo in the demos build).
-import { backendUrl, proxySecret } from '../backend.js'
+import { backendUrl, proxySecret, fallbackName } from '../backend.js'
 import { iconHref } from '../icon-tag.js'
 
 /*
@@ -283,7 +283,7 @@ function siteHead(site) {
 /** The live store's name under its home screen icon (the build wrote the starter's, "My Store"). */
 function appTitle(site) {
     const pwa = site?.json['config/pwa.json'] || {}
-    const name = [pwa.short_name, pwa.name, site?.name].find((v) => typeof v === 'string' && v.trim())
+    const name = [pwa.short_name, pwa.name, site?.name, fallbackName()].find((v) => typeof v === 'string' && v.trim())
     return name ? name.trim().slice(0, 60) : ''
 }
 

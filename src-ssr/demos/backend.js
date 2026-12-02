@@ -15,6 +15,9 @@ export const backendUrl = () => here()?.demo?.backend || ''
 
 export const proxySecret = () => SECRET
 
+/** The demo's name from the platform's list: the app manifest's name when the demo's app settings have none. */
+export const fallbackName = () => here()?.demo?.name || ''
+
 /** Server caches are kept per demo (and per backend, should a demo move). */
 export const tenantKey = () => {
   const d = here()?.demo
