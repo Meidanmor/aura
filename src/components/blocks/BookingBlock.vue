@@ -1,5 +1,5 @@
 <template>
-  <div ref="root" class="qbk" :class="[`qbk--${layout}`, `qbk--days-${daysLook}`]" :style="vars">
+  <div ref="root" class="qbk" :class="[`qbk--${layout}`, `qbk--days-${daysLook}`, { 'qbk--bk': BK }]" :style="vars">
     <div v-if="title" class="qbk__title" :class="titleText.class" :style="titleText.style">{{ title }}</div>
 
     <!-- The server draws the frame only: free times load in the browser (they change every minute). -->
@@ -53,12 +53,14 @@
       <div v-else-if="step === 'time'" class="qbk__grid">
         <div class="qbk__card">
           <div class="qbk__sum">
-            <span v-if="svc.image" class="qbk__pic" :style="{ backgroundImage: `url(${svc.image})` }" />
+            <span v-if="BK" class="qbk__sumtick" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></span>
+            <span v-else-if="svc.image" class="qbk__pic" :style="{ backgroundImage: `url(${svc.image})` }" />
             <div><b>{{ svc.name }}</b><small>{{ facts(svc) }}</small></div>
             <button v-if="!fixedService" type="button" class="qbk__link" @click="backToServices">{{ t('Change') }}</button>
           </div>
 
           <!-- Who with: the service's staff (and "Anyone available" when the owner offers it). -->
+          <b v-if="BK && svc.staff?.length > 1" class="qbk__h3" aria-hidden="true">{{ t('Book with') }}</b>
           <div v-if="svc.staff?.length > 1" class="qbk__staff" role="radiogroup" :aria-label="t('Book with')">
             <button v-if="svc.anyone" type="button" role="radio" class="qbk__who" :class="{ on: who === 0 }" :aria-checked="who === 0" @click="pickWho(0)">
               <i class="qbk__face">✦</i><span>{{ t('Anyone available') }}</span>
@@ -71,12 +73,15 @@
 
           <!-- Phase 6a: add-ons and services added to the same visit (back to back). -->
           <div v-if="extras.length" class="qbk__extras" role="group" :aria-label="t('Add to your visit')">
-            <span class="qbk__part">{{ t('Add to your visit') }}</span>
-            <button v-for="x in extras" :key="x.key" type="button" class="qbk__extra" :class="{ on: parts.includes(x.key) }" :aria-pressed="parts.includes(x.key)" @click="togglePart(x.key)">
-              <span>{{ parts.includes(x.key) ? '✓ ' : '+ ' }}{{ x.name }}</span>
-              <small>{{ [x.minutes ? lengthText(x.minutes) : '', x.price && d.show_prices !== false ? money(x.price) : ''].filter(Boolean).join(' · ') }}</small>
-            </button>
+            <b class="qbk__xh" aria-hidden="true">{{ t('Add to your visit') }}</b>
+            <div class="qbk__xlist">
+              <button v-for="x in extras" :key="x.key" type="button" class="qbk__extra" :class="{ on: parts.includes(x.key) }" :aria-pressed="parts.includes(x.key)" @click="togglePart(x.key)">
+                <span class="qbk__xcheck" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path :d="parts.includes(x.key) ? 'M5 12.5l4.5 4.5L19 7.5' : 'M12 6v12M6 12h12'" /></svg></span>
+                <span class="qbk__xtext"><b>{{ x.name }}</b><small v-if="addsText(x)">{{ addsText(x) }}</small></span>
+              </button>
+            </div>
           </div>
+          <b v-if="BK" class="qbk__h3" aria-hidden="true">{{ t('When') }}</b>
 
           <div class="qbk__mon-h">
             <button type="button" class="qbk__arrow" :aria-label="t('Previous month')" :disabled="!canBack" @click="shiftMonth(-1)"><span class="qbk__flip">‹</span></button>
@@ -139,7 +144,8 @@
             </select>
           </div>
           <p v-if="problem && !wl" class="qbk__problem" role="alert">{{ problem }}</p>
-          <button type="button" class="qbk__cta" :class="{ 'qbk__cta--stick': slot }" :disabled="!slot || busy" @click="takeTime">{{ busy ? t('One moment…') : t('Continue') }}</button>
+          <button type="button" class="qbk__cta" :class="{ 'qbk__cta--stick': slot }" :disabled="!slot || busy" @click="takeTime">{{ busy ? t('One moment…') : BK && slot ? t('Continue') + ' · ' + chosenText : t('Continue') }}</button>
+          <p v-if="BK" class="qbk__fine"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z" /></svg><span>{{ t('No sign-up and no password. We send a confirmation with a link to change or cancel.') }}</span></p>
           <!-- Phase 6a: a full time or day → the waitlist. -->
           <button v-if="waitlistOn && !wl && !wlDone" type="button" class="qbk__link qbk__wl-open" @click="openWaitlist">{{ t('Full? Join the waitlist') }}</button>
           <p v-if="wlDone" class="qbk__note qbk__wl-done" role="status">{{ wlDone }}</p>
@@ -274,6 +280,8 @@ import BookingFormFill from 'components/booking/BookingFormFill.vue'
  */
 const props = defineProps({ data: { type: Object, default: () => ({}) }, blockId: { type: String, default: '' } })
 const { t, tn } = useI18n()
+// Openly Bookings' booking page (aura QWOO_APP=book): the booking card of the prototype (bookings-proto-v2).
+const BK = process.env.QWOO_APP === 'book'
 const fid = useFieldIds()
 const router = useRouter()
 const d = computed(() => props.data?.data || {})
@@ -281,7 +289,7 @@ const title = computed(() => String(d.value.title ?? '').trim())
 const pick = (v) => (v && typeof v === 'object' ? (v.desktop || 'side') : (v || 'side'))
 const layout = computed(() => (pick(d.value.layout) === 'stack' ? 'stack' : 'side'))
 // Days: "auto" (a month calendar on computers, a row of days on phones), "calendar" or "row" everywhere.
-const daysLook = computed(() => (['calendar', 'row'].includes(d.value.days_look) ? d.value.days_look : 'auto'))
+const daysLook = computed(() => (['calendar', 'row'].includes(d.value.days_look) ? d.value.days_look : BK ? 'row' : 'auto'))
 const titleText = computed(() => textStyle(d.value, tsKeys('title')))
 const bodyText = computed(() => textStyle(d.value, tsKeys('text')))
 const vars = computed(() => {
@@ -375,6 +383,8 @@ const visitDue = computed(() => {
   if (s.pay === 'deposit') return Number(s.due_now || 0) // the server works out the exact deposit
   return 0
 })
+// What an add-on adds: "+30 min · +₪40".
+const addsText = (x) => [x.minutes ? '+' + lengthText(x.minutes) : '', x.price && d.value.show_prices !== false ? '+' + money(x.price) : ''].filter(Boolean).join(' · ')
 function togglePart(k) {
   parts.value = parts.value.includes(k) ? parts.value.filter((x) => x !== k) : [...parts.value, k]
   date.value = ''
@@ -494,6 +504,8 @@ onMounted(async () => {
     try { want = Number(new URLSearchParams(location.search).get('service')) || 0 } catch { /* no location */ }
     const again = want && list.value.find((s) => s.id === want)
     if (again) chooseService(again)
+    // The booking page with its own service cards above: the form starts on the first service (the cards change it).
+    else if (BK && document.querySelector('.bks')) chooseService(list.value[0])
   }
   await nextTick()
   quiet = false
@@ -528,12 +540,18 @@ function chooseService(s) {
   wlDone.value = ''
   svc.value = s
   step.value = 'time'
+  // The page's service cards mark the one chosen here (Openly Bookings).
+  try { window.dispatchEvent(new CustomEvent('openly:service-chosen', { detail: { id: s.id } })) } catch { /* no window */ }
   month.value = todayYmd.value.slice(0, 7)
   date.value = ''
   slot.value = null
   loadMonth()
 }
-function backToServices() { svc.value = null; step.value = 'service' }
+function backToServices() {
+  svc.value = null
+  step.value = 'service'
+  try { window.dispatchEvent(new CustomEvent('openly:service-chosen', { detail: { id: 0 } })) } catch { /* no window */ }
+}
 function shiftMonth(n) {
   const [y, m] = month.value.split('-').map(Number)
   const at = new Date(y, m - 1 + n, 1)
@@ -883,11 +901,20 @@ function again() {
 .qbk__mini { flex: none; border: 1px solid var(--qbk-accent); background: transparent; color: inherit; border-radius: 10px; padding: 8px 14px; font: inherit; font-weight: 600; cursor: pointer; }
 .qbk__mini:disabled { opacity: .5; cursor: default; }
 .qbk__buy { max-width: none; }
-.qbk__extras { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
-.qbk__extras .qbk__part { width: 100%; margin: 0 0 2px; }
-.qbk__extra { display: grid; text-align: start; border: 1px solid var(--qbk-line); background: transparent; color: inherit; border-radius: 12px; padding: 6px 12px; font: inherit; font-size: .9em; cursor: pointer; }
-.qbk__extra small { font-size: .78em; opacity: .7; }
-.qbk__extra.on { border-color: var(--qbk-accent); background: color-mix(in srgb, var(--qbk-accent) 12%, transparent); }
+/* Add-ons: their own part, each one a row with a check, the name and what it adds (time, price). */
+.qbk__extras { display: grid; gap: 8px; margin: 0 0 16px; padding-bottom: 16px; border-bottom: 1px solid var(--qbk-line); }
+.qbk__xh { font-size: 1em; font-weight: 600; }
+.qbk__xlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 8px; }
+.qbk__extra { display: flex; align-items: center; gap: 12px; min-height: 56px; text-align: start; border: 1.5px solid var(--qbk-line); background: transparent; color: inherit; border-radius: 12px; padding: 8px 12px; font: inherit; cursor: pointer; transition: border-color .15s ease, background-color .15s ease; }
+.qbk__extra:hover { border-color: color-mix(in srgb, var(--qbk-accent) 60%, var(--qbk-line)); }
+.qbk__extra:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.qbk__xcheck { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid color-mix(in srgb, currentColor 40%, transparent); display: grid; place-items: center; }
+.qbk__xcheck svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.qbk__xtext { display: grid; gap: 1px; min-width: 0; }
+.qbk__xtext b { font-weight: 600; font-size: .95em; line-height: 1.3; }
+.qbk__xtext small { font-size: .82em; opacity: .78; font-variant-numeric: tabular-nums; }
+.qbk__extra.on { border-color: var(--qbk-accent); background: color-mix(in srgb, var(--qbk-accent) 10%, transparent); }
+.qbk__extra.on .qbk__xcheck { background: var(--qbk-accent); border-color: var(--qbk-accent); color: var(--qbk-on, #fff); }
 .qbk__wl-open { display: block; margin: 12px auto 0; }
 .qbk__wl { margin-top: 14px; border-top: 1px solid var(--qbk-line); padding-top: 14px; }
 .qbk__wl-done { text-align: center; }
@@ -901,6 +928,41 @@ function again() {
   .qbk--days-auto .qbk__mon { display: none; }
   .qbk--days-auto .qbk__strip { display: flex; }
 }
+/* Openly Bookings' booking page (prototype bookings-proto-v2): the block is one card; steps as bars, the chosen
+   service on a soft line, faces for who with, seven days a row, times in groups, a full-width Continue. */
+.qbk--bk { background: var(--qbk-card-bk, color-mix(in srgb, var(--q-text, currentColor) 3%, var(--q-primary, #fff))); border: 1px solid var(--qbk-line); border-radius: 24px; padding: 18px; gap: 14px; box-shadow: 0 18px 40px -28px rgb(0 0 0 / .35); }
+.qbk--bk .qbk__title { font-family: var(--qf-headings, inherit); font-size: calc(1.6rem * var(--bk-hs, 1)); line-height: 1.1; }
+.qbk--bk .qbk__card { background: transparent; border: 0; border-radius: 0; padding: 0; }
+.qbk--bk .qbk__grid { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.qbk--bk .qbk__svc, .qbk--bk .qbk__pkg { border: 1px solid var(--qbk-line); border-radius: 16px; padding: 12px 14px; min-height: 60px; }
+.qbk--bk .qbk__svc:hover { border-color: var(--qbk-accent); }
+.qbk--bk .qbk__steps { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; font-size: .78rem; }
+.qbk--bk .qbk__steps li { border: 0; border-radius: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; opacity: .6; background: none; color: inherit; }
+.qbk--bk .qbk__steps li::before { content: ""; height: 4px; border-radius: 2px; background: var(--qbk-line); }
+.qbk--bk .qbk__steps li.done::before, .qbk--bk .qbk__steps li.on::before { background: var(--qbk-accent); }
+.qbk--bk .qbk__steps li.on { background: none; color: inherit; font-weight: 600; opacity: 1; }
+.qbk--bk .qbk__sum { padding: 10px 12px; border-radius: 12px; background: var(--q-accent, color-mix(in srgb, var(--qbk-accent) 10%, transparent)); font-size: .92em; }
+.qbk--bk .qbk__sum b { font-weight: 600; }
+.qbk--bk .qbk__sum .qbk__link { text-decoration: none; font-weight: 600; font-size: .9em; color: inherit; }
+.qbk__sumtick { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--qbk-accent); color: var(--qbk-on, #fff); display: grid; place-items: center; }
+.qbk__sumtick svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.qbk__h3 { display: block; font-size: .95em; font-weight: 600; margin: 4px 0 8px; }
+.qbk--bk .qbk__staff { flex-wrap: nowrap; overflow-x: auto; gap: 10px; scrollbar-width: none; }
+.qbk--bk .qbk__who, [dir="rtl"] .qbk--bk .qbk__who { flex: none; width: 64px; flex-direction: column; gap: 4px; border: 0; border-radius: 0; padding: 2px 0; background: none; font-size: .8rem; opacity: .75; text-align: center; }
+.qbk--bk .qbk__who span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qbk--bk .qbk__face { width: 50px; height: 50px; font-size: 1rem; background-color: color-mix(in srgb, var(--qbk-accent) 22%, var(--q-primary, #fff)); }
+.qbk--bk .qbk__who.on { opacity: 1; font-weight: 600; background: none; }
+.qbk--bk .qbk__who.on .qbk__face { box-shadow: 0 0 0 2px var(--q-primary, #fff), 0 0 0 4px var(--qbk-accent); }
+.qbk--bk .qbk__sday { width: calc((100% - 36px) / 7); min-width: 44px; padding: 6px 0; border-radius: 12px; }
+.qbk--bk .qbk__sday.on { background: var(--q-text, currentColor); border-color: var(--q-text, currentColor); color: var(--q-primary, #fff); }
+.qbk--bk .qbk__part { text-transform: none; letter-spacing: 0; font-weight: 500; font-size: .8em; opacity: .7; margin: 12px 0 6px; }
+.qbk--bk .qbk__times { display: flex; flex-wrap: wrap; gap: 7px; }
+.qbk--bk .qbk__time { min-width: 64px; min-height: 42px; direction: ltr; }
+.qbk--bk .qbk__cta { min-height: 52px; border-radius: 999px; font-size: 1rem; }
+.qbk--bk .qbk__extras { margin-top: 2px; }
+.qbk__fine { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0 0; font-size: .8em; opacity: .72; line-height: 1.45; }
+.qbk__fine svg { flex: none; width: 16px; height: 16px; margin-top: 1px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.qbk--bk .qbk__form { max-width: none; }
 /* "Days": always a month calendar, or always a row of days (owner, 2026-11-26). */
 .qbk--days-row .qbk__mon { display: none; }
 .qbk--days-row .qbk__strip { display: flex; }

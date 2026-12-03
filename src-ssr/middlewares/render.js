@@ -117,6 +117,30 @@ const GALLERY_ORIGIN = (() => {
     }
 })()
 
+// The marketing site shows the demo stores in frames too (/start/, 2026-12-03). Its origins come from the dashboard's
+// own: app.openly.co.il → https://openly.co.il and https://www.openly.co.il (no new setting, no build per store).
+// QWOO_SITE_ORIGINS (space separated) replaces them; the local site dev server is added only in dev.
+const siteFrameCache = new Map()
+const siteFrameOrigins = (galleryOrigin) => {
+    if (!siteFrameCache.has(galleryOrigin)) {
+        let list = []
+        if (process.env.QWOO_SITE_ORIGINS) {
+            list = process.env.QWOO_SITE_ORIGINS.split(/\s+/).filter((o) => /^https:\/\/[a-z0-9.-]+$/i.test(o))
+        } else {
+            try {
+                const u = new URL(galleryOrigin)
+                if (u.protocol === 'https:' && u.hostname.startsWith('app.')) {
+                    const site = u.hostname.slice(4)
+                    list = [`https://${site}`, `https://www.${site}`]
+                }
+            } catch { /* none */ }
+        }
+        if (process.env.DEV) list.push('http://localhost:4321', 'http://127.0.0.1:4321')
+        siteFrameCache.set(galleryOrigin, list.join(' '))
+    }
+    return siteFrameCache.get(galleryOrigin)
+}
+
 // Claude's and ChatGPT's pages and the frames they show an app's view in (MCP Apps).
 // Keep in step with YFAI_View::FRAME_HOSTS in the yallaflow-ai plugin.
 const AI_APP_FRAME_HOSTS = [
@@ -396,7 +420,7 @@ export default defineSsrMiddleware(({ app, resolve, render, /*folders*/ }) => {
         const galleryOrigin = !PERSONAL_PAGE_RE.test(stripLang(req.path || '/')) ? ((GALLERY_DEMO && GALLERY_ORIGIN) || siteGallery()) : ''
         const frameAncestors = isEditorRequest
             ? `'self' ${editorOrigin}${req.query?.qwoo_view === '1' ? ' ' + AI_APP_FRAME_HOSTS.join(' ') : ''}`
-            : galleryOrigin ? `'self' ${galleryOrigin}` : "'self'"
+            : galleryOrigin ? `'self' ${galleryOrigin} ${siteFrameOrigins(galleryOrigin)}`.trim() : "'self'"
 
         // The page's own rules (src-ssr/custom-code.js); the owner's tracking
         // addresses are added after the render, once the page is known.

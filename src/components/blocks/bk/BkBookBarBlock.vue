@@ -1,14 +1,12 @@
 <template>
   <div class="bkbar-spot" :class="{ 'bkbar-spot--all': d.where === 'all' }">
     <div class="bkbar" :class="{ 'bkbar--away': away, 'bkbar--all': d.where === 'all' }" :aria-hidden="away ? 'true' : undefined">
-      <div class="bkbar__words">
-        <b>{{ page.name.value }}</b>
-        <span v-if="nextText">{{ nextText }}</span>
-      </div>
+      <a class="bkbar__main" href="#book" :tabindex="away ? -1 : undefined" @click.prevent="goBook()">
+        <span>{{ d.button_text || t('Book now') }}<small v-if="nextText">{{ nextText }}</small></span>
+      </a>
       <a v-if="second" class="bkbar__small" :href="second.href" :target="second.blank ? '_blank' : undefined" :rel="second.blank ? 'noopener noreferrer' : undefined" :aria-label="second.label" :tabindex="away ? -1 : undefined">
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path :d="second.icon" /></svg>
       </a>
-      <a class="bkbar__main" href="#book" :tabindex="away ? -1 : undefined" @click.prevent="goBook()">{{ d.button_text || t('Book now') }}</a>
     </div>
   </div>
 </template>
@@ -58,23 +56,23 @@ onBeforeUnmount(() => watcher?.disconnect())
 </script>
 
 <style>
+/* A bar along the bottom of the screen (prototype bookings-proto-v2): the Book button with the next free time
+   under its words, and WhatsApp (only with a number) or Call beside it. */
 .bkbar-spot { height: 0; }
-.bkbar { position: fixed; z-index: 40; inset-inline: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); display: none; align-items: center; gap: 10px; padding: 8px; padding-inline-start: 16px; border-radius: 18px; background: var(--q-primary, #fff); color: var(--q-text, inherit); box-shadow: 0 10px 30px rgb(0 0 0 / .18); border: 1px solid color-mix(in srgb, currentColor 10%, transparent); transition: transform .25s ease, opacity .25s ease; }
-.bkbar--away { transform: translateY(140%); opacity: 0; pointer-events: none; }
-.bkbar__words { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
-.bkbar__words b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bkbar__words span { font-size: .8rem; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bkbar__small { flex: none; width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; border: 1px solid color-mix(in srgb, currentColor 20%, transparent); color: inherit; }
+.bkbar { position: fixed; z-index: 40; inset-inline: 0; bottom: 0; display: none; align-items: center; gap: 10px; padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px)); background: color-mix(in srgb, var(--q-primary, #fff) 88%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: var(--q-text, inherit); border-top: 1px solid color-mix(in srgb, currentColor 10%, transparent); transition: transform .25s ease, opacity .25s ease; }
+.bkbar--away { transform: translateY(110%); opacity: 0; pointer-events: none; }
+.bkbar__main { flex: 1; min-width: 0; min-height: 52px; display: inline-flex; align-items: center; justify-content: center; padding: 4px 18px; border-radius: 999px; background: var(--q-secondary); color: var(--q-on-secondary, #fff); font-weight: 600; font-size: 1rem; text-decoration: none; text-align: center; line-height: 1.2; }
+.bkbar__main small { display: block; font-size: .72rem; font-weight: 500; opacity: .88; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bkbar__small { flex: none; width: 52px; height: 52px; border-radius: 999px; display: grid; place-items: center; background: var(--q-accent, color-mix(in srgb, currentColor 8%, transparent)); color: inherit; }
 .bkbar__small svg { width: 22px; height: 22px; fill: currentColor; }
-.bkbar__main { flex: none; min-height: 46px; display: inline-flex; align-items: center; padding: 0 20px; border-radius: 14px; background: var(--q-secondary); color: var(--q-on-secondary, #fff); font-weight: 600; text-decoration: none; }
 .bkbar__main:focus-visible, .bkbar__small:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 @media (max-width: 767px) {
   .bkbar { display: flex; }
-  .bkbar-spot { height: 76px; }
+  .bkbar-spot { height: 84px; }
 }
 @media (min-width: 768px) {
-  .bkbar--all { display: flex; inset-inline: auto 24px; width: min(460px, calc(100vw - 48px)); }
-  .bkbar-spot--all { height: 76px; }
+  .bkbar--all { display: flex; inset-inline: auto 24px; bottom: 24px; width: min(460px, calc(100vw - 48px)); border-radius: 20px; border: 1px solid color-mix(in srgb, currentColor 10%, transparent); box-shadow: 0 10px 30px rgb(0 0 0 / .18); padding: 8px; }
+  .bkbar-spot--all { height: 84px; }
 }
 @media (prefers-reduced-motion: reduce) { .bkbar { transition: none; } }
 </style>

@@ -33,6 +33,8 @@ const APP_SWAPS = [
   ['src/composables/useSeo.js', 'src-book/composables/useSeo.js'],
   ['src/services/push/shared.js', 'src-book/services/push/shared.js'],
   ['src/composables/useContactOptions.js', 'src-book/composables/useContactOptions.js'],
+  // The booking page in two columns on computers (the booking form at the side), one column on phones.
+  ['src/components/sections/SectionRenderer.vue', 'src-book/components/sections/SectionRenderer.vue'],
 ]
 
 /** The server's modules swapped in the bookings build. */

@@ -1109,4 +1109,8 @@ export default {
   "Choose a photo or PDF": "בחירת תמונה או PDF",
   "Up to {n} MB": "עד {n} MB",
   "Price with your choices: {price}": "המחיר עם הבחירות שלך: {price}",
+  "Directions": "ניווט",
+  "The next free time": "התור הפנוי הקרוב",
+  "Free {when}": "תור פנוי {when}",
+  "No sign-up and no password. We send a confirmation with a link to change or cancel.": "בלי הרשמה ובלי סיסמה. נשלח אישור עם קישור לשינוי או ביטול.",
 }

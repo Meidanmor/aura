@@ -47,14 +47,18 @@ const bodyText = computed(() => textStyle(d.value, tsKeys('text')))
 <style>
 /* Shared by the hours, location and policy blocks. */
 .bkx { width: 100%; display: flex; flex-direction: column; gap: 12px; }
-.bkx--card { padding: clamp(18px, 3vw, 26px); border-radius: 20px; background: var(--bkx-bg, color-mix(in srgb, currentColor 4%, transparent)); border: 1px solid color-mix(in srgb, currentColor 10%, transparent); }
-.bkx__title { margin: 0; font-size: 1.25rem; line-height: 1.3; }
+.bkx--card { padding: 16px; border-radius: 20px; background: var(--bkx-bg, color-mix(in srgb, currentColor 4%, transparent)); border: 1px solid color-mix(in srgb, currentColor 10%, transparent); }
+.bkx__title { margin: 0; font-size: calc(1.15rem * var(--bk-hs, 1)); line-height: 1.25; }
 .bkx__wait { display: grid; gap: 10px; }
 .bkx__wait span { height: 14px; border-radius: 7px; background: color-mix(in srgb, currentColor 8%, transparent); }
 .bkhr { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.bkhr th, .bkhr td { padding: 7px 0; text-align: start; font-weight: 400; border-bottom: 1px solid color-mix(in srgb, currentColor 8%, transparent); }
+.bkhr { font-size: .92rem; }
+.bkhr th, .bkhr td { padding: 5px 0; text-align: start; font-weight: 400; border-bottom: 1px solid color-mix(in srgb, currentColor 8%, transparent); }
 .bkhr td { text-align: end; }
 .bkhr tr:last-child th, .bkhr tr:last-child td { border-bottom: 0; }
 .bkhr tr.is-today th, .bkhr tr.is-today td { font-weight: 700; }
-.bkhr__today { margin-inline-start: 8px; font-size: .75rem; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--q-secondary); color: var(--q-on-secondary, #fff); vertical-align: 1px; }
+.bkhr__today { margin-inline-start: 6px; font-size: .8rem; font-weight: 600; color: color-mix(in srgb, #2f9e62 78%, currentColor); }
+.bkhr__today::before { content: "· "; }
+.bkhr td { opacity: .72; }
+.bkhr tr.is-today td { opacity: 1; }
 </style>

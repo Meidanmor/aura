@@ -10,7 +10,7 @@
       </template>
       <!-- No pictures yet: calm colour areas (owner decision 5); "Your photo here" only in the editor. -->
       <template v-else>
-        <div v-for="n in places" :key="n" class="bkg__cell bkg__cell--tone" :style="{ '--bkg-mix': 14 + ((n * 11) % 26) + '%' }" aria-hidden="true">
+        <div v-for="n in places" :key="n" class="bkg__cell bkg__cell--tone" :style="{ '--bkg-mix': 26 + ((n * 13) % 34) + '%', '--bkg-at': 20 + ((n * 31) % 60) + '%', '--bkg-deg': 120 + ((n * 47) % 120) + 'deg' }" aria-hidden="true">
           <span v-if="n === 1 && page.editor.value" class="bkg__hint">{{ t('Your photo here') }}</span>
         </div>
       </template>
@@ -41,15 +41,17 @@ const titleText = computed(() => textStyle(d.value, tsKeys('title'), 'headings')
 <style>
 .bkg { width: 100%; display: flex; flex-direction: column; gap: 14px; }
 .bkg__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.bkg__title { margin: 0; font-size: clamp(1.5rem, 3vw, 2.2rem); line-height: 1.15; }
-.bkg__link { color: inherit; font-weight: 500; }
-.bkg__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: clamp(120px, 16vw, 210px); gap: 10px; }
-.bkg__cell { margin: 0; border-radius: 14px; overflow: hidden; display: grid; place-items: center; }
+.bkg__title { margin: 0; font-size: calc(clamp(1.75rem, 3.4vw, 2.35rem) * var(--bk-hs, 1)); line-height: 1.05; }
+.bkg__link { color: var(--q-secondary); font-weight: 600; font-size: .9rem; text-decoration: none; }
+.bkg__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 150px; gap: 6px; border-radius: 20px; overflow: hidden; }
+.bkg__cell { margin: 0; overflow: hidden; display: grid; place-items: center; }
 .bkg__cell:first-child { grid-column: span 2; grid-row: span 2; }
 .bkg__cell img { width: 100%; height: 100%; object-fit: cover; }
-.bkg__cell--tone { background: color-mix(in srgb, var(--bkg-tone) var(--bkg-mix, 20%), var(--q-primary, #fff)); }
+.bkg__cell--tone { background:
+  radial-gradient(70% 60% at var(--bkg-at, 40%) 35%, color-mix(in srgb, var(--q-primary, #fff) 55%, transparent), transparent 62%),
+  linear-gradient(var(--bkg-deg, 160deg), color-mix(in srgb, var(--bkg-tone) var(--bkg-mix, 30%), var(--q-primary, #fff)), color-mix(in srgb, var(--q-secondary) 28%, var(--bkg-tone))); }
 .bkg__hint { font-size: .9rem; opacity: .65; border: 1.5px dashed currentColor; padding: 8px 14px; border-radius: 999px; }
 @media (max-width: 767px) {
-  .bkg__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 120px; }
+  .bkg__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 110px; }
 }
 </style>

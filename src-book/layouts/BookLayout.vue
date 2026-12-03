@@ -1,5 +1,5 @@
 <template>
-  <q-layout view="hHh lpR fFf">
+  <q-layout view="hHh lpR fFf" :style="{ '--bk-hs': headScale }">
     <!-- Keyboard: the first Tab offers to jump past the header (WCAG 2.4.1). -->
     <a class="skip-link" href="#main-content" @click.prevent="skipToMain">{{ t('Skip to content') }}</a>
     <!-- No site header or footer (owner test round 1): a booking site is its page; the owner builds the top of
@@ -42,6 +42,10 @@
       </q-drawer>
     </template>
 
+    <!-- Returning customers: their bookings from the top of the home page (prototype bookings-proto-v2). -->
+    <router-link v-if="isHome && !previewFrame" class="bk-toplink" to="/my-bookings">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5" /></svg>{{ t('My bookings') }}
+    </router-link>
     <q-page-container style="padding-top: 0">
       <main id="main-content" tabindex="-1" :data-clarity-mask="privatePage ? 'True' : null">
         <router-view />
@@ -133,6 +137,10 @@ const router = useRouter()
 
 const fromPage = (name) => (process.env.CLIENT && window[name] ? window[name] : null)
 const brandSettings = ref(fromPage('__BRAND_CONFIG__'))
+// Narrow display fonts (the bold look's Karantina) read small at the same size: the booking page blocks' titles
+// grow by this much (--bk-hs), like the prototype's 34px service names in Karantina next to 18px in the others.
+const NARROW_HEADINGS = { Karantina: 1.6, 'Bebas Neue': 1.35, Anton: 1.2, Oswald: 1.12, 'Big Shoulders Display': 1.4, 'Fjalla One': 1.1 }
+const headScale = computed(() => String(NARROW_HEADINGS[String(brandSettings.value?.fonts?.headings || '').trim()] || 1))
 const headerSettings = ref(fromPage('__HEADER_CONFIG__'))
 const footerSettings = ref(fromPage('__FOOTER_CONFIG__'))
 if (process.env.SERVER) {
@@ -154,6 +162,7 @@ const shownHeader = computed(() => pickChrome(headerSettings.value, route))
 const shownFooter = computed(() => pickChrome(footerSettings.value, route))
 const siteName = storeName()
 const year = new Date().getFullYear()
+const isHome = computed(() => String(route.name || '').startsWith('home'))
 
 const PRIVATE_PAGE = /(^|\/)(booking|my-bookings)(\/|$)/
 const privatePage = computed(() => PRIVATE_PAGE.test(route.path))
@@ -264,9 +273,20 @@ onUnmounted(() => {
 </script>
 
 
+<style>
+/* The page's text is the business's text colour (Branding → Text); the store build's app.css gives body the
+   secondary colour, which is the action colour on a booking page (it coloured every word lime / berry). */
+body { color: var(--q-text, var(--q-secondary)); }
+.bk-toplink { position: absolute; z-index: 6; top: calc(14px + env(safe-area-inset-top, 0px)); inset-inline-end: 16px; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 13px; border-radius: 999px; font-size: 13px; font-weight: 600; text-decoration: none; color: var(--q-text, inherit); background: color-mix(in srgb, var(--q-primary, #fff) 82%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 10%, transparent); }
+.bk-toplink svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.bk-toplink:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+@media (min-width: 1000px) { .bk-toplink { top: 20px; inset-inline-end: 28px; } }
+</style>
+
 <style scoped>
-.bk-mylink { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 18px 16px calc(14px + env(safe-area-inset-bottom, 0px)); }
-.bk-mylink nav { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 4px; }
+.bk-mylink { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; max-width: 1200px; margin: 0 auto; width: 100%; box-sizing: border-box; padding: 22px 16px calc(14px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid color-mix(in srgb, currentColor 10%, transparent); }
+.bk-mylink nav { display: flex; flex-wrap: wrap; column-gap: 4px; margin-inline-start: -12px; }
+.bk-mylink nav a:first-child { font-weight: 600; opacity: 1; }
 .bk-mylink small { opacity: .65; font-size: .8em; }
 .bk-mylink a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; color: inherit; opacity: .8; font-size: .9em; text-decoration: underline; text-underline-offset: 3px; }
 .bk-mylink a:hover, .bk-mylink a:focus-visible { opacity: 1; }
