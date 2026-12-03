@@ -1,5 +1,22 @@
 // Hebrew: English text → Hebrew (see i18n/index.js). Arrays are [one, many].
 export default {
+  // Openly Bookings booking page blocks (bk_*, design round 2026-12-03)
+  "Your photo here": "התמונה שלך כאן",
+  "Call": "חיוג",
+  "Open now · until {time}": "פתוח עכשיו · עד {time}",
+  "Open now": "פתוח עכשיו",
+  "Opens today at {time}": "נפתח היום ב-{time}",
+  "Opens tomorrow at {time}": "נפתח מחר ב-{time}",
+  "Opens {day} at {time}": "נפתח ב{day} ב-{time}",
+  "Next free time: {when}": "התור הפנוי הבא: {when}",
+  "today {time}": "היום ב-{time}",
+  "tomorrow {time}": "מחר ב-{time}",
+  "Groups": "קבוצות",
+  "Deposit {amount}": "מקדמה {amount}",
+  "Today": "היום",
+  "Closed": "סגור",
+  "How to find us": "איך מגיעים",
+  "Cancellations": "ביטולים",
   "Put the button back in its place": "להחזיר את הכפתור למקום",
   "Offline item - will be added automatically when back online": "נשמר בלי חיבור: יתווסף לעגלה מעצמו כשהחיבור יחזור",
   "Browse all products": "לכל המוצרים",

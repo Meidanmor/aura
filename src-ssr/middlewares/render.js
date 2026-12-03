@@ -9,7 +9,7 @@ import branding from '../../public/config/branding.json' // adjust path as neede
 import { onColor, ON_COLORS } from '../../src/utils/on-color.js'
 import { allLangs, isExtraLang, langFromPath, mainLang, stripLang, withLang } from '../../src/i18n/lang.js'
 import { LANGUAGES } from '../../src/i18n/index.js'
-import { clientSite, originOf, siteGallery } from '../site-content.js'
+import { clientSite, originOf, siteGallery, siteVisibility } from '../site-content.js'
 import { SHARED_KEYS, sharedScriptPath, sharedState, stateJson } from '../shared-state.js'
 import { cacheablePath, cachedAnswer } from '../api-cache.js'
 import { brandFontPreloads, brandFontsCss } from '../../src/utils/brand-fonts.js'
@@ -436,7 +436,8 @@ export default defineSsrMiddleware(({ app, resolve, render, /*folders*/ }) => {
         // Prevent MIME-sniffing of responses
         res.setHeader('X-Content-Type-Options', 'nosniff')
 
-        if (isInternalHost(req.headers.host)) {
+        // A template's demo booking page (Openly Bookings) stays out of search engines too.
+        if (isInternalHost(req.headers.host) || siteVisibility()?.noindex) {
             res.setHeader('X-Robots-Tag', 'noindex')
         }
 

@@ -203,12 +203,12 @@ export const siteCode = () => null
 /** api-cache.js keeps nothing (there's no store API here). */
 export const contentTag = () => null
 export const sharedAnswers = () => true
-/** No template demos among bookings businesses. */
-export const siteGallery = () => ''
+/** A template's demo business: the dashboard origin that may frame it (the setup screen's preview), else ''. */
+export const siteGallery = () => here()?.tenant?.gallery || ''
 
 export function siteVisibility() {
   const t = here()?.tenant
-  return t ? { hidden: !!t.hidden, suspended: false, preview: t.preview || '', name: t.name, lang: t.lang } : null
+  return t ? { hidden: !!t.hidden, suspended: false, preview: t.preview || '', name: t.name, lang: t.lang, noindex: !!t.noindex } : null
 }
 
 /** The page's view of the live site, for the browser (window.__QWOO_SITE__). */

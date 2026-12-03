@@ -694,6 +694,24 @@ function backToTimes() {
   step.value = 'time'
   loadMonth()
 }
+// Openly Bookings booking page (design round 2026-12-03): a service card's Book button picks it here.
+function onPick(e) {
+  const s = list.value.find((x) => x.id === Number(e?.detail?.id))
+  if (!s) return
+  e.preventDefault()
+  chooseService(s)
+  nextTick(() => {
+    let smooth = true
+    try { smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches } catch { /* old browser */ }
+    toTop(smooth)
+    clearTimeout(topCheck)
+    topCheck = setTimeout(() => toTop(false), 900)
+  })
+}
+if (typeof window !== 'undefined') {
+  onMounted(() => window.addEventListener('openly:pick-service', onPick))
+  onBeforeUnmount(() => window.removeEventListener('openly:pick-service', onPick))
+}
 onBeforeUnmount(() => {
   clearInterval(ticker)
   clearTimeout(topCheck)

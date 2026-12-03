@@ -50,6 +50,15 @@ const MEDIA = /^\/__media\/[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/
 /** A media address the app serves itself ('/__media/<file>'), else ''. */
 export const mediaPath = (v) => (typeof v === 'string' && MEDIA.test(v) ? v : '')
 
+/** An https origin (or http on this computer, for qwoo-dev), else ''. */
+function galleryOrigin(v) {
+  try {
+    const u = new URL(String(v || ''))
+    if (u.protocol === 'https:' || (u.protocol === 'http:' && /^(127\.0\.0\.1|localhost)$/.test(u.hostname))) return u.origin
+  } catch { /* none */ }
+  return ''
+}
+
 /** The platform's answer, checked field by field (plans/bookings-api.md, endpoint 1). */
 function cleanTenant(d, host) {
   const lang = LANGS.includes(d.lang) ? d.lang : 'en'
@@ -92,6 +101,9 @@ function cleanTenant(d, host) {
       icons,
     },
     hidden: d.hidden === true,
+    // A template's demo business (design round 2026-12-03): the dashboard that may show it in a frame, and no search engines.
+    gallery: galleryOrigin(d.gallery),
+    noindex: d.noindex === true,
     // A hidden business: a hash of the owner's preview key (the key itself never leaves the platform).
     preview: d.hidden === true && /^[a-f0-9]{64}$/.test(d.preview || '') ? d.preview : '',
   }

@@ -29,6 +29,14 @@ import LanguageSwitcherBlock from 'src/components/blocks/LanguageSwitcherBlock.v
 import PushNotificationsBlock from 'src/components/blocks/PushNotificationsBlock.vue'
 import BookingBlock from 'src/components/blocks/BookingBlock.vue'
 import ContactCardBlock from 'src/components/blocks/ContactCardBlock.vue'
+import BkHeroBlock from 'src/components/blocks/bk/BkHeroBlock.vue'
+import BkServicesBlock from 'src/components/blocks/bk/BkServicesBlock.vue'
+import BkHoursBlock from 'src/components/blocks/bk/BkHoursBlock.vue'
+import BkLocationBlock from 'src/components/blocks/bk/BkLocationBlock.vue'
+import BkPolicyBlock from 'src/components/blocks/bk/BkPolicyBlock.vue'
+import BkTeamBlock from 'src/components/blocks/bk/BkTeamBlock.vue'
+import BkGalleryBlock from 'src/components/blocks/bk/BkGalleryBlock.vue'
+import BkBookBarBlock from 'src/components/blocks/bk/BkBookBarBlock.vue'
 
 export const blockComponents = {
   booking: BookingBlock,
@@ -59,4 +67,13 @@ export const blockComponents = {
   // The booking page (/booking/:id): loaded only there.
   booking_details: defineAsyncComponent(() => import('src/components/blocks/shop/BookingDetailsBlock.vue')),
   booking_message: defineAsyncComponent(() => import('src/components/blocks/shop/BookingMessageBlock.vue')),
+  // The booking page's own blocks (design round 2026-12-03; schema kinds ['bookings']).
+  bk_hero: BkHeroBlock,
+  bk_services: BkServicesBlock,
+  bk_hours: BkHoursBlock,
+  bk_location: BkLocationBlock,
+  bk_policy: BkPolicyBlock,
+  bk_team: BkTeamBlock,
+  bk_gallery: BkGalleryBlock,
+  bk_book_bar: BkBookBarBlock,
 }
