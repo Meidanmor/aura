@@ -19,18 +19,22 @@ export function hasMoney(o) {
 
 /** Remembers the currency of a Store API price or cart totals (not the cart's own local estimate). */
 export function rememberMoney(o) {
+  // Only in the browser: on the server this module is shared by every request (and every store on
+  // the demos app), so a kept currency leaked between stores and made the server HTML differ from
+  // a first visit's browser (QA-078, hydration mismatch on the price filter).
+  if (typeof window === 'undefined') return
   if (!hasMoney(o) || o._local) return
   // The Store builder preview's sample products carry a guessed currency: never kept.
   if (typeof window !== 'undefined' && isEditorMode()) return
   if (known && KEYS.every((k) => String(known[k] ?? '') === String(o[k] ?? ''))) return
   known = Object.fromEntries(KEYS.map((k) => [k, o[k] ?? '']))
-  if (typeof window === 'undefined') return
   try { localStorage.setItem(STORAGE, JSON.stringify(known)) } catch { /* storage blocked: memory only */ }
 }
 
 /** The store's currency fields, or null while none was seen yet (here or on an earlier visit). */
 export function storeMoney() {
-  if (known || typeof window === 'undefined') return known
+  if (typeof window === 'undefined') return null
+  if (known) return known
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE) || 'null')
     if (hasMoney(saved)) known = saved

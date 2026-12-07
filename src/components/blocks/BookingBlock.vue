@@ -863,22 +863,26 @@ function again() {
 .qbk__who.on { border-color: var(--qbk-accent); background: color-mix(in srgb, var(--qbk-accent) 12%, transparent); }
 .qbk__face { width: 28px; height: 28px; border-radius: 50%; background: var(--qbk-line) center / cover no-repeat; display: grid; place-items: center; font-style: normal; font-size: .8em; font-weight: 700; }
 .qbk__with { margin: 0 0 12px; }
-.qbk__select { border: 1px solid var(--qbk-line); border-radius: 8px; padding: 6px 10px; background: transparent; color: inherit; font: inherit; }
+.qbk__select { border: 1px solid var(--qbk-line); border-radius: 8px; padding: 6px 10px; background: transparent; color: inherit; font: inherit; min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 .qbk__formlink { display: block; box-sizing: border-box; text-align: center; text-decoration: none; }
 .qbk__cta { margin-top: 14px; width: 100%; border: 0; border-radius: 12px; padding: 12px 18px; background: var(--qbk-accent); color: var(--qbk-on, #fff); font: inherit; font-weight: 600; cursor: pointer; }
 .qbk__cta:disabled { opacity: .5; cursor: default; }
 /* Phones: once a time is picked, Continue stays at the bottom of the screen (it sat under a long list of times). */
 @media (max-width: 599px) { .qbk__cta--stick { position: sticky; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 3; box-shadow: 0 6px 20px rgba(0, 0, 0, .18); } }
 .qbk__problem { color: var(--q-negative, #c10015); margin: 10px 0 0; font-size: .9em; }
-.qbk__form { display: grid; gap: 12px; max-width: 560px; }
+/* 2026-12-06 (nhnails, phone): a long add-on name made the native select as wide as its longest option and the
+   details step scrolled sideways inside the popup. Grid columns and fields may shrink; long lines wrap. */
+.qbk__form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; max-width: 560px; min-width: 0; }
+.qbk__form > * { min-width: 0; max-width: 100%; }
 .qbk__hold { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; border-radius: 10px; padding: 10px 12px; background: color-mix(in srgb, var(--qbk-accent) 10%, transparent); font-size: .9em; }
-.qbk__hold > span { flex: 1; min-width: 160px; }
+.qbk__hold > span { flex: 1; min-width: min(160px, 100%); overflow-wrap: anywhere; }
 .qbk__clock { font-variant-numeric: tabular-nums; }
 .qbk__ltr :deep(input) { direction: ltr; text-align: start; unicode-bidi: plaintext; }
-.qbk__q { display: grid; gap: 4px; }
+.qbk__q { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
 .qbk__check { display: flex; gap: 8px; align-items: center; }
-.qbk__hp { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; inset-inline-start: -9999px; }
+.qbk__hp { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); border: 0; padding: 0; margin: -1px; }
 .qbk__total { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; border-top: 1px solid var(--qbk-line); padding-top: 12px; }
+.qbk__total > * { min-width: 0; overflow-wrap: anywhere; }
 .qbk__done { text-align: center; display: grid; gap: 8px; justify-items: center; max-width: 560px; }
 .qbk__done p { margin: 0; }
 .qbk__tick { width: 52px; height: 52px; border-radius: 50%; background: var(--qbk-accent); color: var(--qbk-on, #fff); display: grid; place-items: center; font-size: 1.6em; }

@@ -53,7 +53,7 @@ export function storeLanguages() {
   return lastLanguages
 }
 
-const fill = (text, params) => (params ? String(text).replace(/\{(\w+)\}/g, (m, k) => (params[k] ?? params[k] === 0 ? String(params[k]) : m)) : String(text))
+const fill = (text, params) => (params ? String(text).replace(/\{(\w+)\}/g, (m, k) => (params[k] != null ? String(params[k]) : m)) : String(text))
 
 /** An i18n object for one language and its dictionary (English text → translation; arrays are [one, many]). */
 export function createI18n(code, dict = {}) {

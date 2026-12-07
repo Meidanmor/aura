@@ -41,7 +41,7 @@
               :src="img.src"
               :srcset="img.srcset"
               :sizes="img.sizes"
-              :alt="t('{name} image {n}', { name: p.product.name, n: index })"
+              :alt="t('{name} image {n}', { name: p.product.name, n: index + 1 })"
               :loading="index === 0 ? 'eager' : 'lazy'"
               :fetchpriority="index === 0 ? 'high' : 'auto'"
               :decoding="index === 0 ? 'sync' : 'async'"

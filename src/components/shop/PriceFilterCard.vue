@@ -29,11 +29,16 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { storeMoney } from 'src/utils/store-money.js'
 
 const props = defineProps({ modelValue: Object, min: Number, max: Number })
 defineEmits(['update:modelValue', 'change'])
+
+// The currency sign is added once mounted: the server and a first visit's browser don't know it yet,
+// so drawing it before would break hydration (QA-078).
+const mounted = ref(false)
+onMounted(() => { mounted.value = true })
 
 // Whole amounts unless the store's own prices have cents (run 5, 2026-11-29: a drag showed "₪155.11").
 const decimals = computed(() => [props.min, props.max].some((v) => Number.isFinite(Number(v)) && !Number.isInteger(Number(v))))
@@ -43,7 +48,7 @@ const step = computed(() => (decimals.value ? 0.01 : 1))
 function money(value) {
   const n = Number(value)
   if (!Number.isFinite(n)) return ''
-  const m = storeMoney() || {}
+  const m = (mounted.value && storeMoney()) || {}
   const text = decimals.value ? (Number.isInteger(n) ? String(n) : n.toFixed(2)) : String(Math.round(n))
   return `${m.currency_prefix ?? ''}${text}${m.currency_suffix ?? ''}`.replace(/ /g, ' ')
 }

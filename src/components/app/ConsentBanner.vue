@@ -229,6 +229,9 @@ onUnmounted(() => {
   max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain;
 }
 .ckb--bar { inset-inline: 16px; bottom: 16px; max-width: 980px; margin-inline: auto; justify-content: space-between; }
+/* A sheet or popup the shopper opened (phone filters, product options, cart) keeps its bottom buttons:
+   the bar steps aside while it's open and comes back when it closes (QA-072). */
+body:has(.q-dialog, .filters-wrap.shown) .ckb-banner.ckb--bar { visibility: hidden; }
 .ckb--box { bottom: 16px; width: min(380px, calc(100vw - 32px)); flex-direction: column; align-items: stretch; }
 .ckb--box.ckb--start { inset-inline-start: 16px; }
 .ckb--box.ckb--end { inset-inline-end: 16px; }

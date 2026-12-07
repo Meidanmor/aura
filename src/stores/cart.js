@@ -8,6 +8,7 @@ import { getApiOrigin } from 'src/utils/server/get-api-origin'
 import { ecommerceOf, eventItem, track } from 'src/utils/custom-code.js'
 import { sendPersonalizationEvent } from 'src/utils/personalization.js'
 import { hasMoney, storeMoney } from 'src/utils/store-money.js'
+import { currentLang } from 'src/i18n/lang.js'
 /* -------------------------
    Constants
    ------------------------- */
@@ -16,6 +17,11 @@ const storeApiBase = (ssrContext) => `${getApiOrigin(ssrContext)}/wp-json/wc/sto
 //const STORE_API_BASE = `${import.meta.env.VITE_API_BASE}/wp-json/wc/store/v1`
 const LOCAL_CART_KEY = 'local_cart_v1'
 const LEGACY_OFFLINE_KEY = 'offline_cart'
+// The page language the kept cart was last shown in. Option names come back from the store in the page's
+// language ("Size" on /en/, "גודל" on the main pages) and the lines are matched by them, so after a move to
+// another language the store's own lines are taken as they are (langChanged) instead of being matched again.
+const LOCAL_CART_LANG_KEY = 'local_cart_lang'
+let langChanged = false
 const DEBUG = import.meta.env.DEV
 
 /* -------------------------
@@ -346,6 +352,13 @@ async function _doLoadLocalCart() {
 
     state.local_cart.items = Array.from(map.values())
     persistLocalCart()
+    const lang = currentLang()
+    const was = localStorage.getItem(LOCAL_CART_LANG_KEY)
+    if (was && was !== lang && state.local_cart.items.some(i => !i._removed && i.variation?.length)) {
+      langChanged = true
+      scheduleSyncLocalToServer()
+    }
+    localStorage.setItem(LOCAL_CART_LANG_KEY, lang)
   } catch (err) {
     if (DEBUG) console.warn('[cart] loadLocalCart failed', err)
     state.local_cart.items = []
@@ -447,6 +460,14 @@ function applyServerSnapshot(data) {
   state.cart_array = data || null
   state.synced = true
   state.error = null
+
+  // A move to another language (langChanged): the lines are named in this language now, so they are taken
+  // from the store as they are instead of being matched (a match would fail and drop them as "no longer available").
+  if (langChanged && data?.items?.length) {
+    langChanged = false
+    hydrateLocalCartFromServer(data)
+    return
+  }
 
   const serverMap = new Map(
       (state.cart_array?.items || []).map(i => [itemSignature(i), i])
@@ -605,6 +626,12 @@ async function _runSync() {
     } catch (err) {
       if (DEBUG) console.warn('[cart] _runSync: pre-fetch of server cart failed', err)
     }
+  }
+
+  // A move to another language: the store's lines (now in this language) replace the kept ones, once.
+  if (langChanged && state.cart_array?.items?.length) {
+    applyServerSnapshot(state.cart_array)
+    return state.cart_array
   }
 
   // Skip if nothing has actually changed
