@@ -3,6 +3,11 @@
        photos or under them (the owner's choice). On phones the photos stay and the form shows the email. -->
   <GiftCardPreview v-if="p?.product && gift && giftPreview === 'replace'" :product="p.product" class="product-gallery product-gallery--gift gc-desk-only" />
   <div v-if="p?.product" class="product-gallery" :class="[`pg-${heightMode}`, { 'is-rounded': d.rounded, 'gc-phone-only': gift && giftPreview === 'replace' }]" :style="heightVars">
+    <!-- A product with a 3D model: View in 3D (Model3dDialog). -->
+    <button v-if="model3d" type="button" class="pg-3d" @click="model3dDialog?.show()">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 2 3 7v10l9 5 9-5V7l-9-5zm0 2.3 6.6 3.7L12 11.7 5.4 8 12 4.3zM5 9.7l6 3.4v6.6l-6-3.3V9.7zm8 10V13.1l6-3.4v6.7l-6 3.3z"/></svg>
+      <span>{{ t('View in 3D') }}</span>
+    </button>
     <div v-if="p.gallery.length > 1" class="pg-carousel" :class="{ 'has-dots': d.show_dots !== false }">
       <!-- Scrolls natively, so a swipe follows the finger; a mouse drags it (useDragScroll). -->
       <div
@@ -112,6 +117,7 @@
     </div>
   </div>
   <GiftCardPreview v-if="p?.product && gift && giftPreview === 'below'" :product="p.product" class="product-gallery--gift gc-desk-only gc-below" />
+  <Model3dDialog v-if="model3d" ref="model3dDialog" :src="model3d.url" :poster="model3d.poster" :name="p.product.name" :ar="!!d.view_3d_ar" />
 </template>
 
 <script setup>
@@ -121,6 +127,7 @@ import { useDragScroll } from 'src/composables/useDragScroll.js'
 import { resolveGlobalColor } from 'src/utils/resolve-global-color.js'
 import GiftCardPreview from 'src/components/product/GiftCardPreview.vue'
 import { giftSettings } from 'src/utils/gift-card.js'
+import Model3dDialog from 'src/components/product/Model3dDialog.vue'
 
 /** "Product Photos" (product page template): photos and videos in the owner's order, full screen on click. */
 const props = defineProps({ data: { type: Object, required: true }, blockId: { type: String, default: '' }, page: { type: String, default: '' } })
@@ -132,6 +139,14 @@ const gift = computed(() => !!giftSettings(p?.product))
 const giftPreview = computed(() => (giftSettings(p?.product)?.preview === 'below' ? 'below' : 'replace'))
 const trackEl = ref(null)
 useDragScroll(trackEl)
+// The product's 3D model (Store API extensions.qwoo.model_3d { url, poster }): a View in 3D button, on by default.
+const model3d = computed(() => {
+  const m = p?.product?.extensions?.qwoo?.model_3d || p?.product?.model_3d
+  if (d.value.view_3d === false || !m || typeof m !== 'object' || !m.url) return null
+  const poster = typeof m.poster === 'string' ? m.poster : (m.poster?.url || '')
+  return { url: String(m.url), poster }
+})
+const model3dDialog = ref(null)
 
 const CSS_LENGTH = /^\d+(\.\d+)?(px|vh|vw|rem|em|%)$/
 const lengthOf = (v) => (typeof v === 'string' && CSS_LENGTH.test(v.trim()) ? v.trim() : '')
@@ -237,6 +252,14 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.product-gallery { position: relative; }
+.pg-3d {
+  position: absolute; inset-block-start: 10px; inset-inline-end: 10px; z-index: 2; display: inline-flex; align-items: center; gap: 6px;
+  border: 0; border-radius: 99px; padding: 7px 14px; background: rgba(255, 255, 255, .92); color: #1d1d1d;
+  font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; box-shadow: 0 4px 14px -6px rgba(0, 0, 0, .35);
+}
+.pg-3d svg { width: 18px; height: 18px; }
+.pg-3d:focus-visible { outline: 2px solid var(--q-secondary); outline-offset: 2px; }
 .gc-desk-only { display: none; }
 .gc-below { margin-top: 16px; }
 @media (min-width: 1024px) {

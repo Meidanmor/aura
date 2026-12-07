@@ -39,6 +39,7 @@ const SPEED = { slow: 1.5, normal: 1, fast: 0.7 }
 
 const scenes = new Set()
 const depths = new Set()
+const watchers = new Set()
 let frame = 0
 let frameAt = 0
 let installed = false
@@ -48,6 +49,7 @@ function drawAll() {
   frame = 0
   for (const s of scenes) if (s.near) s.update()
   for (const d of depths) if (d.near) d.update()
+  for (const w of watchers) if (w.near) w.update()
 }
 let fallback = 0
 function schedule() {
@@ -85,6 +87,7 @@ function settle() {
 function remeasureAll() {
   for (const s of scenes) s.measure()
   for (const d of depths) d.measure()
+  for (const w of watchers) w.measure?.()
   schedule()
 }
 let resizeTimer = 0
@@ -106,7 +109,7 @@ function install() {
   if (typeof IntersectionObserver !== 'undefined') {
     io = new IntersectionObserver((entries) => {
       for (const e of entries) {
-        const item = e.target.__scScene || e.target.__scDepth
+        const item = e.target.__scScene || e.target.__scDepth || e.target.__scWatch
         if (!item) continue
         item.near = e.isIntersecting
         item.onNear?.(e.isIntersecting)
@@ -530,6 +533,32 @@ function onEditorMessage(e) {
     return
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Other scroll-driven parts (the 3D Model block's scroll story)        */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Runs update() once a frame while el is near the screen and the page scrolls (the same one listener and frame as the
+ * scenes), and measure() on a width change. Returns a stop function.
+ */
+export function watchScroll(el, { update, measure } = {}) {
+  if (typeof window === 'undefined' || !el) return () => {}
+  install()
+  const w = { el, near: false, update: update || (() => {}), measure }
+  el.__scWatch = w
+  watchers.add(w)
+  watchNear(el, w)
+  schedule()
+  return () => {
+    io?.unobserve(el)
+    watchers.delete(w)
+    delete el.__scWatch
+  }
+}
+
+/** Asks for one more frame (a part whose state changed without a scroll). */
+export const redrawScroll = () => { if (typeof window !== 'undefined') schedule() }
 
 /* ------------------------------------------------------------------ */
 /* Directives                                                           */

@@ -43,6 +43,7 @@ import SocialFeedBlock from '../blocks/SocialFeedBlock.vue'
 import SocialEmbedBlock from '../blocks/SocialEmbedBlock.vue'
 import SocialProfileBlock from '../blocks/SocialProfileBlock.vue'
 import HtmlBlock from '../blocks/HtmlBlock.vue'
+import Model3dBlock from '../blocks/Model3dBlock.vue'
 import MenuWidget from '../blocks/MenuWidget.vue'
 import LanguageSwitcherBlock from '../blocks/LanguageSwitcherBlock.vue'
 import PushNotificationsBlock from '../blocks/PushNotificationsBlock.vue'
@@ -107,6 +108,7 @@ export const blockComponents = {
   social_embed: SocialEmbedBlock,
   social_profile: SocialProfileBlock,
   html_block: HtmlBlock,
+  model_3d: Model3dBlock,
   menu_widget: MenuWidget,
   language_switcher: LanguageSwitcherBlock,
   push_notifications: PushNotificationsBlock,

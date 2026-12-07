@@ -226,12 +226,14 @@ export function contentSecurityPolicy({ nonce, backend, dev, frameAncestors, cod
   }
   const any = (value) => (relaxed ? ` ${value}` : '')
   return "default-src 'self'; " +
-    `script-src 'self' 'nonce-${nonce}'${code?.eval ? " 'unsafe-eval'" : ''} https://accounts.google.com https://js.stripe.com https://hcaptcha.com https://*.hcaptcha.com https://www.tiktok.com${add('script')}${any('https:')}; ` +
+    // 'wasm-unsafe-eval': the 3D model viewer's meshopt decoder is WebAssembly (src/utils/model-viewer.js); it allows
+    // compiling WebAssembly only, not eval.
+    `script-src 'self' 'nonce-${nonce}' 'wasm-unsafe-eval'${code?.eval ? " 'unsafe-eval'" : ''} https://accounts.google.com https://js.stripe.com https://hcaptcha.com https://*.hcaptcha.com https://www.tiktok.com${add('script')}${any('https:')}; ` +
     `style-src 'self' 'unsafe-inline' https://hcaptcha.com https://*.hcaptcha.com${add('style')}${any('https:')}; ` +
-    // The local dev store answers over plain http.
-    `img-src 'self' data: https:${dev && backend ? ` ${backend}` : ''}; ` +
+    // The local dev store answers over plain http. blob: (and in connect-src): a 3D model's pictures, unpacked in the browser.
+    `img-src 'self' data: blob: https:${dev && backend ? ` ${backend}` : ''}; ` +
     // The dev server's hot-reload websocket only exists locally.
-    `connect-src 'self' ${backend || ''} https://api.stripe.com https://hcaptcha.com https://*.hcaptcha.com${add('connect')}${any('https: wss:')}${dev ? ' ws://localhost:* wss://localhost:*' : ''}; ` +
+    `connect-src 'self' blob: ${backend || ''} https://api.stripe.com https://hcaptcha.com https://*.hcaptcha.com${add('connect')}${any('https: wss:')}${dev ? ' ws://localhost:* wss://localhost:*' : ''}; ` +
     `font-src 'self' https://fonts.gstatic.com${add('font')}${any('https: data:')}; ` +
     // Videos (Video block + video backgrounds) are uploads served by
     // the WP backend or files on this site — the plugin only accepts

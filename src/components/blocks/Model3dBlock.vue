@@ -1,0 +1,609 @@
+<template>
+  <div
+      v-if="src || editor"
+      ref="rootEl"
+      class="m3d"
+      :class="[`m3d--${mode}`, `m3d-look-${lookClass}`, { 'm3d--ready': ready, 'm3d--picking': picking, 'm3d--open': openPoint >= 0 }]"
+      :style="vars"
+  >
+    <div ref="stageEl" class="m3d-stage" :style="{ backgroundColor: bgNow || undefined }">
+      <div ref="viewEl" class="m3d-view" :class="`m3d-lt-${lightNow}`">
+        <!-- The still picture: the server's HTML, the right size from the start; the model takes its place once drawn. -->
+        <img v-if="poster" class="m3d-poster" :src="poster" alt="" aria-hidden="true" loading="lazy" decoding="async" draggable="false" />
+        <div v-if="!src && editor" class="m3d-empty">{{ emptyNote }}</div>
+      </div>
+      <svg class="m3d-line" aria-hidden="true" focusable="false"><line ref="lineEl" x1="0" y1="0" x2="0" y2="0" /></svg>
+      <div v-if="mode === 'story' && angles.length > 1" class="m3d-dots" aria-hidden="true">
+        <i v-for="(a, i) in angles" :key="i" :class="{ on: i === active }" />
+      </div>
+      <div ref="textsEl" class="m3d-texts" :aria-live="mode === 'turn' ? 'polite' : undefined">
+        <template v-if="mode === 'story'">
+          <div v-for="(a, i) in angles" :key="i" class="m3d-step" :class="{ on: i === active, 'm3d-step--arrow': look === 'arrow' && !!a.spot }" :data-i="i">
+            <p v-if="a.kicker" class="m3d-kicker" v-bind="kickerText">{{ a.kicker }}</p>
+            <h3 v-if="a.title" class="m3d-title" v-bind="titleText">{{ a.title }}</h3>
+            <p v-if="a.body" class="m3d-body" v-bind="bodyText">{{ a.body }}</p>
+          </div>
+        </template>
+        <div v-else-if="openPoint >= 0 && points[openPoint]" class="m3d-step on m3d-step--point" :class="{ 'm3d-step--arrow': look === 'arrow' }">
+          <button type="button" class="m3d-close" :aria-label="t('Close')" @click="closePoint">×</button>
+          <h3 class="m3d-title" v-bind="titleText">{{ points[openPoint].title }}</h3>
+          <p v-if="points[openPoint].body" class="m3d-body" v-bind="bodyText">{{ points[openPoint].body }}</p>
+        </div>
+      </div>
+      <div v-if="picking" class="m3d-pick-note" role="status">{{ t('Tap the model where the point goes.') }}</div>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { t } from 'src/i18n/index.js'
+import { setResponsiveVar, toCssLength } from 'src/composables/useSectionStyle.js'
+import { resolveGlobalColor } from 'src/utils/resolve-global-color.js'
+import { textStyle, tsKeys } from 'src/utils/text-style.js'
+import { isEditorMode, isEditorMessage, getTrustedAdminOrigin } from 'src/utils/config-loader.js'
+import { watchScroll } from 'src/utils/scroll-scene.js'
+import {
+  loadModelViewer, whenNear, createModelViewer, sameOrigin, viewOf, spotOf, viewAtSpot, mixViews, setView, readView, setLight, ZOOM,
+} from 'src/utils/model-viewer.js'
+
+/**
+ * Store builder → 3D Model (2026-12-07, plans/3d-sections.md; approved prototype plans/3d-sections-proto).
+ * Turn and look: shoppers spin and zoom the model; points on it turn the model to them and show their text.
+ * Scroll story: a sticky stage while the page scrolls; the camera moves between the saved angles (src/utils/scroll-scene.js
+ * runs the one scroll loop), a text per angle in one of five looks. "Arrow to the part": a line from the dot on the model
+ * to the text, which sits on the free side of the dot and always inside the stage (measured in screen pixels, so it is
+ * the same on RTL pages); phones show the text under the model.
+ * The model is <model-viewer>, loaded and made by script once the block is near the screen (src/utils/model-viewer.js).
+ * In the Store builder's preview the dashboard asks for the camera ("Save this angle") or a tap on the model
+ * ("Place on the model"): { type: 'model3d' } messages, answered with { type: 'model3d', ask, view | spot | error }.
+ */
+const props = defineProps({ data: { type: Object, required: true }, blockId: { type: String, default: '' }, page: { type: String, default: '' } })
+const p = inject('productPage', null)
+const d = computed(() => props.data.data || {})
+
+const productModel = computed(() => {
+  const m = p?.product?.extensions?.qwoo?.model_3d || p?.product?.model_3d
+  return m && typeof m === 'object' && m.url ? m : null
+})
+const urlOf = (v) => (typeof v === 'string' ? v : v && typeof v === 'object' ? String(v.url || '') : '')
+const src = computed(() => (d.value.source === 'file' ? urlOf(d.value.model_file) : urlOf(productModel.value)))
+const poster = computed(() => urlOf(d.value.poster) || (d.value.source === 'file' ? '' : urlOf(productModel.value?.poster)))
+const LOOKS = ['arrow', 'card', 'big', 'steps', 'caption']
+const look = computed(() => (LOOKS.includes(d.value.text_look) ? d.value.text_look : 'arrow'))
+// Turn and look shows one point's text at a time: the arrow, or else a card.
+const lookClass = computed(() => (mode.value === 'story' || look.value === 'arrow' ? look.value : 'card'))
+const angles = computed(() => (Array.isArray(d.value.angles) ? d.value.angles : []).map((a) => ({
+  kicker: String(a?.kicker || ''), title: String(a?.title || ''), body: String(a?.body || ''),
+  view: viewOf(a?.view), spot: spotOf(a?.spot), zoom: a?.zoom || '',
+  bg: resolveGlobalColor(a?.bg || ''), light: a?.light || '', variant: String(a?.variant || '').trim(),
+})))
+const points = computed(() => (Array.isArray(d.value.points) ? d.value.points : [])
+  .map((pt) => ({ title: String(pt?.title || ''), body: String(pt?.body || ''), spot: spotOf(pt?.spot) }))
+  .filter((pt) => pt.title && pt.spot))
+const mode = computed(() => (d.value.mode === 'story' && angles.value.length ? 'story' : 'turn'))
+const PACE = { short: 0.6, normal: 0.9, long: 1.3 }
+const baseBg = computed(() => resolveGlobalColor(d.value.bg || ''))
+const baseLight = computed(() => (['day', 'warm', 'studio'].includes(d.value.light) ? d.value.light : 'day'))
+
+const vars = computed(() => {
+  const out = {}
+  setResponsiveVar(out, '--m3-h', d.value.height || '560px', toCssLength)
+  setResponsiveVar(out, '--m3-maxw', d.value.max_width, toCssLength)
+  const accent = resolveGlobalColor(d.value.accent || 'global:secondary')
+  if (accent) out['--m3-accent'] = accent
+  const card = resolveGlobalColor(d.value.card_bg || '')
+  if (card) out['--m3-card'] = card
+  const r = toCssLength(d.value.radius)
+  if (r) out['--m3-r'] = r
+  out['--m3-len'] = String(1 + Math.max(0, angles.value.length - 1) * (PACE[d.value.pace] || PACE.normal))
+  return out
+})
+const kickerText = computed(() => textStyle(d.value, tsKeys('kicker')))
+const titleText = computed(() => textStyle(d.value, tsKeys('title'), 'headings'))
+const bodyText = computed(() => textStyle(d.value, tsKeys('body')))
+const emptyNote = computed(() => (d.value.source === 'file'
+  ? t('Choose a 3D file in this block\'s settings.')
+  : t('This product has no 3D model yet. Make one in Products → the product → 3D model.')))
+
+// What the stage shows now: the same on the server and in the browser until the page is live.
+const active = ref(0)
+const openPoint = ref(-1)
+const bgNow = ref((mode.value === 'story' && angles.value[0]?.bg) || baseBg.value)
+const lightNow = ref((mode.value === 'story' && angles.value[0]?.light) || baseLight.value)
+const ready = ref(false)
+const picking = ref(false)
+const editor = ref(false)
+
+const rootEl = ref(null)
+const stageEl = ref(null)
+const viewEl = ref(null)
+const textsEl = ref(null)
+const lineEl = ref(null)
+let mv = null
+let baseView = null
+let gone = false
+const stops = []
+const reduced = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+const phone = () => window.innerWidth < 768
+
+/* ---------------- the model ---------------- */
+
+async function start() {
+  if (!src.value || mv) return
+  const ok = await loadModelViewer()
+  if (!ok || gone || mv || !viewEl.value) return
+  mv = createModelViewer(viewEl.value, {
+    src: src.value,
+    alt: String(d.value.alt || '').trim() || p?.product?.name || t('3D model'),
+    controls: mode.value === 'turn' || editor.value,
+    autoRotate: mode.value === 'turn' && !!d.value.auto_rotate && !reduced(),
+    ar: !!d.value.ar,
+    arLabel: t('See it in your room'),
+    decay: mode.value === 'story' ? '160' : '90',
+  })
+  // A story is turned by the scroll: in the Store builder the owner may turn it, but the wheel keeps scrolling.
+  if (mode.value === 'story') mv.setAttribute('disable-zoom', '')
+  mv.addEventListener('load', onLoad)
+  mv.addEventListener('camera-change', onCamera)
+  setLight(mv, lightNow.value, d.value.shadow !== false)
+  buildHotspots()
+}
+function onLoad() {
+  if (!mv) return
+  ready.value = true
+  baseView = readView(mv)
+  buildBounds()
+  if (mode.value === 'story') { lastF = -1; update() } else if (openPoint.value >= 0) turnToPoint(openPoint.value)
+  placeSoon(true)
+}
+watch(src, (next) => {
+  if (!mv) { if (next) start(); return }
+  ready.value = false
+  baseView = null
+  if (next) mv.setAttribute('src', sameOrigin(next))
+})
+
+/** The dots on the model: one per angle with a point (story), one per point (turn and look). */
+function buildHotspots() {
+  if (!mv) return
+  for (const el of [...mv.querySelectorAll('.m3d-dot')]) el.remove()
+  const list = mode.value === 'story'
+    ? angles.value.map((a, i) => (a.spot && look.value === 'arrow' ? { name: `hotspot-a${i}`, spot: a.spot, i, label: a.title } : null)).filter(Boolean)
+    : points.value.map((pt, i) => ({ name: `hotspot-p${i}`, spot: pt.spot, i, label: pt.title }))
+  for (const h of list) {
+    const b = document.createElement(mode.value === 'story' ? 'span' : 'button')
+    b.slot = h.name
+    b.className = 'm3d-dot'
+    b.dataset.position = `${h.spot.p[0]}m ${h.spot.p[1]}m ${h.spot.p[2]}m`
+    b.dataset.normal = `${h.spot.n[0]} ${h.spot.n[1]} ${h.spot.n[2]}`
+    if (mode.value === 'story') {
+      b.setAttribute('aria-hidden', 'true')
+      b.classList.toggle('on', h.i === active.value)
+    } else {
+      b.type = 'button'
+      b.setAttribute('aria-label', h.label)
+      b.addEventListener('click', (e) => { e.stopPropagation(); if (!picking.value) togglePoint(h.i) })
+    }
+    mv.appendChild(b)
+  }
+}
+/** Eight hidden points on the corners of the model's box: where the model is on the screen, so the arrow's text sits beside it. */
+function buildBounds() {
+  if (!mv) return
+  for (const el of [...mv.querySelectorAll('.m3d-bb')]) el.remove()
+  const c = mv.getBoundingBoxCenter?.()
+  const s = mv.getDimensions?.()
+  if (!c || !s) return
+  let i = 0
+  for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) {
+    const el = document.createElement('span')
+    el.slot = `hotspot-bb${i++}`
+    el.className = 'm3d-bb'
+    el.setAttribute('aria-hidden', 'true')
+    el.dataset.position = `${c.x + (x * s.x) / 2}m ${c.y + (y * s.y) / 2}m ${c.z + (z * s.z) / 2}m`
+    mv.appendChild(el)
+  }
+}
+/** The model's left and right edges on the stage (screen pixels from the stage's left), or null. */
+function modelSpan(offsetX) {
+  let l = Infinity
+  let r = -Infinity
+  for (let i = 0; i < 8; i++) {
+    const h = mv.queryHotspot(`hotspot-bb${i}`)
+    if (!h) return null
+    l = Math.min(l, offsetX + h.canvasPosition.x)
+    r = Math.max(r, offsetX + h.canvasPosition.x)
+  }
+  return Number.isFinite(l) && r > l ? { l, r } : null
+}
+watch(() => JSON.stringify([mode.value, look.value, angles.value.map((a) => [a.spot, a.title]), points.value]), () => nextTick(() => { buildHotspots(); placeSoon(true) }))
+
+/* ---------------- scroll story ---------------- */
+
+let header = 0
+let lastF = -1
+let held = null // the Store builder showed one angle: the scroll doesn't move the camera until the owner scrolls on
+function measure() {
+  header = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--qwoo-header-stuck')) || 0
+  lastF = -1
+  placeSoon(true)
+}
+function viewAt(i) {
+  const a = angles.value[i]
+  const v = a?.view || baseView
+  if (!v) return null
+  const z = ZOOM[a?.zoom]
+  return z ? { ...v, fov: v.fov * z } : v
+}
+function update() {
+  if (mode.value !== 'story' || !rootEl.value || !stageEl.value) return
+  if (held !== null) {
+    if (Math.abs(window.scrollY - held) < 80) return
+    held = null
+  }
+  const run = rootEl.value.offsetHeight - stageEl.value.offsetHeight
+  const prog = run > 0 ? Math.min(1, Math.max(0, (header - rootEl.value.getBoundingClientRect().top) / run)) : 0
+  const n = angles.value.length
+  const f = prog * Math.max(0, n - 1)
+  if (Math.abs(f - lastF) < 0.0005) return
+  lastF = f
+  setActive(Math.min(n - 1, Math.round(f)))
+  if (!mv || !ready.value) return
+  const i = Math.min(n - 1, Math.floor(f))
+  // Each angle rests a moment before the camera moves on.
+  let k = Math.min(1, Math.max(0, (f - i - 0.18) / 0.64))
+  k = reduced() ? Math.round(f - i) : k * k * (3 - 2 * k)
+  const a = viewAt(i)
+  const b = viewAt(Math.min(n - 1, i + 1))
+  if (a && b) setView(mv, mixViews(a, b, k))
+}
+let lightApplied = false
+function setActive(i) {
+  if (i === active.value && lightApplied) return
+  active.value = i
+  const a = angles.value[i] || {}
+  bgNow.value = a.bg || baseBg.value
+  // A light stays until another angle changes it.
+  let lt = baseLight.value
+  for (let j = 0; j <= i; j++) if (angles.value[j]?.light) lt = angles.value[j].light
+  lightNow.value = lt
+  if (mv) {
+    lightApplied = true
+    setLight(mv, lt, d.value.shadow !== false)
+    const names = mv.availableVariants || []
+    if (a.variant && names.includes(a.variant)) mv.variantName = a.variant
+    else if (mv.variantName) mv.variantName = null
+    for (const el of mv.querySelectorAll('.m3d-dot')) el.classList.toggle('on', el.slot === `hotspot-a${i}`)
+  }
+  placeSoon(true)
+}
+watch(() => [d.value.light, d.value.bg, d.value.shadow, JSON.stringify(angles.value.map((a) => [a.bg, a.light, a.variant]))], () => {
+  lightApplied = false
+  if (mode.value === 'story') setActive(active.value)
+  else {
+    bgNow.value = baseBg.value
+    lightNow.value = baseLight.value
+    if (mv) setLight(mv, baseLight.value, d.value.shadow !== false)
+  }
+})
+
+/* ---------------- turn and look: points ---------------- */
+
+function turnToPoint(i) {
+  const pt = points.value[i]
+  if (!mv || !ready.value || !pt) return
+  mv.autoRotate = false
+  const now = readView(mv)
+  setView(mv, viewAtSpot(pt.spot, now.radius * 0.9, now.fov))
+}
+function togglePoint(i) {
+  if (openPoint.value === i) { closePoint(); return }
+  openPoint.value = i
+  turnToPoint(i)
+  for (const el of mv?.querySelectorAll('.m3d-dot') || []) el.classList.toggle('on', el.slot === `hotspot-p${i}`)
+  placeSoon(true)
+}
+function closePoint() {
+  openPoint.value = -1
+  for (const el of mv?.querySelectorAll('.m3d-dot') || []) el.classList.remove('on')
+  if (mv && d.value.auto_rotate && !reduced()) mv.autoRotate = true
+  placeSoon(true)
+}
+watch(() => points.value.length, () => { if (openPoint.value >= points.value.length) openPoint.value = -1 })
+
+/* ---------------- the line to the part ---------------- */
+
+let side = ''
+let boxY = null
+let placeFrame = 0
+let placeFresh = false
+function placeSoon(fresh = false) {
+  if (fresh) placeFresh = true
+  if (placeFrame || typeof window === 'undefined') return
+  placeFrame = requestAnimationFrame(() => {
+    placeFrame = 0
+    const f = placeFresh
+    placeFresh = false
+    place(f)
+  })
+}
+function onCamera() { placeSoon(false) }
+
+function hideLine() {
+  if (lineEl.value) lineEl.value.style.opacity = '0'
+}
+/** The text box of the arrow look: where the line goes now (or null). */
+function arrowTarget() {
+  if (mode.value === 'story') {
+    const a = angles.value[active.value]
+    return look.value === 'arrow' && a?.spot ? { hotspot: `hotspot-a${active.value}`, box: textsEl.value?.querySelector(`.m3d-step[data-i="${active.value}"]`) } : null
+  }
+  return openPoint.value >= 0 && look.value === 'arrow' ? { hotspot: `hotspot-p${openPoint.value}`, box: textsEl.value?.querySelector('.m3d-step--point') } : null
+}
+function place(fresh) {
+  const target = arrowTarget()
+  const stage = stageEl.value
+  // Every box the script moved goes back to its CSS place first (another look, phones).
+  for (const el of textsEl.value?.querySelectorAll('.m3d-step') || []) {
+    if (phone() || !el.classList.contains('m3d-step--arrow')) {
+      el.style.transform = ''
+      delete el.dataset.placed
+    }
+  }
+  if (!target || !target.box || !stage || !mv || !ready.value || phone()) { hideLine(); side = ''; boxY = null; return }
+  const h = mv.queryHotspot(target.hotspot)
+  if (!h) { hideLine(); return }
+  const sr = stage.getBoundingClientRect()
+  const vr = viewEl.value.getBoundingClientRect()
+  const W = sr.width
+  const H = sr.height
+  const dx = vr.left - sr.left + h.canvasPosition.x
+  const dy = vr.top - sr.top + h.canvasPosition.y
+  const box = target.box
+  const bw = box.offsetWidth
+  const bh = box.offsetHeight
+  const M = 16
+  const GAP = 56
+  // Beside the model where there's room (the text never covers it), else next to the dot.
+  const span = modelSpan(vr.left - sr.left)
+  const rStart = span ? Math.max(dx + GAP, span.r + 24) : dx + GAP
+  const lEnd = span ? Math.min(dx - GAP, span.l - 24) : dx - GAP
+  const room = { r: W - M - rStart, l: lEnd - M }
+  // The free side: away from the middle of the model, where the box fits. A new angle or point may pick again;
+  // while the camera moves, the side holds unless the box no longer fits there (no flapping, no jumping).
+  if (fresh || !side || room[side] < bw * 0.6) {
+    let want = dx >= (span ? (span.l + span.r) / 2 : W / 2) ? 'r' : 'l'
+    const other = want === 'r' ? 'l' : 'r'
+    if (room[want] < bw && room[other] >= bw) want = other
+    else if (room[want] < bw && room[other] < bw) want = room.r >= room.l ? 'r' : 'l'
+    side = want
+  }
+  // No room beside the model: the stage's edge, covering as little of it as it can.
+  let x = side === 'r' ? rStart : lEnd - bw
+  x = Math.min(W - M - bw, Math.max(M, x))
+  const ty = Math.min(H - M - bh, Math.max(M, dy - bh / 2))
+  boxY = fresh || boxY === null ? ty : boxY + (ty - boxY) * 0.35
+  if (Math.abs(boxY - ty) > 0.5) placeSoon(false)
+  const rtl = getComputedStyle(stage).direction === 'rtl'
+  // The box is anchored at the stage's inline start (CSS); the move is the same in screen pixels either way.
+  const tx = rtl ? -(W - x - bw) : x
+  box.style.transform = `translate3d(${tx.toFixed(1)}px,${boxY.toFixed(1)}px,0)`
+  box.dataset.placed = '1'
+  // The line: from the dot's edge to the near side of the box, at the dot's height when the box reaches it.
+  const ax = side === 'r' ? x : x + bw
+  const ay = Math.min(boxY + bh - 14, Math.max(boxY + 14, dy))
+  const len = Math.hypot(ax - dx, ay - dy) || 1
+  const sx = dx + ((ax - dx) / len) * 10
+  const sy = dy + ((ay - dy) / len) * 10
+  const line = lineEl.value
+  line.setAttribute('x1', sx.toFixed(1))
+  line.setAttribute('y1', sy.toFixed(1))
+  line.setAttribute('x2', ax.toFixed(1))
+  line.setAttribute('y2', ay.toFixed(1))
+  line.style.opacity = h.facingCamera === false || len < 24 ? '0' : '1'
+}
+
+/* ---------------- Store builder preview ---------------- */
+
+function reply(msg) {
+  const origin = getTrustedAdminOrigin()
+  if (origin) window.parent.postMessage({ source: 'qwoo-frontend', type: 'model3d', ...msg }, origin)
+}
+let pickAsk = ''
+function onPickClick(e) {
+  if (!picking.value || !mv || !viewEl.value?.contains(e.target)) return
+  // The tap is for placing the point: not a pick of the block, not a camera move.
+  e.preventDefault()
+  e.stopPropagation()
+  e.stopImmediatePropagation()
+  const hit = mv.positionAndNormalFromPoint(e.clientX, e.clientY)
+  if (!hit) return
+  const r = (x) => Math.round(x * 100000) / 100000
+  picking.value = false
+  reply({ ask: pickAsk, spot: { p: [r(hit.position.x), r(hit.position.y), r(hit.position.z)], n: [r(hit.normal.x), r(hit.normal.y), r(hit.normal.z)] } })
+}
+function onEditorMessage(e) {
+  if (!isEditorMessage(e) || e.data?.type !== 'model3d' || String(e.data.id || '') !== props.blockId) return
+  const m = e.data
+  const ask = String(m.ask || '').slice(0, 40)
+  if (m.do === 'cancel') { picking.value = false; return }
+  if (!mv || !ready.value) { if (m.do !== 'show') reply({ ask, error: 'no_model' }); return }
+  if (m.do === 'view') {
+    reply({ ask, view: readView(mv) })
+  } else if (m.do === 'spot') {
+    pickAsk = ask
+    picking.value = true
+    rootEl.value?.scrollIntoView?.({ block: 'nearest' })
+  } else if (m.do === 'show') {
+    held = window.scrollY
+    const v = viewOf(m.view)
+    const s = spotOf(m.spot)
+    mv.autoRotate = false
+    if (v) setView(mv, v)
+    else if (s) setView(mv, viewAtSpot(s, readView(mv).radius, readView(mv).fov))
+  }
+}
+
+onMounted(() => {
+  editor.value = isEditorMode()
+  if (!rootEl.value) return
+  stops.push(whenNear(rootEl.value, start))
+  if (mode.value === 'story') stops.push(watchScroll(rootEl.value, { update, measure }))
+  if (typeof ResizeObserver !== 'undefined' && stageEl.value) {
+    const ro = new ResizeObserver(() => placeSoon(true))
+    ro.observe(stageEl.value)
+    stops.push(() => ro.disconnect())
+  }
+  measure()
+  if (editor.value) {
+    window.addEventListener('message', onEditorMessage)
+    window.addEventListener('click', onPickClick, true)
+    stops.push(() => { window.removeEventListener('message', onEditorMessage); window.removeEventListener('click', onPickClick, true) })
+  }
+  const onKey = (e) => { if (e.key === 'Escape' && openPoint.value >= 0) closePoint() }
+  window.addEventListener('keydown', onKey)
+  stops.push(() => window.removeEventListener('keydown', onKey))
+})
+// Story ↔ turn changed in the Store builder: the scroll loop and the camera rules follow.
+watch(mode, (m) => {
+  lastF = -1
+  openPoint.value = -1
+  if (m === 'story' && rootEl.value && !rootEl.value.__scWatch) stops.push(watchScroll(rootEl.value, { update, measure }))
+  if (mv) {
+    mv.toggleAttribute('camera-controls', m === 'turn' || editor.value)
+    mv.autoRotate = m === 'turn' && !!d.value.auto_rotate && !reduced()
+  }
+  nextTick(() => { buildHotspots(); measure() })
+})
+watch(() => [d.value.auto_rotate, d.value.ar], () => {
+  if (!mv) return
+  mv.autoRotate = mode.value === 'turn' && !!d.value.auto_rotate && !reduced() && openPoint.value < 0
+  mv.toggleAttribute('ar', !!d.value.ar)
+})
+onBeforeUnmount(() => {
+  gone = true
+  for (const stop of stops) stop()
+  cancelAnimationFrame(placeFrame)
+  mv?.remove()
+  mv = null
+})
+</script>
+
+<style>
+.m3d { width: 100%; max-width: var(--m3-maxw, 100%); margin-inline: auto; position: relative; --m3-accent-c: var(--m3-accent, var(--q-secondary)); }
+.m3d-stage {
+  position: relative; overflow: hidden; overflow: clip; border-radius: var(--m3-r, 0);
+  height: var(--m3-h, 560px); transition: background-color .7s ease;
+}
+.m3d-view { position: absolute; inset: 0; transition: filter .7s ease; }
+/* model-viewer's own direction is ltr (set by src/utils/model-viewer.js). */
+.m3d-view model-viewer { display: block; width: 100%; height: 100%; --poster-color: transparent; background: transparent; }
+.m3d-bb { display: block; width: 0; height: 0; visibility: hidden; pointer-events: none; }
+.m3d-view model-viewer::part(default-progress-bar) { display: none; }
+.m3d-lt-warm model-viewer { filter: sepia(.2) saturate(1.12) hue-rotate(-6deg); }
+.m3d-lt-studio model-viewer { filter: contrast(1.06); }
+.m3d-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transition: opacity .5s ease; pointer-events: none; }
+.m3d--ready .m3d-poster { opacity: 0; }
+.m3d-empty { position: absolute; inset: 16px; display: grid; place-items: center; padding: 24px; border: 1px dashed currentColor; border-radius: 12px; opacity: .65; text-align: center; font-size: 14px; }
+
+/* The dots on the model. */
+.m3d-dot {
+  display: block; width: 16px; height: 16px; padding: 0; border: 0; border-radius: 50%; cursor: pointer;
+  background: var(--m3-accent-c); box-shadow: 0 0 0 5px color-mix(in srgb, var(--m3-accent-c) 28%, transparent);
+  transition: opacity .3s, transform .3s; --min-hotspot-opacity: 0;
+}
+.m3d--story .m3d-dot { opacity: 0; transform: scale(.6); pointer-events: none; }
+.m3d--story .m3d-dot.on { opacity: 1; transform: none; }
+.m3d--turn .m3d-dot.on { transform: scale(1.25); }
+.m3d-dot:focus-visible { outline: 2px solid var(--m3-accent-c); outline-offset: 4px; }
+.m3d-line { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.m3d-line line { stroke: var(--m3-accent-c); stroke-width: 1.5; opacity: 0; transition: opacity .3s; }
+.m3d-ar {
+  position: absolute; inset-block-end: 14px; inset-inline-end: 14px; border: 0; border-radius: 99px; padding: 9px 16px;
+  background: var(--m3-card, #fff); color: inherit; font: inherit; font-weight: 600; font-size: 14px; cursor: pointer;
+  box-shadow: 0 6px 18px -8px rgba(0, 0, 0, .4);
+}
+
+/* The texts. */
+.m3d-texts { position: absolute; inset: 0; pointer-events: none; }
+.m3d-step { transition: opacity .45s ease, transform .45s ease; opacity: 0; }
+.m3d-step.on { opacity: 1; }
+.m3d-step .m3d-kicker { margin: 0 0 2px; font-size: 13px; font-weight: 700; color: var(--m3-accent-c); }
+.m3d-step .m3d-title { margin: 0 0 6px; font-size: clamp(22px, 2.6vw, 32px); line-height: 1.15; }
+.m3d-step .m3d-body { margin: 0; opacity: .8; white-space: pre-line; }
+.m3d-card-box, .m3d-look-card .m3d-step, .m3d-step--point:not(.m3d-step--arrow), .m3d-look-arrow .m3d-step:not(.m3d-step--arrow) {
+  background: var(--m3-card, color-mix(in srgb, var(--q-light, #fff) 92%, transparent)); border-radius: 16px; padding: 20px;
+  box-shadow: 0 18px 40px -24px rgba(0, 0, 0, .35); border: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+}
+.m3d-step--point { pointer-events: auto; }
+.m3d-close { position: absolute; inset-block-start: 6px; inset-inline-end: 8px; border: 0; background: none; font-size: 22px; line-height: 1; cursor: pointer; color: inherit; padding: 4px 8px; }
+.m3d-step--point .m3d-title { padding-inline-end: 28px; }
+
+/* Arrow to the part: the script places the box (from the inline start) and draws the line. */
+.m3d-step--arrow { position: absolute; inset-block-start: 0; inset-inline-start: 0; width: min(280px, 38%); transition: opacity .45s ease; }
+.m3d-step--arrow .m3d-title { font-size: clamp(20px, 2vw, 26px); }
+/* Until the model is drawn (or when it can't be), the text waits at the side, not in the corner. */
+.m3d-step--arrow:not([data-placed]) { inset-block-start: 50%; inset-inline-start: auto; inset-inline-end: 5%; transform: translateY(-50%); }
+/* Side card (and the arrow look's angles without a point). */
+.m3d-look-card .m3d-step, .m3d-look-arrow .m3d-step:not(.m3d-step--arrow), .m3d-step--point:not(.m3d-step--arrow) {
+  position: absolute; inset-inline-end: 5%; inset-block-start: 50%; width: min(380px, 38%); transform: translateY(calc(-50% + 20px));
+}
+.m3d-look-card .m3d-step.on, .m3d-look-arrow .m3d-step.on:not(.m3d-step--arrow), .m3d-step--point.on:not(.m3d-step--arrow) { transform: translateY(-50%); }
+.m3d--story.m3d-look-card .m3d-view { inset-inline-end: 36%; }
+/* Big words. */
+.m3d-look-big .m3d-step { position: absolute; inset-inline: 5%; inset-block-end: 7%; text-align: center; transform: scale(.96); }
+.m3d-look-big .m3d-step.on { transform: none; }
+.m3d-look-big .m3d-title { font-size: clamp(40px, 7vw, 88px); margin: 0; }
+.m3d-look-big .m3d-kicker, .m3d-look-big .m3d-body { display: none; }
+/* Steps list. */
+.m3d-look-steps .m3d-texts { inset-inline-start: 5%; inset-inline-end: auto; inset-block: 50% auto; transform: translateY(-50%); width: min(340px, 36%); display: grid; gap: 14px; }
+.m3d-look-steps .m3d-step { position: relative; opacity: .38; border-inline-start: 3px solid color-mix(in srgb, currentColor 18%, transparent); padding-inline-start: 14px; }
+.m3d-look-steps .m3d-step.on { opacity: 1; border-color: var(--m3-accent-c); }
+.m3d-look-steps .m3d-step .m3d-title { font-size: 22px; }
+.m3d-look-steps .m3d-step:not(.on) .m3d-body, .m3d-look-steps .m3d-step:not(.on) .m3d-kicker { display: none; }
+.m3d--story.m3d-look-steps .m3d-view { inset-inline-start: 36%; }
+/* Short caption. */
+.m3d-look-caption .m3d-step { position: absolute; inset-block-end: 5%; inset-inline: 0; margin-inline: auto; width: fit-content; max-width: 90%; transform: translateY(12px); background: var(--m3-card, #1f241c); color: #fff; border-radius: 99px; padding: 10px 22px; text-align: center; }
+.m3d-look-caption .m3d-step.on { transform: none; }
+.m3d-look-caption .m3d-title { font-size: 18px; margin: 0; }
+.m3d-look-caption .m3d-kicker, .m3d-look-caption .m3d-body { display: none; }
+
+/* Scroll story: a tall box, the stage held under the header while it scrolls by. */
+.m3d--story { height: calc((100svh - var(--qwoo-header-stuck, 0px)) * var(--m3-len, 1)); }
+.m3d--story .m3d-stage { position: sticky; top: var(--qwoo-header-stuck, 0px); height: calc(100svh - var(--qwoo-header-stuck, 0px)); }
+.m3d-dots { position: absolute; inset-inline-start: 18px; inset-block-start: 50%; transform: translateY(-50%); display: grid; gap: 10px; }
+.m3d-dots i { width: 8px; height: 8px; border-radius: 50%; background: color-mix(in srgb, currentColor 22%, transparent); transition: .3s; }
+.m3d-dots i.on { background: var(--m3-accent-c); transform: scale(1.4); }
+.m3d-look-steps .m3d-dots { display: none; }
+
+.m3d--picking .m3d-view, .m3d--picking .m3d-view * { cursor: crosshair; }
+.m3d-pick-note { position: absolute; inset-block-start: 12px; inset-inline: 12px; margin: auto; width: fit-content; padding: 8px 14px; border-radius: 99px; background: #2563eb; color: #fff; font-size: 14px; pointer-events: none; }
+
+@media (max-width: 1023px) {
+  .m3d { max-width: var(--m3-maxw-t, var(--m3-maxw, 100%)); }
+  .m3d--turn .m3d-stage { height: var(--m3-h-t, var(--m3-h, 560px)); }
+}
+/* Phones: the model on top, the text under it. */
+@media (max-width: 767px) {
+  .m3d { max-width: var(--m3-maxw-m, var(--m3-maxw-t, var(--m3-maxw, 100%))); }
+  .m3d--turn .m3d-stage { height: auto; overflow: visible; }
+  .m3d--turn .m3d-view { position: relative; height: var(--m3-h-m, var(--m3-h-t, var(--m3-h, 560px))); overflow: hidden; overflow: clip; border-radius: var(--m3-r, 0); }
+  .m3d--turn .m3d-line { display: none; }
+  .m3d .m3d-view { inset: 0 !important; }
+  .m3d--story .m3d-view { inset-block-end: 40% !important; }
+  .m3d-line { display: none; }
+  .m3d--story .m3d-texts { inset: 60% 0 0 !important; width: auto !important; transform: none !important; display: block; }
+  .m3d--story .m3d-step, .m3d--story.m3d-look-steps .m3d-step {
+    position: absolute !important; inset: 0 16px auto !important; width: auto !important; transform: translateY(12px) !important;
+    border-inline-start: 0; padding: 14px 4px; background: none; box-shadow: none; border: 0; border-radius: 0; text-align: start; color: inherit; opacity: 0;
+  }
+  .m3d--story .m3d-step.on { opacity: 1; transform: none !important; }
+  .m3d--story .m3d-step .m3d-body, .m3d--story .m3d-step .m3d-kicker { display: block !important; }
+  .m3d--story .m3d-title { font-size: 24px !important; }
+  .m3d-dots { inset-block-start: 30%; inset-inline-start: 10px; }
+  .m3d--turn .m3d-texts { position: static; }
+  .m3d--turn .m3d-step--point { position: relative !important; inset: auto !important; width: auto !important; transform: none !important; margin-top: 12px; }
+  .m3d--turn .m3d-step--point.m3d-step--arrow { padding: 0 16px 16px; }
+}
+</style>

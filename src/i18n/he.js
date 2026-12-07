@@ -1,5 +1,15 @@
 // Hebrew: English text → Hebrew (see i18n/index.js). Arrays are [one, many].
 export default {
+  // 3D Model block + View in 3D (2026-12-07)
+  "View in 3D": "לראות בתלת מימד",
+  "See it in your room": "לראות אצלי בחדר",
+  "3D model": "מודל תלת מימד",
+  "{name} in 3D": "{name} בתלת מימד",
+  "Drag to turn it, pinch or scroll to zoom.": "גוררים כדי לסובב, צובטים או גוללים כדי לקרב.",
+  "The 3D model couldn't load.": "לא הצלחנו לטעון את מודל התלת מימד.",
+  "Tap the model where the point goes.": "נוגעים במודל במקום שבו הנקודה צריכה להיות.",
+  "Choose a 3D file in this block's settings.": "בוחרים קובץ תלת מימד בהגדרות של הבלוק.",
+  "This product has no 3D model yet. Make one in Products → the product → 3D model.": "למוצר הזה עוד אין מודל תלת מימד. יוצרים אותו במוצרים ← המוצר ← מודל תלת מימד.",
   // Openly Bookings booking page blocks (bk_*, design round 2026-12-03)
   "Your photo here": "התמונה שלך כאן",
   "Call": "חיוג",

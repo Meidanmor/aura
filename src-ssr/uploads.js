@@ -24,7 +24,8 @@ export function clientIp(req) {
   return (fwd || req.socket?.remoteAddress || '').slice(0, 64)
 }
 
-export const UPLOADS_RE = /^\/wp-content\/uploads\/[^?#]+\.(jpe?g|png|gif|webp|avif|svg|mp4|webm|pdf|woff2?)(\?|$)/i
+// glb: 3D models (3D Model block, View in 3D; src/utils/model-viewer.js).
+export const UPLOADS_RE = /^\/wp-content\/uploads\/[^?#]+\.(jpe?g|png|gif|webp|avif|svg|mp4|webm|pdf|woff2?|glb)(\?|$)/i
 
 // Hostinger's server sometimes refuses a burst of photo requests (an empty
 // 429): they all come from this server's address, as if one visitor sent them.
