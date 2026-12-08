@@ -12,7 +12,7 @@
           decoding="async"
       />
       <span v-else-if="look === 'badge' && showName && first" class="logo-block__badge" aria-hidden="true">{{ first }}</span>
-      <span v-if="showName" class="logo-block__name" v-bind="nameText">{{ name }}</span>
+      <span v-if="showName" class="logo-block__name" dir="auto" v-bind="nameText">{{ name }}</span>
     </component>
   </div>
 </template>
@@ -123,6 +123,8 @@ onMounted(() => { setTimeout(checkInk, 0) })
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  /* An English name in a Hebrew store is cut at its end, not its start (2026-12-07, "...tball court"). */
+  unicode-bidi: plaintext;
 }
 .logo-block__badge {
   flex: none;
