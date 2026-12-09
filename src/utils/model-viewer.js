@@ -33,13 +33,16 @@ export function loadModelViewer() {
 /**
  * The model is fetched by script, so a file on the store's own address would need CORS there: a file in the store's
  * uploads folder is read through this storefront's /wp-content/uploads instead (src-ssr/uploads.js), as the store's
- * answers usually already say.
+ * answers usually already say. A demo on the shared backend has its sub-site folder first (/<site>/wp-content/uploads/
+ * sites/<id>/…): the part from /wp-content/uploads/ on is what this storefront serves (the AI change preview showed no
+ * model on Noir Roast, 2026-12-09: the dashboard's media answer carries the backend address).
  */
 export function sameOrigin(url) {
   if (typeof window === 'undefined' || !url) return url || ''
   try {
     const u = new URL(url, location.href)
-    if (u.origin !== location.origin && u.pathname.startsWith('/wp-content/uploads/') && /\.glb$/i.test(u.pathname)) return u.pathname + u.search
+    const at = u.pathname.indexOf('/wp-content/uploads/')
+    if (u.origin !== location.origin && at >= 0 && /\.glb$/i.test(u.pathname)) return u.pathname.slice(at) + u.search
   } catch { /* not an address */ }
   return url
 }
