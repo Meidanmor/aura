@@ -7,7 +7,8 @@
       :style="vars"
   >
     <div ref="stageEl" class="m3d-stage" :style="{ backgroundColor: bgNow || undefined }">
-      <div ref="viewEl" class="m3d-view" :class="`m3d-lt-${lightNow}`">
+      <!-- Spinning the model must not pull in a drawer (MainLayout listens for swipes on window), as AppCarousel. -->
+      <div ref="viewEl" class="m3d-view" :class="`m3d-lt-${lightNow}`" @pointerdown.stop>
         <!-- The still picture: the server's HTML, the right size from the start; the model takes its place once drawn. -->
         <img v-if="poster" class="m3d-poster" :src="poster" alt="" aria-hidden="true" loading="lazy" decoding="async" draggable="false" />
         <div v-if="!src && editor" class="m3d-empty">{{ emptyNote }}</div>
@@ -82,6 +83,9 @@ const points = computed(() => (Array.isArray(d.value.points) ? d.value.points : 
   .map((pt) => ({ title: String(pt?.title || ''), body: String(pt?.body || ''), spot: spotOf(pt?.spot) }))
   .filter((pt) => pt.title && pt.spot))
 const mode = computed(() => (d.value.mode === 'story' && angles.value.length ? 'story' : 'turn'))
+// "Its movement follows the scroll": a model with its own movement (a machine that works, a cup that fills) plays it
+// with the page: scrolling down plays it on, scrolling up plays it back. Angle i lines up with i / (angles - 1) of it.
+const scrub = computed(() => mode.value === 'story' && !!d.value.scrub)
 const PACE = { short: 0.6, normal: 0.9, long: 1.3 }
 const baseBg = computed(() => resolveGlobalColor(d.value.bg || ''))
 const baseLight = computed(() => (['day', 'warm', 'studio'].includes(d.value.light) ? d.value.light : 'day'))
@@ -141,6 +145,7 @@ async function start() {
     ar: !!d.value.ar,
     arLabel: t('See it in your room'),
     decay: mode.value === 'story' ? '160' : '90',
+    scrub: scrub.value,
   })
   // A story is turned by the scroll: in the Store builder the owner may turn it, but the wheel keeps scrolling.
   if (mode.value === 'story') mv.setAttribute('disable-zoom', '')
@@ -154,6 +159,8 @@ function onLoad() {
   ready.value = true
   baseView = readView(mv)
   buildBounds()
+  // The movement only applies once it has started: start it and hold it; the scroll sets its time.
+  if (scrub.value) { mv.removeAttribute('autoplay'); mv.play?.(); mv.pause?.() }
   if (mode.value === 'story') { lastF = -1; update() } else if (openPoint.value >= 0) turnToPoint(openPoint.value)
   placeSoon(true)
 }
@@ -246,10 +253,11 @@ function update() {
   const prog = run > 0 ? Math.min(1, Math.max(0, (header - rootEl.value.getBoundingClientRect().top) / run)) : 0
   const n = angles.value.length
   const f = prog * Math.max(0, n - 1)
-  if (Math.abs(f - lastF) < 0.0005) return
+  if (Math.abs(f - lastF) < 0.0005 && !(scrub.value && n < 2)) return
   lastF = f
   setActive(Math.min(n - 1, Math.round(f)))
   if (!mv || !ready.value) return
+  if (scrub.value && mv.duration > 0) mv.currentTime = Math.min(mv.duration - 0.001, prog * mv.duration)
   const i = Math.min(n - 1, Math.floor(f))
   // Each angle rests a moment before the camera moves on.
   let k = Math.min(1, Math.max(0, (f - i - 0.18) / 0.64))

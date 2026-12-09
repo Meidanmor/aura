@@ -1,7 +1,7 @@
 <template>
   <!-- Only in the browser: a Teleport in the server HTML broke the product page's hydration (blank page). -->
   <Teleport v-if="mounted" to="body">
-    <div v-if="open" class="m3dlg" @click.self="close">
+    <div v-if="open" class="m3dlg" @click.self="close" @pointerdown.stop>
       <div ref="boxEl" class="m3dlg-box">
         <div class="m3dlg-head">
           <b class="m3dlg-name">{{ name }}</b>

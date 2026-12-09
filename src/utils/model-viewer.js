@@ -180,8 +180,9 @@ export function createModelViewer(host, opts) {
   bar.slot = 'progress-bar'
   mv.appendChild(bar)
   host.appendChild(mv)
-  // A model with its own movement plays it.
+  // A model with its own movement plays it (unless the page's scroll moves it: opts.scrub).
   mv.addEventListener('load', () => {
+    if (opts.scrub) return
     if (mv.availableAnimations?.length && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
       mv.setAttribute('autoplay', '')
       mv.play?.()
