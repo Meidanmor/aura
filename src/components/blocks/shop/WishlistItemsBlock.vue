@@ -1,7 +1,8 @@
 <template>
   <!-- The wishlist is saved in the browser: drawn after this block mounts. -->
   <div v-if="ready" class="wli" :style="vars">
-    <div v-if="!items.length" class="wli__empty">{{ d.empty_text || t('Your wishlist is empty.') }}</div>
+    <!-- A way on, like the empty cart (Cart Items): the drawer closes as the page changes. -->
+    <div v-if="!items.length" class="wli__empty">{{ d.empty_text || t('Your wishlist is empty.') }} <router-link v-if="!productsHidden()" to="/products/">{{ t('Go to shop') }}</router-link></div>
     <div v-for="item in items" :key="item.id" class="wli__item">
       <router-link :to="item.to" class="wli__img no-decoration" :aria-label="item.name">
         <img :src="item.image || '/placeholder.svg'" alt="" loading="lazy" width="70" height="70">
@@ -33,6 +34,7 @@ import { useRouter } from 'vue-router'
 import { matClose } from '@quasar/extras/material-icons'
 import cart from 'src/stores/cart.js'
 import wishlist from 'src/stores/wishlist.js'
+import { productsHidden } from 'src/utils/shop-mode.js'
 import { addsDirectly, wishlistProducts } from 'src/utils/wishlist-cart.js'
 import { canQuickChoose, openQuickOptions } from 'src/composables/useQuickOptions.js'
 import { formatStoreAmount } from 'src/utils/formatters.js'

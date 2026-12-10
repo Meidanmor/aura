@@ -38,8 +38,9 @@
       <div class="text-h6">{{ t('Total: {amount}', { amount: formatCurrency(c.cartTotal) }) }}</div>
     </div>
     <div class="cart-totals__buttons">
-      <router-link to="/checkout/">
-        <q-btn :color="buttonBg ? undefined : 'secondary'" :style="buttonColors" :label="d.button_label || t('Checkout')" />
+      <!-- The page's main action: as wide as the box and easy to tap (it was a small button, Noir Roast 2026-12-09). -->
+      <router-link to="/checkout/" class="cart-totals__checkout">
+        <q-btn class="full-width" unelevated no-caps size="lg" :color="buttonBg ? undefined : 'secondary'" :style="buttonColors" :label="d.button_label || t('Checkout')" />
       </router-link>
       <!-- "A View cart button too" (handy in the cart drawer). -->
       <q-btn v-if="d.view_cart" to="/cart/" outline no-caps :label="t('View Cart')" />
@@ -78,5 +79,7 @@ const buttonColors = computed(() => ({ ...(buttonBg.value ? { background: button
 </script>
 
 <style scoped>
-.cart-totals__buttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.cart-totals__buttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+.cart-totals__checkout { flex: 1 1 100%; text-decoration: none; }
+.cart-totals__checkout .q-btn { min-height: 48px; }
 </style>

@@ -37,7 +37,10 @@ const lines = computed(() => {
   if (d.value.show_discount !== false && Number(c?.cartTotalDiscount) > 0) out.push({ key: 'disc', label: t('Discount'), amount: `−${formatCurrency(c.cartTotalDiscount)}` })
   // Shipping is known once the store worked out a rate (an address or a single zone).
   const rates = c?.displayCart?.shipping_rates?.[0]?.shipping_rates || []
-  if (d.value.show_shipping && rates.length && totals.total_shipping != null) {
+  // A charge already inside the total is always shown, even with the line turned off: else the total
+  // doesn't add up (Noir Roast: ₪58 coffee, "Total ₪87", under it the owner's "shipping is worked out at checkout").
+  const charged = Number(totals.total_shipping) > 0
+  if ((d.value.show_shipping || charged) && rates.length && totals.total_shipping != null) {
     out.push({ key: 'ship', label: t('Shipping'), amount: Number(totals.total_shipping) > 0 ? formatCurrency(totals.total_shipping) : t('Free') })
   }
   return out

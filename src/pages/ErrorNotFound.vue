@@ -37,6 +37,7 @@ import { useMeta } from 'quasar'
 import { useSSRContext } from 'vue'
 import { useI18n } from 'src/i18n/index.js'
 import { productsHidden } from 'src/utils/shop-mode.js'
+import { storeName } from 'src/utils/site-info.js'
 
 const { t } = useI18n()
 
@@ -44,7 +45,7 @@ const { t } = useI18n()
 // content, so it shouldn't be indexed or inherit SEO data from
 // whatever route the user actually hit.
 useMeta({
-  title: t('404 - Page Not Found'),
+  title: storeName() ? `${t('404 - Page Not Found')} | ${storeName()}` : t('404 - Page Not Found'),
   meta: {
     robots: { name: 'robots', content: 'noindex, nofollow', key: 'robots' }
   }
@@ -75,13 +76,13 @@ if (process.env.SERVER) {
   font-size: 140px;
   font-weight: 700;
   line-height: 1;
-  color: var(--q-secondary);
-  opacity: 0.12;
+  color: var(--q-text);
+  opacity: 0.14;
   user-select: none;
 }
 
 .not-found-page h1 {
-  margin-top: -55px;
+  margin-top: 4px;
 }
 
 .not-found-text {
@@ -111,7 +112,7 @@ if (process.env.SERVER) {
   }
 
   .not-found-page h1 {
-    margin-top: -32px;
+    margin-top: 2px;
   }
 }
 </style>

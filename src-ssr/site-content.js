@@ -182,7 +182,8 @@ function build(t, data, p) {
     files: data.files && typeof data.files === 'object' ? data.files : {},
     json,
     languages: languages && typeof languages === 'object' ? languages : null,
-    name: String(pwa.name || ''),
+    // The app name, else its short name, else the demo's name (the demos build): page titles end with it.
+    name: String(pwa.name || pwa.short_name || fallbackName() || ''),
     description: String(pwa.description || ''),
   }
 }
@@ -449,7 +450,7 @@ export function siteVisibility() {
 /** The page's view of the live version, for the browser (window.__QWOO_SITE__). */
 export function clientSite(s) {
   const pointer = T().pointer
-  return s ? { version: s.version, languages: s.languages, name: s.name, description: s.description, badge: !!pointer?.free, shop: pointer?.shop || null, product_start: pointer?.product_start || null, webp: !!pointer?.webp, a11y: pointer?.a11y || { on: true }, floating: pointer?.floating || null, app_icon: hasAppIcon(s), ...(pointer?.demo ? { demo: pointer.demo } : {}) } : null
+  return s ? { version: s.version, languages: s.languages, name: s.name || fallbackName(), description: s.description, badge: !!pointer?.free, shop: pointer?.shop || null, product_start: pointer?.product_start || null, webp: !!pointer?.webp, a11y: pointer?.a11y || { on: true }, floating: pointer?.floating || null, app_icon: hasAppIcon(s), ...(pointer?.demo ? { demo: pointer.demo } : {}) } : null
 }
 
 /**
