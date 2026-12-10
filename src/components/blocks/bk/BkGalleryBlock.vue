@@ -53,5 +53,7 @@ const titleText = computed(() => textStyle(d.value, tsKeys('title'), 'headings')
 .bkg__hint { font-size: .9rem; opacity: .65; border: 1.5px dashed currentColor; padding: 8px 14px; border-radius: 999px; }
 @media (max-width: 767px) {
   .bkg__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 110px; }
+  /* Five pictures (the usual number): the last one fills its row. */
+  .bkg__cell:nth-child(5):last-child { grid-column: span 2; }
 }
 </style>
