@@ -7,18 +7,12 @@
  */
 import { urlBase64ToUint8Array } from 'src/services/push/shared.js'
 import { device, isStandalone } from 'src/services/install.js'
+import { askJson } from 'src/utils/api-answer.js'
 
 const API = '/api/bk/customer'
 
 async function call(path, options = {}) {
-  let res
-  try {
-    res = await fetch(`${API}/${path}`, { cache: 'no-store', credentials: 'same-origin', ...options })
-  } catch {
-    return { ok: false, status: 0, data: null }
-  }
-  const data = await res.json().catch(() => null)
-  return { ok: res.ok, status: res.status, data }
+  return askJson(() => fetch(`${API}/${path}`, { cache: 'no-store', credentials: 'same-origin', ...options }), options?.method)
 }
 const post = (path, body = {}) => call(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 

@@ -40,7 +40,7 @@ export function useBookingPage() {
     s.loading = true
     const res = await bookingApi.manage(id, key)
     s.b = res.ok ? res.data : null
-    if (!res.ok) s.error = failText(res, t('This link doesn\'t open a booking. Check the link in your email.'))
+    if (!res.ok) s.error = failText(res, res.status === 0 || res.status >= 500 ? t('Something went wrong. Please try again.') : t('This link doesn\'t open a booking. Check the link in your email.'))
     s.loading = false
   }
 

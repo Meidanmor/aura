@@ -13,18 +13,12 @@
  *   mine()                     the signed-in shopper's bookings
  */
 import { fetchWithToken } from 'src/composables/useApiFetch.js'
+import { askJson } from 'src/utils/api-answer.js'
 
 const API = '/wp-json/qwoo/v1/appointments'
 
 async function call(path, options) {
-  let res
-  try {
-    res = await fetchWithToken(`${API}/${path}`, { cache: 'no-store', ...options }, null, { skipNonceRetry: true })
-  } catch {
-    return { ok: false, status: 0, data: null }
-  }
-  const data = await res.json().catch(() => null)
-  return { ok: res.ok, status: res.status, data }
+  return askJson(() => fetchWithToken(`${API}/${path}`, { cache: 'no-store', ...options }, null, { skipNonceRetry: true }), options?.method)
 }
 const get = (path, params = {}) => call(`${path}?${new URLSearchParams(params).toString()}`, { method: 'GET' })
 const post = (path, body) => call(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })

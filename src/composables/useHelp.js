@@ -14,6 +14,7 @@
  */
 import { reactive } from 'vue'
 import { fetchWithToken } from 'src/composables/useApiFetch.js'
+import { askJson } from 'src/utils/api-answer.js'
 
 const API = '/wp-json/qwoo/v1/inbox'
 const KEYS = 'qwoo_help_threads'
@@ -67,14 +68,7 @@ function keepThread(k) {
 /* ---------------- the store ---------------- */
 
 async function call(path, options) {
-  let res
-  try {
-    res = await fetchWithToken(`${API}/${path}`, options, null, { skipNonceRetry: true })
-  } catch {
-    return { ok: false, status: 0, data: null }
-  }
-  const data = await res.json().catch(() => null)
-  return { ok: res.ok, status: res.status, data }
+  return askJson(() => fetchWithToken(`${API}/${path}`, options, null, { skipNonceRetry: true }), options?.method)
 }
 
 const post = (path, body) => call(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })

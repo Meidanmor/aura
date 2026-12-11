@@ -136,7 +136,7 @@ function show(data) {
 
 async function load() {
   const res = await payApi.view(ref_)
-  if (!res.ok) { state.value = 'missing'; problem.value = failText(res, ''); return }
+  if (!res.ok) { state.value = 'missing'; problem.value = failText(res, res.status >= 500 ? t('Something went wrong. Please try again.') : ''); return }
   show(res.data)
 }
 

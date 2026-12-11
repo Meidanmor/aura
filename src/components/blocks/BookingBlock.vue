@@ -520,7 +520,7 @@ onMounted(async () => {
   try { pageLang = document.documentElement.lang || '' } catch { /* no document */ }
   const [res] = await Promise.all([bookingApi.services(fixedService.value, pageLang), loadInvite()])
   info.value = res.ok ? res.data : null
-  if (!res.ok) problem.value = failText(res, '')
+  if (!res.ok) problem.value = failText(res, res.status === 0 || res.status >= 500 ? t('Something went wrong. Please try again.') : '')
   loading.value = false
   // Phase 6a: ?claim=<token> (the waitlist kept a time), ?pass=<code> (a package), ?date= (a waitlist day link).
   let q = null

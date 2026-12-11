@@ -194,7 +194,7 @@ onMounted(async () => {
     // The email's button: one use; the address loses the token right away.
     router.replace({ path: route.path, query: {} }).catch(() => {})
     const res = await customerApi.verify({ token })
-    if (!res.ok) problem.value = failText(res, t('This link has expired. Ask for a new one.'))
+    if (!res.ok) problem.value = failText(res, res.status >= 500 ? t('Something went wrong. Please try again.') : t('This link has expired. Ask for a new one.'))
   }
   await load()
   ready.value = true

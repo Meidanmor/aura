@@ -49,7 +49,7 @@ const token = () => String(route.params.token || '')
 onMounted(async () => {
   const res = await bookingApi.newsLink(token())
   if (res.ok && res.data?.kind) v.value = res.data
-  else problem.value = res.status === 0 ? t('No connection. Check your internet and try again.') : failText(res, '')
+  else problem.value = res.status === 0 ? t('No connection. Check your internet and try again.') : failText(res, res.status >= 500 ? t('Something went wrong. Please try again.') : '')
   ready.value = true
 })
 
