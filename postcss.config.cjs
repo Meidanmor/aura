@@ -55,6 +55,9 @@ safelist: {
         'no-pointer-events',
         'overflow-hidden',
         'bg-black',
+        // Quasar's colour classes are put together from color="…" (q-btn, toasts), so purge can't find them: without
+        // these, Quick Checkout (accent) and "Yes, cancel it" (negative) were white text with no fill (2026-12-11).
+        'bg-accent', 'bg-negative', 'bg-positive', 'bg-warning', 'bg-info',
         'q-slider',
 'q-range',
 'q-range__track',

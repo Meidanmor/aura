@@ -206,6 +206,7 @@ function handleAddToCart(e, { checkout = false } = {}) {
   const chosen = chosenForCart()
   // A product with options never goes in the cart without all of them chosen.
   if (!chosen && isVariable.value) {
+    e?.preventDefault?.()
     variationError.value = t('Please choose an option.')
     return
   }

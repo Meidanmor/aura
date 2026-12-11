@@ -17,10 +17,10 @@
       </template>
       <template v-else>
         <label v-if="f.type !== 'choice' || f.display !== 'buttons'" class="pf__label" :for="fid(f.id)">
-          {{ f.label }}<span v-if="f.required" class="pf__req" aria-hidden="true"> *</span><span v-else class="pf__opt"> {{ t('(optional)') }}</span>
+          {{ f.label }}<span v-if="f.required" class="pf__req" aria-hidden="true"> *</span><span v-else class="pf__opt">{{ ' ' + t('(optional)') }}</span>
           <span v-if="f.type !== 'choice' && Number(f.price) > 0" class="pf__plus"> (+{{ money(f.price) }})</span>
         </label>
-        <div v-else :id="fid(f.id) + '-l'" class="pf__label">{{ f.label }}<span v-if="f.required" class="pf__req" aria-hidden="true"> *</span><span v-else class="pf__opt"> {{ t('(optional)') }}</span></div>
+        <div v-else :id="fid(f.id) + '-l'" class="pf__label">{{ f.label }}<span v-if="f.required" class="pf__req" aria-hidden="true"> *</span><span v-else class="pf__opt">{{ ' ' + t('(optional)') }}</span></div>
 
         <input
             v-if="f.type === 'text'"

@@ -13,7 +13,7 @@
     <template v-else>
     <!-- Variations Selection for Variable Product -->
     <div v-if="p.isVariable" class="q-mb-md">
-      <div v-for="attribute in (mounted ? p.availableAttributes : p.openingAttributes)" :key="attribute.id" class="q-mb-sm">
+      <div v-for="attribute in (mounted ? p.availableAttributes : p.openingAttributes)" :key="attribute.id" class="q-mb-sm pb-option" :class="{ 'is-missing': tried && !chosen(attribute.name) }" :data-option="attribute.name">
         <label class="text-subtitle2 q-mb-xs">{{ attribute.name }}</label>
         <!-- Product Options As "Buttons" / "Cards": one per value, the chosen one marked. -->
         <div
@@ -56,8 +56,9 @@
             @update:model-value="(v) => { p.selectedVariations[attribute.name] = v; p.onVariationChange() }"
         />
       </div>
-      <div v-if="mounted && p.variationError" class="text-negative text-caption q-mt-xs">{{ p.variationError }}</div>
+      <div v-if="mounted && p.variationError" class="text-negative text-caption q-mt-xs" role="alert">{{ p.variationError }}</div>
     </div>
+    <span v-if="missing" :id="fid('need')" class="pb-need">{{ t('Please select a variation first.') }}</span>
 
     <div v-if="p.product.status === 'draft'"><b>{{ t('This is a draft product. It\'s shown for admins only!') }}</b></div>
 
@@ -87,7 +88,8 @@
             :min="p.product?.add_to_cart?.minimum"
             :max="p.product?.add_to_cart?.maximum"
             dense
-            style="width: 60px; text-align: center"
+            style="width: 60px"
+            input-class="text-center"
             :aria-label="t('Quantity for {name}', { name: p.product.name })"
         />
         <q-btn :aria-label="t('Increase quantity')" flat round :icon="matAdd" @click="p.increaseQty(p.product.add_to_cart?.maximum)" />
@@ -104,11 +106,12 @@
             :color="buttonBg ? undefined : 'secondary'"
             :outline="d.button_style === 'outline'"
             :unelevated="d.button_style !== 'outline'"
-            :disable="p.shouldDisableCartButtons"
+            :disable="notReady"
+            :aria-describedby="missing ? fid('need') : undefined"
             :loading="p.cart.state.loading.cart"
-            @click="p.addToCartHandler"
+            @click="buy"
         >
-          <q-tooltip v-if="p.shouldDisableCartButtons">{{ t('Please select a variation first.') }}</q-tooltip>
+          <q-tooltip v-if="missing">{{ t('Please select a variation first.') }}</q-tooltip>
         </q-btn>
 
         <q-btn
@@ -120,11 +123,12 @@
             :style="[buttonText.style, quickColors]"
             :color="quickBg ? undefined : 'accent'"
             to="/checkout"
-            :disable="p.shouldDisableCartButtons"
+            :disable="notReady"
+            :aria-describedby="missing ? fid('need') : undefined"
             :loading="p.cart.state.loading.quickbuy"
-            @click="p.addToCartHandler"
+            @click="buy"
         >
-          <q-tooltip v-if="p.shouldDisableCartButtons">{{ t('Please select a variation first.') }}</q-tooltip>
+          <q-tooltip v-if="missing">{{ t('Please select a variation first.') }}</q-tooltip>
         </q-btn>
       </div>
     </template>
@@ -139,7 +143,7 @@
 <script setup>
 import { useFieldIds } from 'src/utils/field-id.js'
 import ProductFieldsForm from 'src/components/product/ProductFieldsForm.vue'
-import { computed, inject, onMounted, ref } from 'vue'
+import { computed, inject, onMounted, ref, watch } from 'vue'
 import { matAdd, matArrowDropDown, matCancel, matRemove, matShoppingBag, matShoppingCart } from '@quasar/extras/material-icons'
 import { iconAlign } from 'src/utils/icon-align.js'
 import BackInStockForm from 'src/components/product/BackInStockForm.vue'
@@ -167,6 +171,22 @@ const mounted = ref(false)
 onMounted(() => { mounted.value = true })
 const chosen = (name) => (mounted.value ? p.selectedVariations[name] : undefined)
 const d = computed(() => props.data.data || {})
+// Options still to choose: the buttons keep their full colour (a faded one read as a broken colour, 2026-12-11) and a
+// press shows what's missing instead. Only while the chosen combination loads, or can't be bought, are they off.
+const tried = ref(false)
+const missing = computed(() => mounted.value && p?.isVariable ? p.availableAttributes.find((a) => !p.selectedVariations[a.name]) || null : null)
+watch(missing, (m) => { if (!m && p.variationError === t('Please choose an option.')) p.variationError = '' })
+const notReady = computed(() => mounted.value && !missing.value && p?.shouldDisableCartButtons)
+function buy(e) {
+  if (!missing.value) return p.addToCartHandler(e)
+  e?.preventDefault?.()
+  tried.value = true
+  p.variationError = t('Please choose an option.')
+  const group = [...document.querySelectorAll('.pb-option')].find((el) => el.offsetParent !== null && el.dataset.option === missing.value.name)
+  if (!group) return
+  group.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  group.querySelector('button:not(:disabled), input')?.focus({ preventScroll: true })
+}
 const zero = computed(() => zeroPriceButton(p?.product, { onProductPage: true }))
 const gift = computed(() => !!giftSettings(p?.product))
 // A service shown as a product (Appointments): its Booking calendar in this block's place.
@@ -262,6 +282,8 @@ function choose(name, value) {
 </script>
 
 <style scoped>
+.pb-option.is-missing > label { color: var(--q-negative); }
+.pb-need { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .product-buy__buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .is-full .product-buy__buttons { flex-direction: column; }
 .is-full .buy-btn { width: 100%; }

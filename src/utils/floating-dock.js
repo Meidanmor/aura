@@ -39,6 +39,7 @@ export const dock = reactive({
   pos: {}, // id → { side: 'left' | 'right', bottom, idx, count, moved }
   moved: {}, // id → { side, y }: the shopper's own place (y = px from the bottom)
   lift: { left: 0, right: 0 },
+  nudge: { left: 0, right: 0 }, // phones: a little higher while the stack would cover a small button of the page
   phone: false,
   dragging: '',
   badge: '', // the button just moved: its "back to place" shows for a moment
@@ -110,6 +111,42 @@ function measure() {
   if (lift.left !== dock.lift.left || lift.right !== dock.lift.right) dock.lift = lift
 }
 
+/**
+ * Phones: at rest, a stack that covers a small control of the page (the last share button, 2026-12-11) moves up to
+ * the first free height, or stays when there is none near. Wide things (a card, a full-width button) don't count:
+ * plenty of them stays free to press.
+ */
+let scrolling = false
+function clearControls() {
+  if (scrolling || dock.dragging) return
+  const { size, edge, gap, buttons } = dock.cfg
+  const nudge = { left: 0, right: 0 }
+  if (dock.phone) {
+    for (const side of ['left', 'right']) {
+      const n = Object.keys(buttons).filter((id) => dock.present[id] && buttons[id].phone && buttons[id].place !== 'own' && !dock.moved[id] && physical(buttons[id].place) === side).length
+      if (!n) continue
+      const x = side === 'left' ? edge : window.innerWidth - edge - size
+      const covers = (up) => {
+        for (let i = 0; i < n; i++) {
+          const bottom = window.innerHeight - (edge + dock.lift[side] + up + i * (size + gap))
+          for (const px of [2, size / 2, size - 2]) {
+            for (const py of [2, size / 2, size - 2]) {
+              const hit = document.elementsFromPoint(x + px, bottom - py).find((el) => !el.closest('[data-dock]'))
+              const c = hit?.closest('a[href], button, input, select, textarea, [role="button"]')
+              if (c && c.getBoundingClientRect().width < size * 2.5) return true
+            }
+          }
+        }
+        return false
+      }
+      for (let up = 0; up <= 144; up += 16) {
+        if (!covers(up)) { nudge[side] = up; break }
+      }
+    }
+  }
+  if (nudge.left !== dock.nudge.left || nudge.right !== dock.nudge.right) dock.nudge = nudge
+}
+
 /** Works out every button's place. Called whenever something changes. */
 export function layoutDock() {
   if (typeof window === 'undefined') return
@@ -121,7 +158,7 @@ export function layoutDock() {
     const ids = Object.keys(buttons)
       .filter((id) => shown(id) && !dock.moved[id] && physical(buttons[id].place) === side)
       .sort((a, b) => buttons[a].order - buttons[b].order)
-    let y = edge + dock.lift[side]
+    let y = edge + dock.lift[side] + dock.nudge[side]
     ids.forEach((id, idx) => {
       pos[id] = { side, bottom: y, idx, count: ids.length, moved: false }
       y += size + gap
@@ -147,12 +184,16 @@ export function initDock() {
   measure()
   layoutDock()
   // The cookie banner, Add to home screen and a floating Add To Cart bar come and go.
-  setInterval(() => { measure(); layoutDock() }, 1000)
+  setInterval(() => { measure(); clearControls(); layoutDock() }, 1000)
   window.addEventListener('resize', () => { measure(); layoutDock() })
   // Phones: scrolling down sets `away`; scrolling up, or a stop, clears it.
   let lastY = window.scrollY
   let stopTimer = 0
+  let restTimer = 0
   window.addEventListener('scroll', () => {
+    scrolling = true
+    clearTimeout(restTimer)
+    restTimer = setTimeout(() => { scrolling = false; measure(); clearControls(); layoutDock() }, 200)
     const y = window.scrollY
     const down = y - lastY
     lastY = y
