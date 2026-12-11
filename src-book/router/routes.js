@@ -16,6 +16,8 @@ const pages = (suffix = '') => {
     { path: 'booking/:id(\\d+)', name: named('booking'), component: () => import('pages/BookingPage.vue') },
     // Phase 3: paying for a booking (a paid service booked here, or a payment link from the business).
     { path: 'pay/:ref(\\d+-[a-f0-9]{32})', name: named('pay'), component: () => import('../pages/PayPage.vue') },
+    // The stop link in news and offers, or a sign-up to confirm.
+    { path: 'n/:token([\\w-]+)', name: named('news'), component: () => import('pages/NewsPage.vue') },
     // The customer's bookings (phase 4: signed in by an email link or an SMS code).
     { path: 'my-bookings', name: named('my-bookings'), component: () => import('../pages/MyBookingsPage.vue') },
     // The accessibility statement (the bottom line and the accessibility panel link it), written from the business's details.

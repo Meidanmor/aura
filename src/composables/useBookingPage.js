@@ -171,11 +171,13 @@ export function useBookingPage() {
     if (s.sample) return
     s.busy = true
     s.error = ''
-    const res = await bookingApi.care(id, key, action)
+    let lang = ''
+    try { lang = document.documentElement.lang || '' } catch { /* no document */ }
+    const res = await bookingApi.care(id, key, action, lang)
     s.busy = false
     if (!res.ok) { s.error = failText(res, t('Something went wrong. Please try again.')); return }
     s.b = res.data
-    s.notice = action === 'optout' ? t('Done. We won\'t send you these messages any more.') : t('Done. You\'ll get our messages again.')
+    s.notice = action === 'news_on' ? t('We\'ll tell you when there\'s something new.') : action === 'optout' ? t('Done. We won\'t send you these messages any more.') : t('Done. You\'ll get our messages again.')
   }
 
   return { s, load, showSample, statusText, answerUntil, openDays, answer, startMove, doMove, doCancel, sign, care }

@@ -33,9 +33,9 @@ const SKIP_RE = /^\/(assets|_quasar|js|css|fonts)\/|^\/(sw|service-worker)\.js$|
 const NOT_PAGE_RE = /^\/(assets|api|__site|__media|icons|_quasar|js|css|fonts|config|data)\/|\.[a-z0-9]{2,5}$/i
 
 /** The booking routes the browser may call (the platform's bk/appointments/*, plans/bookings-api.md). */
-const API_RE = /^\/appointments\/(services|times|hold|release|details|book|manage|ics|feed|mine|waitlist|claim|pass|pass\/start|info)$/
+const API_RE = /^\/appointments\/(services|times|hold|release|details|book|manage|ics|feed|mine|waitlist|claim|pass|pass\/start|info|news|news\/join)$/
 /** Phase 4: the customer's sign-in, My bookings and phone alerts (the platform's bk/customer/*). */
-const CUSTOMER_RE = /^\/customer\/(config|start|verify|me|booking|signout|push|push-off|passes)$/
+const CUSTOMER_RE = /^\/customer\/(config|start|verify|me|booking|signout|push|push-off|passes|news)$/
 /** Phase 3: the payment page (the platform's bk/pay/*; the providers' notices go to the platform itself). */
 const PAY_RE = /^\/pay\/(view|start|check|cancel)$/
 const API_TIMEOUT_MS = 15000

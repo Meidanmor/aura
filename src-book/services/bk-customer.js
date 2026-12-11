@@ -38,6 +38,8 @@ export const customerApi = {
   // Phase 6a: their packages here (code, sessions left).
   passes: () => call('passes'),
   cancel: (id) => post('booking', { id, action: 'cancel' }),
+  // News and offers on or off → { on, text }.
+  news: (on, lang = '') => post('news', { on, lang }),
   signOut: (all = false) => post('signout', { all }),
 }
 

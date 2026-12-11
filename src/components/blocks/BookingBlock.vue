@@ -221,7 +221,9 @@
           <label :for="fid('bday')">{{ t('Birthday (optional)') }}</label>
           <input :id="fid('bday')" v-model="form.birthday" type="date" class="qbk__select" dir="ltr" max="2030-12-31">
         </div>
-        <label v-if="info.care?.consent" class="qbk__check"><input :id="fid('careok')" v-model="form.care_ok" type="checkbox"> <span>{{ t('Send me news and a birthday greeting (you can stop any time)') }}</span></label>
+        <!-- The one box for news, offers and "time to book again" (the store / platform writes the sentence and keeps it as proof); never ticked ahead. Older backends: the old box. -->
+        <label v-if="info.care?.news" v-show="info.care.news.show" class="qbk__check"><input :id="fid('news')" v-model="form.news" type="checkbox"> <span>{{ info.care.news.text }}</span></label>
+        <label v-else-if="info.care?.consent" class="qbk__check"><input :id="fid('careok')" v-model="form.care_ok" type="checkbox"> <span>{{ t('Send me news and a birthday greeting (you can stop any time)') }}</span></label>
         <div v-if="svc.policy?.length" class="qbk__policy">
           <b>{{ t('Good to know') }}</b>
           <ul><li v-for="(line, i) in svc.policy" :key="i">{{ line }}</li></ul>
@@ -242,7 +244,7 @@
         <p>{{ visitName }} · {{ chosenText }}</p>
         <p v-if="done?.pass" class="qbk__note">{{ t('Paid with your package "{name}"', { name: done.pass.package }) }} · {{ tn('{n} session left', '{n} sessions left', done.pass.left) }}</p>
         <p v-if="doneText" class="qbk__desc" :class="bodyText.class" :style="bodyText.style">{{ doneText }}</p>
-        <p class="qbk__note">{{ t('We emailed the details to {email}.', { email: form.email }) }}</p>
+        <p class="qbk__note">{{ t('We emailed the details to {email}.', { email: form.email }) }}<template v-if="form.news">{{ ' ' + t('We\'ll tell you when there\'s something new.') }}</template></p>
         <div v-if="done?.status !== 'requested'" class="qbk__adds">
           <span>{{ t('Add to your calendar:') }}</span>
           <a v-if="done?.google" :href="done.google" target="_blank" rel="noopener">Google</a>
@@ -487,7 +489,9 @@ function facts(s) {
 
 onMounted(async () => {
   mounted.value = true
-  const res = await bookingApi.services(fixedService.value)
+  let pageLang = ''
+  try { pageLang = document.documentElement.lang || '' } catch { /* no document */ }
+  const res = await bookingApi.services(fixedService.value, pageLang)
   info.value = res.ok ? res.data : null
   if (!res.ok) problem.value = failText(res, '')
   loading.value = false
@@ -738,7 +742,7 @@ onBeforeUnmount(() => {
 })
 
 /* ---------------- the form ---------------- */
-const form = reactive({ name: '', email: '', phone: '', address: '', answers: {}, website: '', birthday: '', care_ok: false })
+const form = reactive({ name: '', email: '', phone: '', address: '', answers: {}, website: '', birthday: '', care_ok: false, news: false })
 // Phase 6b: the service's form, when booking asks for it (the answer says bk_form_needed with its questions).
 const needForm = ref(null)
 const formAnswers = ref(null)
@@ -765,7 +769,7 @@ async function submit() {
   let lang = ''
   try { lang = document.documentElement.lang || '' } catch { /* no document */ }
   formProblem.value = ''
-  const payload = { name: form.name, email: form.email, phone: form.phone, address: form.address, answers: form.answers, website: form.website, lang, tz: zone.value, ...(pass.value ? { pass: passCode.value.trim() } : {}), ...(form.birthday ? { birthday: form.birthday } : {}), ...(form.care_ok ? { care_ok: true } : {}), ...(formAnswers.value ? { form: formAnswers.value } : {}) }
+  const payload = { name: form.name, email: form.email, phone: form.phone, address: form.address, answers: form.answers, website: form.website, lang, tz: zone.value, ...(pass.value ? { pass: passCode.value.trim() } : {}), ...(form.birthday ? { birthday: form.birthday } : {}), ...(form.care_ok ? { care_ok: true } : {}), ...(form.news ? { news: true } : {}), ...(formAnswers.value ? { form: formAnswers.value } : {}) }
   if (!paid.value) {
     const res = await bookingApi.book(hold.value.hold, payload)
     busy.value = false

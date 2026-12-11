@@ -35,7 +35,7 @@ const props = defineProps({
 })
 
 // The blocks that make the side column (the booking form and the facts next to it).
-const SIDE = new Set(['booking', 'bk_hours', 'bk_location', 'bk_policy', 'bk_book_bar'])
+const SIDE = new Set(['booking', 'bk_hours', 'bk_location', 'bk_policy', 'bk_book_bar', 'bk_news'])
 const types = (s) => (s.blocks || []).filter((b) => b && b.enabled !== false).map((b) => b.type)
 
 const split = computed(() => {

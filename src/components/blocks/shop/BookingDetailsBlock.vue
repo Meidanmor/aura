@@ -103,7 +103,12 @@
       </div>
 
       <!-- Phase 6b: "Stop these messages" (the link in a come-back message adds ?care=stop: asked here, never stopped by a link scanner). -->
-      <div v-if="b.care && (b.care.stopped || careAsk)" id="bkp-care" class="bkp-box bkp-care">
+      <!-- News and offers: the same switch as in My bookings, both ways (engine 1.5.0). -->
+      <label v-if="b.news && (b.news.show || b.news.on)" id="bkp-care" class="bkp-box bkp-news">
+        <input type="checkbox" role="switch" :checked="b.news.on" :disabled="s.busy" @change="bp.care(b.news.on ? 'optout' : 'news_on')">
+        <span>{{ b.news.text }}</span>
+      </label>
+      <div v-else-if="b.care && (b.care.stopped || careAsk)" id="bkp-care" class="bkp-box bkp-care">
         <template v-if="b.care.stopped">
           <span class="bkp-note">{{ t('You don\'t get our reminders and news.') }}</span>
           <q-btn flat no-caps color="secondary" :loading="s.busy" :label="t('Send them again')" @click="bp.care('optin')" />
@@ -214,6 +219,8 @@ const vars = computed(() => {
 .bkp-adds { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: .9em; }
 .bkp-adds a { border: 1px solid var(--bkp-line); border-radius: 8px; padding: 6px 12px; color: inherit; text-decoration: none; font-weight: 600; }
 .bkp-box { border: 1px solid var(--bkp-line); border-radius: 14px; padding: 14px; display: grid; gap: 10px; }
+.bkp-news { grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 12px; cursor: pointer; line-height: 1.5; margin-top: 16px; }
+.bkp-news input { width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--q-secondary); }
 .bkp-days { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
 .bkp-day { flex: none; width: 54px; border: 1px solid var(--bkp-line); border-radius: 12px; padding: 6px 0; background: transparent; color: inherit; display: grid; font: inherit; cursor: pointer; }
 .bkp-day b { font-size: 1.15em; font-variant-numeric: tabular-nums; }

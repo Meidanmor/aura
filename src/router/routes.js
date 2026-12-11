@@ -29,6 +29,8 @@ const pages = (suffix = '') => {
     { path: 'my-account/:part(orders|appointments|giftcards|messages|details)?', name: named('my-account'), component: () => import('pages/AccountPage.vue') },
     // A booking from the link in its emails (?k=key): see, move or cancel it.
     { path: 'booking/:id(\\d+)', name: named('booking'), component: () => import('pages/BookingPage.vue') },
+    // The stop link in a booking's ads ("time to book again"…), or a sign-up to confirm.
+    { path: 'n/:token([\\w-]+)', name: named('news'), component: () => import('pages/NewsPage.vue') },
     { path: 'forgot-password', name: named('forgot-password'), component: () => import('pages/ForgotPasswordPage.vue') },
     { path: 'reset-password', name: named('reset-password'), component: () => import('pages/ResetPasswordPage.vue') },
     // From the "How was your order?" email (?o=order&p=product&t=token).

@@ -36,6 +36,7 @@ import BkLocationBlock from 'src/components/blocks/bk/BkLocationBlock.vue'
 import BkPolicyBlock from 'src/components/blocks/bk/BkPolicyBlock.vue'
 import BkTeamBlock from 'src/components/blocks/bk/BkTeamBlock.vue'
 import BkGalleryBlock from 'src/components/blocks/bk/BkGalleryBlock.vue'
+import BkNewsBlock from 'src/components/blocks/bk/BkNewsBlock.vue'
 import BkBookBarBlock from 'src/components/blocks/bk/BkBookBarBlock.vue'
 
 export const blockComponents = {
@@ -76,4 +77,5 @@ export const blockComponents = {
   bk_team: BkTeamBlock,
   bk_gallery: BkGalleryBlock,
   bk_book_bar: BkBookBarBlock,
+  bk_news: BkNewsBlock,
 }

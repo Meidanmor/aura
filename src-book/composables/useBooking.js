@@ -22,7 +22,8 @@ const get = (path, params = {}) => call(`${path}?${new URLSearchParams(params).t
 const post = (path, body) => call(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 
 export const bookingApi = {
-  services: (id = 0) => get('services', id ? { id } : {}),
+  // lang: the language the news box's sentence comes in (the record keeps what the customer saw).
+  services: (id = 0, lang = '') => get('services', { ...(id ? { id } : {}), ...(lang ? { lang } : {}) }),
   times: (service, from, to, seats = 1, staff = 0, taken = false, parts = '') => get('times', { service, from, to, seats, staff, ...(taken ? { taken: 1 } : {}), ...(parts ? { parts } : {}) }),
   hold: (service, start, seats = 1, staff = 0, parts = []) => post('hold', { service, start, seats, staff, parts }),
   release: (hold) => post('release', { hold }),
@@ -42,7 +43,13 @@ export const bookingApi = {
   act: (id, k, action, start = '') => post('manage', { id, k, action, start }),
   // Phase 6b: sign the form before the visit; stop / start the come-back messages.
   sign: (id, k, form) => post('manage', { id, k, action: 'form', form }),
-  care: (id, k, action) => post('manage', { id, k, action }),
+  care: (id, k, action, lang = '') => post('manage', { id, k, action, ...(lang ? { lang } : {}) }),
+  // /n/<token>: the stop link of an ad, or a sign-up to confirm.
+  newsLink: (t) => get('news', { t }),
+  newsAct: (t, action) => post('news', { t, action }),
+  // The sign-up block: its sentence, then an email to confirm.
+  newsJoin: (lang = '') => get('news/join', lang ? { lang } : {}),
+  newsAsk: (form) => post('news/join', form),
   // My bookings (phase 4: signed in by an email link or an SMS code).
   mine: () => get('mine'),
   // Phase 6a: the waitlist, its kept-time link, packages (check a code; buy one → the payment page).

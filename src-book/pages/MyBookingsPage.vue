@@ -92,6 +92,12 @@
         </ul>
       </section>
 
+      <!-- News and offers: on or off at once, for SMS and email together (0.292.0). -->
+      <label v-if="me.news" class="bk-card bk-news">
+        <input type="checkbox" role="switch" :checked="me.news.on" :disabled="busy" @change="setNews">
+        <span>{{ me.news.text }}</span>
+      </label>
+
       <!-- Alerts on this phone. -->
       <section v-if="cfg.push && pushState !== 'no'" class="bk-card bk-alerts" aria-labelledby="bk-al-h">
         <h2 id="bk-al-h" class="bk-card__h">{{ t('Alerts on this phone') }}</h2>
@@ -225,6 +231,19 @@ async function cancel(b) {
   me.value = res.data
 }
 
+async function setNews(e) {
+  busy.value = true
+  problem.value = ''
+  const want = !me.value.news.on
+  const res = await customerApi.news(want, document.documentElement.lang || '')
+  busy.value = false
+  if (res.status === 401) { me.value = null; return }
+  if (res.ok && res.data?.text) me.value = { ...me.value, news: res.data }
+  else problem.value = failText(res, t('Something went wrong. Please try again.'))
+  // The box shows what was saved, whatever was clicked.
+  if (e?.target && me.value) e.target.checked = !!me.value.news.on
+}
+
 async function toggleAlerts() {
   busy.value = true
   problem.value = ''
@@ -268,6 +287,8 @@ function whenText(b) {
 .bk-card__h, .bk-sec__h { margin: 0; font-size: 1.15em; }
 .bk-sec { display: grid; gap: 10px; padding: 0; margin: 0; }
 .bk-card { margin: 0; }
+.bk-news { display: flex; align-items: flex-start; gap: 12px; cursor: pointer; line-height: 1.5; }
+.bk-news input { width: 22px; height: 22px; flex: none; margin: 1px 0 0; accent-color: var(--q-secondary, #2f5bd8); }
 .bk-muted { margin: 0; opacity: 0.78; line-height: 1.5; }
 .bk-hello { font-size: 0.95em; }
 .bk-problem { margin: 0; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, #d92d20 12%, transparent); }
