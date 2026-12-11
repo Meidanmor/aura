@@ -29,10 +29,12 @@ export const bookingApi = {
   release: (hold) => post('release', { hold }),
   details: (hold, form) => post('details', { hold, ...form }),
   // Booked: BkAfterBook (phase 4) offers alerts on this phone and adding the app (openly:booked { id, key }).
-  book: (hold, form) => post('book', { hold, ...form }).then((res) => {
+  // `leaving`: called before the page goes to the payment page (this call never answers then).
+  book: (hold, form, leaving) => post('book', { hold, ...form }).then((res) => {
     // Phase 3: a paid service goes on to the payment page (/pay/<id>-<sig>; the time waits there for 60 minutes).
     // The block keeps showing "One moment…" while the page loads.
     if (res.ok && res.data?.pay_url && typeof window !== 'undefined' && /^\/pay\/\d+-[a-f0-9]{32}$/.test(res.data.pay_url)) {
+      leaving?.()
       window.location.assign(res.data.pay_url)
       return new Promise(() => {})
     }
@@ -55,7 +57,9 @@ export const bookingApi = {
   // Phase 6a: the waitlist, its kept-time link, packages (check a code; buy one → the payment page).
   waitlist: (form) => post('waitlist', form),
   claim: (token) => get('claim', { token }),
-  passCheck: (code, service, email = '') => get('pass', { code, service, email }),
+  passCheck: (code, service, email = '', invite = '') => get('pass', { code, service, email, ...(invite ? { invite } : {}) }),
+  // /?c=<token>: who the business's personal link is for (masked details).
+  prefill: (c) => get('prefill', { c }),
   passStart: (form) => post('pass/start', form).then((res) => {
     if (res.ok && res.data?.pay_url && typeof window !== 'undefined' && /^\/pay\/\d+-[a-f0-9]{32}$/.test(res.data.pay_url)) {
       window.location.assign(res.data.pay_url)

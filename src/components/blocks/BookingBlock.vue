@@ -181,9 +181,33 @@
           <b class="qbk__clock">{{ clock }}</b>
           <button type="button" class="qbk__link" @click="backToTimes">{{ t('Change') }}</button>
         </div>
-        <q-input v-model="form.name" :for="fid('name')" :label="t('Full name')" outlined dense autocomplete="name" maxlength="190" />
-        <q-input v-model="form.email" :for="fid('email')" :label="t('Email')" type="email" outlined dense autocomplete="email" maxlength="190" />
-        <q-input v-model="form.phone" :for="fid('phone')" :label="t('Phone')" type="tel" outlined dense autocomplete="tel" maxlength="40" class="qbk__ltr" />
+        <!-- Who it's for: the person behind a personal link (details masked, the server knows them), or people this phone remembers. -->
+        <div v-if="mode === 'link'" class="qbk__me">
+          <span class="qbk__face" aria-hidden="true">{{ (invite.name || '?').charAt(0) }}</span>
+          <span class="qbk__metext"><b>{{ invite.name }}</b><small v-if="invite.phone"><bdi dir="ltr">{{ invite.phone }}</bdi></small><small v-if="invite.email"><bdi dir="ltr">{{ invite.email }}</bdi></small></span>
+          <button type="button" class="qbk__link" @click="otherDetails">{{ t('Use other details') }}</button>
+        </div>
+        <template v-else-if="mode === 'saved'">
+          <div v-if="people.length > 1" class="qbk__people" role="radiogroup" :aria-label="t('Who is the booking for?')">
+            <b class="qbk__h3" aria-hidden="true">{{ t('Who is the booking for?') }}</b>
+            <button v-for="p in people" :key="p.name" type="button" role="radio" class="qbk__me qbk__person" :class="{ on: p === person }" :aria-checked="p === person" @click="usePerson(p)">
+              <span class="qbk__face" aria-hidden="true">{{ p.name.charAt(0) }}</span>
+              <span class="qbk__metext"><b>{{ p.name }}</b><small><bdi dir="ltr">{{ p.phone }}</bdi></small></span>
+            </button>
+          </div>
+          <div v-else class="qbk__me">
+            <span class="qbk__face" aria-hidden="true">{{ person.name.charAt(0) }}</span>
+            <span class="qbk__metext"><b>{{ person.name }}</b><small><bdi dir="ltr">{{ person.phone }}</bdi></small><small><bdi dir="ltr">{{ person.email }}</bdi></small></span>
+          </div>
+          <div class="qbk__melinks">
+            <button type="button" class="qbk__link" @click="editPerson">{{ t('Change details') }}</button>
+            <button type="button" class="qbk__link" @click="someoneElse">{{ t('It\'s for someone else') }}</button>
+            <button type="button" class="qbk__link" @click="forgetPerson">{{ t('Forget on this phone') }}</button>
+          </div>
+        </template>
+        <q-input v-if="mode === 'form'" ref="nameField" v-model="form.name" :for="fid('name')" :label="t('Full name')" outlined dense autocomplete="name" maxlength="190" />
+        <q-input v-if="mode === 'form' || (mode === 'link' && !invite.has.email)" v-model="form.email" :for="fid('email')" :label="t('Email')" type="email" outlined dense autocomplete="email" maxlength="190" />
+        <q-input v-if="mode === 'form' || (mode === 'link' && !invite.has.phone)" v-model="form.phone" :for="fid('phone')" :label="t('Phone')" type="tel" outlined dense autocomplete="tel" maxlength="40" class="qbk__ltr" />
         <q-input v-if="svc.place.type === 'customer'" v-model="form.address" :for="fid('address')" :label="t('Address')" outlined dense autocomplete="street-address" maxlength="255" />
         <template v-for="q in svc.questions" :key="q.id">
           <q-input v-if="q.type === 'text'" v-model="form.answers[q.id]" :for="fid(q.id)" :label="q.label + (q.required ? ' *' : '')" outlined dense maxlength="300" />
@@ -228,6 +252,8 @@
           <b>{{ t('Good to know') }}</b>
           <ul><li v-for="(line, i) in svc.policy" :key="i">{{ line }}</li></ul>
         </div>
+        <label v-if="mode === 'form' && rememberable" class="qbk__check"><input :id="fid('remember')" v-model="remember" type="checkbox"> <span>{{ t('Remember my details on this phone for next time') }}</span></label>
+        <button v-if="mode === 'form' && people.length" type="button" class="qbk__link qbk__back" @click="usePerson(people[0])">{{ t('Back to the saved details') }}</button>
         <p v-if="info.terms" class="qbk__note">{{ info.terms }}</p>
         <p v-if="problem" class="qbk__problem" role="alert">{{ problem }}</p>
         <BookingFormFill v-if="needForm" :form="needForm" :busy="busy" :problem="formProblem" :submit-label="paid || payOnline ? t('Sign and continue') : t('Sign and book')" @submit="signAndBook" />
@@ -244,7 +270,7 @@
         <p>{{ visitName }} · {{ chosenText }}</p>
         <p v-if="done?.pass" class="qbk__note">{{ t('Paid with your package "{name}"', { name: done.pass.package }) }} · {{ tn('{n} session left', '{n} sessions left', done.pass.left) }}</p>
         <p v-if="doneText" class="qbk__desc" :class="bodyText.class" :style="bodyText.style">{{ doneText }}</p>
-        <p class="qbk__note">{{ t('We emailed the details to {email}.', { email: form.email }) }}<template v-if="form.news">{{ ' ' + t('We\'ll tell you when there\'s something new.') }}</template></p>
+        <p class="qbk__note">{{ t('We emailed the details to {email}.', { email: form.email || invite?.email || '' }) }}<template v-if="form.news">{{ ' ' + t('We\'ll tell you when there\'s something new.') }}</template></p>
         <div v-if="done?.status !== 'requested'" class="qbk__adds">
           <span>{{ t('Add to your calendar:') }}</span>
           <a v-if="done?.google" :href="done.google" target="_blank" rel="noopener">Google</a>
@@ -271,6 +297,7 @@ import { fetchProductById } from 'src/api/woocommerce.js'
 import { bookingApi, failText, moneyText, shopperZone } from 'src/composables/useBooking.js'
 import cart from 'src/stores/cart.js'
 import { headerOffset } from 'src/composables/useAnchorSpy.js'
+import { canRemember, dropPerson, loadPeople, savePerson } from 'src/utils/booking-people.js'
 import BookingFormFill from 'components/booking/BookingFormFill.vue'
 
 /**
@@ -402,14 +429,14 @@ const passProblem = ref('')
 async function checkPass() {
   passProblem.value = ''
   busy.value = true
-  const res = await bookingApi.passCheck(passCode.value.trim(), svc.value.id, form.email)
+  const res = await bookingApi.passCheck(passCode.value.trim(), svc.value.id, form.email, mode.value === 'link' ? invite.value.token : '')
   busy.value = false
   if (!res.ok) { passProblem.value = failText(res, t('We couldn\'t find a package with this code.')); return }
   pass.value = res.data
 }
 const buying = ref(null)
 const buyForm = reactive({ name: '', email: '', phone: '' })
-const startBuy = (p) => { buying.value = p; problem.value = '' }
+const startBuy = (p) => { buying.value = p; problem.value = ''; if (!buyForm.name) Object.assign(buyForm, { name: form.name, email: form.email, phone: form.phone }) }
 async function buy() {
   busy.value = true
   problem.value = ''
@@ -491,7 +518,7 @@ onMounted(async () => {
   mounted.value = true
   let pageLang = ''
   try { pageLang = document.documentElement.lang || '' } catch { /* no document */ }
-  const res = await bookingApi.services(fixedService.value, pageLang)
+  const [res] = await Promise.all([bookingApi.services(fixedService.value, pageLang), loadInvite()])
   info.value = res.ok ? res.data : null
   if (!res.ok) problem.value = failText(res, '')
   loading.value = false
@@ -506,6 +533,7 @@ onMounted(async () => {
     // "Book again" (Openly Bookings' My bookings): /?service=<id> opens that service's times.
     let want = 0
     try { want = Number(new URLSearchParams(location.search).get('service')) || 0 } catch { /* no location */ }
+    want ||= invite.value?.service || 0 // the service the owner chose for this link
     const again = want && list.value.find((s) => s.id === want)
     if (again) chooseService(again)
     // The booking page with its own service cards above: the form starts on the first service (the cards change it).
@@ -581,6 +609,7 @@ async function claimTime(token) {
   slot.value ={ start: c.start, time: String(c.local || '').slice(11, 16) }
   seats.value = c.seats || 1
   Object.assign(form, { name: c.name || '', email: c.email || '', phone: c.phone || '' })
+  mode.value = 'form'
   hold.value = { hold: c.hold, id: c.id, until: c.until, staff: c.staff }
   now.value = Date.now()
   clearInterval(ticker)
@@ -743,6 +772,77 @@ onBeforeUnmount(() => {
 
 /* ---------------- the form ---------------- */
 const form = reactive({ name: '', email: '', phone: '', address: '', answers: {}, website: '', birthday: '', care_ok: false, news: false })
+/* Details without typing them again (2026-12-11): people this phone remembers, or a personal link from the business.
+   mode: form (the fields) | saved (a remembered person) | link (masked; the platform fills the real ones in). */
+const mode = ref('form')
+const people = ref([])
+const person = ref(null)
+const invite = ref(null)
+const remember = ref(false)
+const rememberable = ref(false)
+const nameField = ref(null)
+let editing = null
+const focusName = () => nextTick(() => nameField.value?.focus?.())
+function usePerson(p) {
+  person.value = p
+  Object.assign(form, { name: p.name, email: p.email, phone: p.phone, address: p.address || form.address })
+  mode.value = 'saved'
+  problem.value = ''
+}
+function emptyForm(keep = {}) {
+  editing = null
+  remember.value = false
+  Object.assign(form, { name: '', email: '', phone: '', address: '', birthday: '', news: false, care_ok: false, ...keep })
+  mode.value = 'form'
+  focusName()
+}
+function editPerson() { editing = person.value; remember.value = true; mode.value = 'form'; focusName() }
+// Often a child or a partner: the phone and email stay, the name doesn't.
+const someoneElse = () => emptyForm({ email: form.email, phone: form.phone, address: form.address })
+function forgetPerson() {
+  people.value = dropPerson(people.value, person.value)
+  if (people.value.length) usePerson(people.value[0])
+  else emptyForm()
+}
+function otherDetails() {
+  invite.value = null
+  try { sessionStorage.removeItem('openly_invite') } catch { /* no storage */ }
+  if (people.value.length) usePerson(people.value[0])
+  else emptyForm()
+}
+function keepPerson() {
+  if (mode.value === 'saved') people.value = savePerson(people.value, form, person.value)
+  else if (mode.value === 'form' && remember.value) people.value = savePerson(people.value, form, editing)
+  else if (mode.value === 'form' && editing) people.value = dropPerson(people.value, editing) // unticked while changing them
+  editing = null
+}
+onMounted(() => {
+  rememberable.value = canRemember()
+  people.value = loadPeople()
+  if (people.value.length && mode.value === 'form' && !form.name) usePerson(people.value[0])
+})
+/** /?c=<token>: the business sent this customer their own link. It leaves the address bar (and any tracker's page address) at once. */
+async function loadInvite() {
+  if (!BK) return
+  let token = ''
+  try {
+    const url = new URL(location.href)
+    token = url.searchParams.get('c') || ''
+    if (token) {
+      url.searchParams.delete('c')
+      history.replaceState(history.state, '', url.pathname + url.search + url.hash)
+    } else token = sessionStorage.getItem('openly_invite') || ''
+  } catch { /* no location or storage */ }
+  if (!/^[0-9a-z]{1,11}\.[A-Za-z0-9]{11}$/.test(token)) return
+  const res = await bookingApi.prefill(token)
+  // Expired or turned off: the form opens as usual.
+  if (!res.ok || !res.data?.has?.name) { try { sessionStorage.removeItem('openly_invite') } catch { /* no storage */ } return }
+  try { sessionStorage.setItem('openly_invite', token) } catch { /* no storage */ }
+  invite.value = { ...res.data, token }
+  Object.assign(form, { name: '', email: '', phone: '' })
+  person.value = null
+  mode.value = 'link'
+}
 // Phase 6b: the service's form, when booking asks for it (the answer says bk_form_needed with its questions).
 const needForm = ref(null)
 const formAnswers = ref(null)
@@ -763,22 +863,27 @@ const doneText = computed(() => String(d.value.done_text || info.value?.confirm_
 const manageLink = computed(() => (done.value?.id && done.value?.key ? `/booking/${done.value.id}?k=${done.value.key}` : ''))
 // A form to sign before the visit (not signed yet): straight to it on the booking's page.
 const formLink = computed(() => (manageLink.value && done.value?.form?.name && done.value.form.when !== 'booking' && !done.value.form.signed_id ? manageLink.value + '&form=1' : ''))
+// A saved detail the business's form refuses (an old phone, a missing email): its field opens.
+function showWrong(res) {
+  if (mode.value === 'saved' && /(^|_)(name|email|phone)$/.test(String(res.data?.code || ''))) editPerson()
+}
 async function submit() {
   busy.value = true
   problem.value = ''
   let lang = ''
   try { lang = document.documentElement.lang || '' } catch { /* no document */ }
   formProblem.value = ''
-  const payload = { name: form.name, email: form.email, phone: form.phone, address: form.address, answers: form.answers, website: form.website, lang, tz: zone.value, ...(pass.value ? { pass: passCode.value.trim() } : {}), ...(form.birthday ? { birthday: form.birthday } : {}), ...(form.care_ok ? { care_ok: true } : {}), ...(form.news ? { news: true } : {}), ...(formAnswers.value ? { form: formAnswers.value } : {}) }
+  const payload = { ...(mode.value === 'link' ? { invite: invite.value.token } : {}), name: form.name, email: form.email, phone: form.phone, address: form.address, answers: form.answers, website: form.website, lang, tz: zone.value, ...(pass.value ? { pass: passCode.value.trim() } : {}), ...(form.birthday ? { birthday: form.birthday } : {}), ...(form.care_ok ? { care_ok: true } : {}), ...(form.news ? { news: true } : {}), ...(formAnswers.value ? { form: formAnswers.value } : {}) }
   if (!paid.value) {
-    const res = await bookingApi.book(hold.value.hold, payload)
+    const res = await bookingApi.book(hold.value.hold, payload, keepPerson)
     busy.value = false
     // Openly Bookings before online payments (plans/bookings-api.md): a paid service can't be booked here yet.
     if (res.data?.code === 'bk_pay_later') { problem.value = failText(res, t('Paying online for this service isn\'t open yet. Please contact us to book it.')); return }
     if (formAsked(res)) return
     // Missed bookings: online booking is closed for them (or needs a payment this place can't take): the message says whom to contact.
     if (/noshow/.test(String(res.data?.code || ''))) { problem.value = failText(res, t('Please contact us to book.')); return }
-    if (!res.ok) { problem.value = failText(res, t('Something went wrong. Please try again.')); if (res.status === 410 || res.status === 409) backToTimes(); return }
+    if (!res.ok) { problem.value = failText(res, t('Something went wrong. Please try again.')); showWrong(res); if (res.status === 410 || res.status === 409) backToTimes(); return }
+    keepPerson()
     done.value = res.data
     hold.value = null
     clearInterval(ticker)
@@ -787,7 +892,8 @@ async function submit() {
   }
   const saved = await bookingApi.details(hold.value.hold, payload)
   if (!saved.ok && formAsked(saved)) { busy.value = false; return }
-  if (!saved.ok) { busy.value = false; problem.value = failText(saved, t('Something went wrong. Please try again.')); if (saved.status === 410) backToTimes(); return }
+  if (!saved.ok) { busy.value = false; problem.value = failText(saved, t('Something went wrong. Please try again.')); showWrong(saved); if (saved.status === 410) backToTimes(); return }
+  keepPerson()
   try {
     const product = await fetchProductById(svc.value.product_id)
     await cart.addBooking(product, { key: hold.value.hold, hold: hold.value.hold, when: chosenText.value }, visitDue.value * seats.value)
@@ -805,6 +911,7 @@ function again() {
   Object.assign(form, { answers: {} })
   needForm.value = null
   formAnswers.value = null
+  if (mode.value === 'form' && people.value.length) usePerson(people.value[0])
   if (fixedService.value || list.value.length === 1) { step.value = 'time'; loadMonth() } else backToServices()
 }
 </script>
@@ -884,6 +991,16 @@ function again() {
 .qbk__ltr :deep(input) { direction: ltr; text-align: start; unicode-bidi: plaintext; }
 .qbk__q { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
 .qbk__check { display: flex; gap: 8px; align-items: center; }
+.qbk__me { display: flex; align-items: center; gap: 12px; border: 1px solid var(--qbk-line); border-radius: 12px; padding: 10px 12px; text-align: start; }
+.qbk__me .qbk__face { flex: none; }
+.qbk__metext { flex: 1; min-width: 0; display: grid; overflow-wrap: anywhere; }
+.qbk__metext bdi { display: inline-block; }
+.qbk__people { display: grid; gap: 8px; }
+.qbk__person { width: 100%; min-height: 52px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.qbk__person.on { border-color: var(--qbk-accent); box-shadow: inset 0 0 0 1px var(--qbk-accent); background: color-mix(in srgb, var(--qbk-accent) 10%, transparent); }
+.qbk__melinks { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: .92em; }
+.qbk__melinks .qbk__link, .qbk__me .qbk__link, .qbk__back { min-height: 32px; }
+.qbk__back { justify-self: start; }
 .qbk__hp { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); border: 0; padding: 0; margin: -1px; }
 .qbk__total { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; border-top: 1px solid var(--qbk-line); padding-top: 12px; }
 .qbk__total > * { min-width: 0; overflow-wrap: anywhere; }
