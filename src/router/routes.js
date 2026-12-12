@@ -26,7 +26,7 @@ const pages = (suffix = '') => {
     { path: 'products', name: named('products'), component: ProductsPage },
     { path: 'thank-you', name: named('thank-you'), component: () => import('pages/ThankYouPage.vue') },
     // My account, and its parts at their own address (/my-account/orders, /my-account/details).
-    { path: 'my-account/:part(orders|courses|appointments|giftcards|messages|details)?', name: named('my-account'), component: () => import('pages/AccountPage.vue') },
+    { path: 'my-account/:part(orders|courses|appointments|giftcards|credit|messages|details)?', name: named('my-account'), component: () => import('pages/AccountPage.vue') },
     // Openly Courses: a course's lessons (qwoo-core Qwoo_Courses decides what is open to whom).
     { path: 'learn/:slug/:lesson?', name: named('learn'), component: () => import('pages/LearnPage.vue') },
     // A booking from the link in its emails (?k=key): see, move or cancel it.

@@ -304,7 +304,7 @@ export async function fetchAttributeOptions(ssrContext = null) {
       return {
         taxonomy: attr.taxonomy,
         name: attr.name,
-        terms: (Array.isArray(terms) ? terms : []).filter(t => t.count !== 0).map(t => ({ label: t.name, value: Number(t.id) })),
+        terms: (Array.isArray(terms) ? terms : []).filter(t => t.count !== 0).map(t => ({ label: t.name, value: Number(t.id), ...(t.swatch ? { swatch: t.swatch } : {}) })),
       }
     }))
     return out.filter(a => a.taxonomy && a.terms.length)

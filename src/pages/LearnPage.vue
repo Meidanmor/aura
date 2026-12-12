@@ -57,18 +57,20 @@
           <div class="learn__head">
             <h1 class="learn__h">{{ lesson.title }}</h1>
             <div class="learn__actions">
-              <button v-if="course.access.has" type="button" class="learn__btn learn__btn--ghost" :aria-pressed="lesson.done" :disabled="saving" @click="markDone(!lesson.done)">
+              <button v-if="course.access.has && !lesson.quiz" type="button" class="learn__btn learn__btn--ghost" :aria-pressed="lesson.done" :disabled="saving" @click="markDone(!lesson.done)">
                 {{ lesson.done ? t('Done ✓') : t('Mark as done') }}
               </button>
               <button v-if="lesson.next" type="button" class="learn__btn" @click="go(lesson.next)">{{ t('Next lesson') }}</button>
             </div>
           </div>
           <div v-if="lesson.body" class="learn__body" v-html="lesson.body" />
+          <LessonQuiz v-if="lesson.quiz?.questions?.length" :key="lesson.id" :quiz="lesson.quiz" :course-id="course.id" :lesson-id="lesson.id" :has-access="!!course.access.has" :done="!!lesson.done" @outline="quizOutline" />
           <div v-if="lesson.files?.length" class="learn__files">
             <h2 class="learn__h2">{{ t('Files') }}</h2>
             <a v-for="f in lesson.files" :key="f.url" :href="f.url" target="_blank" rel="noopener" download>{{ f.name }}<small v-if="f.size"> · {{ size(f.size) }}</small></a>
           </div>
           <p v-if="problem" class="learn__bad" role="alert">{{ problem }}</p>
+          <LessonQuestions v-if="lesson.qa" :course-id="course.id" :lesson-id="lesson.id" />
         </template>
       </main>
 
@@ -115,6 +117,8 @@ import { useMeta } from 'quasar'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'src/i18n/index.js'
 import { courseApi } from 'src/composables/useCourses.js'
+import LessonQuiz from 'src/components/account/LessonQuiz.vue'
+import LessonQuestions from 'src/components/account/LessonQuestions.vue'
 
 const { t, locale } = useI18n()
 const route = useRoute()
@@ -190,6 +194,12 @@ async function markDone(done) {
   } else {
     problem.value = failText(res)
   }
+}
+
+// A quiz try came back: the outline (progress, what opened) and, when passed, the lesson is done.
+function quizOutline(outline, passed) {
+  course.value = outline
+  if (passed && lesson.value) lesson.value = { ...lesson.value, done: true }
 }
 
 watch(() => route.params.lesson, () => { if (ready.value) loadLesson() })

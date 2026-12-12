@@ -8,6 +8,11 @@ import { t } from 'src/i18n/index.js'
  * The cart's totals, shipping choice and codes. `cartOf`: the cart to read (the cart and
  * checkout pages pass the Store builder preview's sample cart while it's on; see sample-cart.js).
  */
+const memberNote = (rate) => {
+    const v = (rate.meta_data || []).find(m => m.key === 'qwoo_member_price')?.value
+    return v !== undefined && v !== '' ? ` · ${t('{price} for signed-in shoppers', { price: `⁦${formatCurrency(String(v))}⁩` })}` : ''
+}
+
 export function useCartSummary(cartOf = () => cart) {
     const couponCode = ref('')
     const couponError = ref(null)
@@ -62,7 +67,8 @@ export function useCartSummary(cartOf = () => cart) {
         return rates.map(rate => ({
             // Name and price each in its own direction island (2026-11-30): a name mixing English and
             // Hebrew pulled the price into the Hebrew run ("Standard delivery₪30 – משלוח עד הבית").
-            label: `⁨${String(rate.name || '').trim()}⁩ – ⁦${formatCurrency(rate.price)}⁩`,
+            // A discount for signed-in shoppers (the store's qwoo_member_pct): visitors see that price beside theirs.
+            label: `⁨${String(rate.name || '').trim()}⁩ – ⁦${formatCurrency(rate.price)}⁩` + memberNote(rate),
             value: rate.rate_id,
             // Local pickup's address (Settings → Shipping in the dashboard).
             address: (rate.meta_data || []).find(m => m.key === 'qwoo_pickup_address')?.value || '',

@@ -42,7 +42,14 @@
 
           <div v-for="attribute in o.availableAttributes.value" :key="attribute.name" class="quick-options__group" :class="{ 'is-missing': tried && !o.selectedVariations.value[attribute.name] }" :data-option="attribute.name">
             <div class="quick-options__label">{{ attribute.name }}<template v-if="o.selectedVariations.value[attribute.name]">: {{ o.selectedVariations.value[attribute.name] }}</template></div>
-            <div class="quick-options__choices" role="radiogroup" :aria-label="attribute.name">
+            <SwatchChoices
+                v-if="hasSwatches(o.getOptionsWithDisabled(attribute))"
+                :options="o.getOptionsWithDisabled(attribute)"
+                :selected="o.selectedVariations.value[attribute.name]"
+                :label="attribute.name"
+                @pick="choose(attribute.name, $event)"
+            />
+            <div v-else class="quick-options__choices" role="radiogroup" :aria-label="attribute.name">
               <button
                   v-for="opt in o.getOptionsWithDisabled(attribute)"
                   :key="opt.value"
@@ -101,6 +108,8 @@ import { useSheetDrag } from 'src/composables/useSheetDrag.js'
 import { loopItemUrl } from 'src/components/loops/loop-item.js'
 import { t } from 'src/i18n/index.js'
 import ProductFieldsForm from 'src/components/product/ProductFieldsForm.vue'
+import SwatchChoices from 'src/components/shop/SwatchChoices.vue'
+import { hasSwatches } from 'src/utils/swatch.js'
 
 /**
  * "Choose options" from a product card (the card's Add to Cart Button → Products With

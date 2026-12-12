@@ -14,10 +14,20 @@
     <!-- Variations Selection for Variable Product -->
     <div v-if="p.isVariable" class="q-mb-md">
       <div v-for="attribute in (mounted ? p.availableAttributes : p.openingAttributes)" :key="attribute.id" class="q-mb-sm pb-option" :class="{ 'is-missing': tried && !chosen(attribute.name) }" :data-option="attribute.name">
-        <label class="text-subtitle2 q-mb-xs">{{ attribute.name }}</label>
+        <label class="text-subtitle2 q-mb-xs">{{ attribute.name }}<template v-if="swatched(attribute) && chosen(attribute.name)">: {{ chosen(attribute.name) }}</template></label>
+        <!-- Values with a colour (Products → Attributes): round swatches, whatever Product Options As says. -->
+        <SwatchChoices
+            v-if="swatched(attribute)"
+            :options="p.getOptionsWithDisabled(attribute)"
+            :selected="chosen(attribute.name)"
+            :look="swatchLook"
+            :label="attribute.name"
+            :style="choiceVars"
+            @pick="choose(attribute.name, $event)"
+        />
         <!-- Product Options As "Buttons" / "Cards": one per value, the chosen one marked. -->
         <div
-            v-if="choiceStyle !== 'select'"
+            v-else-if="choiceStyle !== 'select'"
             class="pb-choices"
             :class="`pb-choices--${choiceStyle}`"
             role="radiogroup"
@@ -142,6 +152,8 @@
 
 <script setup>
 import { useFieldIds } from 'src/utils/field-id.js'
+import SwatchChoices from 'src/components/shop/SwatchChoices.vue'
+import { hasSwatches } from 'src/utils/swatch.js'
 import ProductFieldsForm from 'src/components/product/ProductFieldsForm.vue'
 import { computed, inject, onMounted, ref, watch } from 'vue'
 import { matAdd, matArrowDropDown, matCancel, matRemove, matShoppingBag, matShoppingCart } from '@quasar/extras/material-icons'
@@ -250,6 +262,9 @@ const paddingVars = computed(() => {
 })
 
 const choiceStyle = computed(() => (['buttons', 'cards'].includes(d.value.choice_style) ? d.value.choice_style : 'select'))
+// Values With A Colour As: circles / circles with names / buttons with a colour dot.
+const swatchLook = computed(() => (['named', 'chips'].includes(d.value.swatch_look) ? d.value.swatch_look : 'dots'))
+const swatched = (attribute) => hasSwatches(p.getOptionsWithDisabled(attribute))
 const choiceVars = computed(() => {
   const v = {}
   const c = resolveGlobalColor(d.value.choice_color)

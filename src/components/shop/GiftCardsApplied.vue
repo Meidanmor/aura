@@ -1,4 +1,9 @@
 <template>
+  <!-- Cashback (Qwoo_Cashback): the note / "Use my credit" tick, once per page, and the credit line. -->
+  <CreditBox />
+  <div v-if="mode === 'lines' && creditUsed > 0" class="gc-applied gc-applied--lines">
+    <div class="gc-applied__row"><span>{{ t('Credit') }}</span><span class="gc-applied__amount" dir="ltr">−{{ formatCurrency(String(creditUsed)) }}</span></div>
+  </div>
   <div v-if="cards.length" class="gc-applied" :class="`gc-applied--${mode}`">
     <div v-for="c in cards" :key="c.code" class="gc-applied__row">
       <span>{{ t('Gift card ••••{last4}', { last4: c.last4 }) }}</span>
@@ -17,6 +22,7 @@ import { computed, ref } from 'vue'
 import cart from 'src/stores/cart'
 import { formatCurrency } from 'src/utils/formatters.js'
 import { t } from 'src/i18n/index.js'
+import CreditBox from './CreditBox.vue'
 
 /**
  * The gift cards paying for the cart (the store's extensions.qwoo_giftcard):
@@ -25,6 +31,7 @@ import { t } from 'src/i18n/index.js'
  */
 defineProps({ mode: { type: String, default: 'lines' } })
 const cards = computed(() => cart.state.cart_array?.extensions?.qwoo_giftcard?.applied || [])
+const creditUsed = computed(() => Number(cart.state.cart_array?.extensions?.qwoo_giftcard?.credit?.amount) || 0)
 const removing = ref('')
 const error = ref('')
 async function remove(code) {

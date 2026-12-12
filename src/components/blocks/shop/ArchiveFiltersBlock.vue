@@ -30,7 +30,17 @@
       <template v-if="d.show_attributes && (ready || shownAttributes.length)">
         <q-card v-for="attr in attributeLists" :key="attr.taxonomy" class="filters-inner-wrap q-pa-md q-mb-md">
           <div class="text-subtitle1 q-mb-sm">{{ attr.name }}</div>
-          <div v-if="d.attributes_style === 'chips'" class="filters-chips" role="group" :aria-label="attr.name">
+          <!-- Values with a colour: swatches (with names), several can be on. -->
+          <SwatchChoices
+              v-if="hasSwatches(attr.choices)"
+              :options="attr.choices"
+              :selected="a.selectedAttributes[attr.taxonomy] || []"
+              look="named"
+              :label="attr.name"
+              multi
+              @pick="toggle(attr.taxonomy, $event)"
+          />
+          <div v-else-if="d.attributes_style === 'chips'" class="filters-chips" role="group" :aria-label="attr.name">
             <button
                 v-for="term in attr.choices"
                 :key="term.value"
@@ -69,6 +79,8 @@
 
 <script setup>
 import { useFieldIds } from 'src/utils/field-id.js'
+import SwatchChoices from 'src/components/shop/SwatchChoices.vue'
+import { hasSwatches } from 'src/utils/swatch.js'
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { trapFocus } from 'src/utils/focus-trap.js'
 import { matClose } from '@quasar/extras/material-icons'

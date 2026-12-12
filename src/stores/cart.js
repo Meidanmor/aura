@@ -1557,6 +1557,20 @@ async function giftCardAction(action, code) {
   applyServerSnapshot(data || null)
 }
 
+/** Cashback: "Use my credit" on or off for this cart (signed-in shoppers; the store remembers it in the session). */
+async function setCredit(on) {
+  if (isOffline()) throw new Error(t("You're offline. Connect to the internet to change the code."))
+  const res = await fetchWithToken(`${storeApiBase(null)}/cart/extensions`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ namespace: 'qwoo-giftcard', data: { action: 'credit', on: !!on } })
+  })
+  const data = await res.json().catch(() => null)
+  if (!res.ok) throw new Error(data?.message ? new DOMParser().parseFromString(data.message, 'text/html').documentElement.textContent : t('Something went wrong. Please try again.'))
+  applyServerSnapshot(data || null)
+}
+
 async function removeGiftCard(code) {
   if (isOffline()) throw new Error(t("You're offline. Connect to the internet to change the code."))
   await giftCardAction('remove', code)
@@ -1761,6 +1775,7 @@ export default {
   addGiftCard,
   addBooking,
   removeGiftCard,
+  setCredit,
   placeOrder,
   syncLocalCartWithServer,
   mergeLocalCartWithServer,

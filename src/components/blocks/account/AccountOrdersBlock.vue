@@ -4,6 +4,11 @@
     <p v-if="user?.sample" class="account-sample-note">{{ t('Customers see their gift cards here.') }}</p>
     <GiftCardsSection v-else />
   </CheckoutPart>
+  <!-- My account → Credit (cashback). -->
+  <CheckoutPart v-else-if="isIn && shown && creditPart" :data="{ ...d, title: '' }" :default-title="t('Credit')" class="account-orders-block account-credit">
+    <p v-if="user?.sample" class="account-sample-note">{{ t('Customers see their credit here.') }}</p>
+    <CreditSection v-else />
+  </CheckoutPart>
   <!-- My account → My courses (Openly Courses). -->
   <CheckoutPart v-else-if="isIn && shown && learn" :data="{ ...d, title: '' }" :default-title="t('My courses')" class="account-orders-block account-courses">
     <p v-if="user?.sample" class="account-sample-note">{{ t('Customers see their courses here.') }}</p>
@@ -29,6 +34,7 @@
 import { computed, inject } from 'vue'
 import OrdersSection from 'src/components/account/OrdersSection.vue'
 import GiftCardsSection from 'src/components/account/GiftCardsSection.vue'
+import CreditSection from 'src/components/account/CreditSection.vue'
 import MessagesSection from 'src/components/account/MessagesSection.vue'
 import BookingsSection from 'src/components/account/BookingsSection.vue'
 import CoursesSection from 'src/components/account/CoursesSection.vue'
@@ -42,10 +48,11 @@ const props = defineProps({ data: { type: Object, required: true }, blockId: { t
 const { t } = useI18n()
 const d = computed(() => props.data.data || {})
 const { user, signedIn: isIn } = useAccountView()
-const shown = usePartShown(() => d.value, ['orders', 'courses', 'appointments', 'giftcards', 'messages'])
+const shown = usePartShown(() => d.value, ['orders', 'courses', 'appointments', 'giftcards', 'credit', 'messages'])
 const accountPage = inject('accountPage', null)
 const appts = computed(() => accountPage?.part === 'appointments')
 const gifts = computed(() => accountPage?.part === 'giftcards')
+const creditPart = computed(() => accountPage?.part === 'credit')
 const learn = computed(() => accountPage?.part === 'courses')
 const msgs = computed(() => accountPage?.part === 'messages')
 </script>

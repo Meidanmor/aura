@@ -6,6 +6,8 @@
  *   lesson(slug, lesson)               a lesson's content, or { locked: sign_in | no_access | later | after_previous }
  *   progress(course, lesson, body)     { done?, pos? } → the outline again
  *   mine()                             the signed-in person's courses
+ *   quiz(course, lesson, answers)      a quiz try: { score, pass, passed, tries, left, results, outline }
+ *   qa(course, lesson) / ask(…, body)  the questions under a lesson (students only)
  */
 import { computed, reactive, watch } from 'vue'
 import { fetchWithToken } from 'src/composables/useApiFetch.js'
@@ -23,6 +25,9 @@ export const courseApi = {
   lesson: (slug, lesson) => get('courses/lesson', { slug, lesson }),
   progress: (course, lesson, body) => post('courses/progress', { course, lesson, ...body }),
   mine: () => get('my-courses'),
+  quiz: (course, lesson, answers) => post('courses/quiz', { course, lesson, answers }),
+  qa: (course, lesson) => get('courses/qa', { course, lesson }),
+  ask: (course, lesson, body) => post('courses/qa', { course, lesson, body }),
 }
 
 const state = reactive({ forUser: 0, loading: false, list: [], failed: false })

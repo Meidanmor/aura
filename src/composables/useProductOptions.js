@@ -31,13 +31,15 @@ export function useProductOptions(product, { syncAddress = false } = {}) {
 
   function getOptionsWithDisabled(attribute) {
     // Get all original options for this attribute
-    const allOptions = product.value.attributes
-      .find(a => a.name === attribute.name)?.terms.map(t => t.name) || []
+    const terms = product.value.attributes
+      .find(a => a.name === attribute.name)?.terms || []
 
-    return allOptions.map(opt => ({
-      label: opt,
-      value: opt,
-      disable: !attribute.options.includes(opt)
+    // swatch: the value's colour (src/utils/swatch.js), when the owner gave it one.
+    return terms.map(t => ({
+      label: t.name,
+      value: t.name,
+      swatch: t.swatch || null,
+      disable: !attribute.options.includes(t.name)
     }))
   }
 

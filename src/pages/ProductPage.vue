@@ -13,7 +13,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted, computed, useSSRContext, watch, provide, reactive, markRaw } from 'vue'
+import { ref, onMounted, onUnmounted, computed, useSSRContext, watch, provide, reactive, markRaw, nextTick } from 'vue'
 import { shopGate } from 'src/utils/shop-mode.js'
 import { sendPersonalizationEvent } from 'src/utils/personalization.js'
 import { rememberViewed } from 'src/utils/recently-viewed.js'
@@ -98,8 +98,11 @@ if (process.env.CLIENT) {
 
 // Photos and videos in the owner's order: the Store API's images, with the
 // store's videos (extensions.qwoo.videos) put back in their places.
+// The chosen option's own photo when the product's photos don't have it (it goes first).
+const optionPhoto = ref(null)
 const gallery = computed(() => {
   const list = (product.value?.images || []).map((img) => ({ ...img, kind: 'image' }))
+  if (optionPhoto.value) list.unshift({ ...optionPhoto.value, kind: 'image' })
   for (const v of product.value?.extensions?.qwoo?.videos || []) {
     list.splice(Math.min(v.position, list.length), 0, { kind: 'video', id: v.id, src: v.src, type: v.type })
   }
@@ -115,6 +118,25 @@ const imagesCarousel = useCarousel(
     }
 )
 imagesCarousel.recompute()
+
+// Choosing an option (a colour…) shows that option's photo, like WooCommerce does.
+const samePhoto = (a, b) => (a.id && b.id && a.id === b.id) || (a.src && a.src === b.src)
+watch(() => selectedVariation.value?.id, async () => {
+  const own = selectedVariation.value?.images?.[0]
+  if (!own?.src) {
+    if (optionPhoto.value) { optionPhoto.value = null; await nextTick(); imagesCarousel.recompute(true); imagesCarousel.slide.value = 0 }
+    return
+  }
+  const inProduct = (product.value?.images || []).some((img) => samePhoto(img, own))
+  const next = inProduct ? null : own
+  if ((next?.src || '') !== (optionPhoto.value?.src || '')) {
+    optionPhoto.value = next
+    await nextTick()
+    imagesCarousel.recompute(true)
+  }
+  const index = gallery.value.findIndex((item) => item.kind === 'image' && samePhoto(item, own))
+  if (index >= 0) imagesCarousel.slide.value = index
+})
 
 // 🟢 Run on SSR only
 // Inside your Page or Layout
@@ -452,6 +474,7 @@ watch(
 
     enhanceProduct().catch(console.error)
     trackView()
+    optionPhoto.value = null
     imagesCarousel.slide.value = 0
     imagesCarousel.recompute(true)
 
