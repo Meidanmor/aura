@@ -6,7 +6,7 @@
         <q-input autocomplete="billing address-line1" aria-required="true" :for="fid('f1')" v-model="c.form.billing.address_1" v-bind="look" :label="t('Billing Address *')" class="q-mb-sm" @blur="c.handleInputBlur" />
         <q-input autocomplete="billing address-level2" aria-required="true" :for="fid('f2')" v-model="c.form.billing.city" v-bind="look" :label="t('City *')" class="q-mb-sm" @blur="c.handleInputBlur" />
         <q-input autocomplete="billing postal-code" :for="fid('f3')" v-model="c.form.billing.postcode" v-bind="look" :label="t('Postcode')" class="q-mb-sm" @blur="c.handleInputBlur" />
-        <q-input autocomplete="billing country-name" :for="fid('f4')" v-model="c.form.billing.country" v-bind="look" :label="t('Country')" @blur="c.handleInputBlur" />
+        <q-input autocomplete="billing country-name" :for="fid('f4')" :model-value="countryName(c.form.billing.country)" v-bind="look" readonly :label="t('Country')" @blur="c.handleInputBlur" />
       </template>
     </CheckoutPart>
   </q-form>
@@ -16,6 +16,7 @@
 import { useFieldIds } from 'src/utils/field-id.js'
 import { computed, inject, onUnmounted, ref, watch } from 'vue'
 import CheckoutPart from './CheckoutPart.vue'
+import { countryName } from 'src/utils/country-name.js'
 
 const fid = useFieldIds()
 

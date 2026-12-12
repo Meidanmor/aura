@@ -15,7 +15,7 @@ import { planLine } from 'src/utils/subscription.js'
  * the next (or, after a free trial, the first) charge. The line's own total is what is paid today.
  */
 const props = defineProps({ item: { type: Object, required: true } })
-const plan = computed(() => props.item.sub || (props.item.extensions?.qwoo_sub?.every ? props.item.extensions.qwoo_sub : null))
+const plan = computed(() => props.item.sub || (props.item.extensions?.qwoo_sub?.unit ? props.item.extensions.qwoo_sub : null))
 const line = computed(() => planLine(plan.value, props.item.prices || {}, plan.value?.price))
 </script>
 

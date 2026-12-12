@@ -45,7 +45,7 @@
         </picture>
         <div class="cb-slide__overlay" :style="overlayStyle(slide)" />
         <ProductTags v-if="slide.tags?.length" :tags="slide.tags" :image="slide.image" :mobile-image="slide.mobile_image" @open="paused = $event" />
-        <div class="cb-slide__content" :class="`cb-slide__content--${slide.content_align || 'center'}`" :style="{ color: resolveGlobalColor(slide.text_color) || '#fff' }">
+        <div class="cb-slide__content" :class="[`cb-slide__content--${slide.content_align || 'center'}`, motionClass]" :style="{ color: resolveGlobalColor(slide.text_color) || '#fff' }">
           <h2 v-if="slide.title" class="cb-slide__title" v-bind="titleText"><span v-html="sanitizeSectionText(slide.title)" /></h2>
           <p v-if="slide.text" class="cb-slide__text" v-bind="slideText">{{ slide.text }}</p>
           <q-btn
@@ -411,6 +411,10 @@ const heroAutoplay = computed(() => (paused.value ? false : autoplayMs.value || 
 const slideIndex = ref(0)
 const fade = computed(() => d.value.slide_transition === 'fade')
 const linesLook = computed(() => d.value.dots_look === 'lines')
+// Slide Text Comes In: the shown slide's title, text and button come in one after another.
+// Quasar mounts each slide's panel when it is shown, so a CSS animation plays on every change
+// (the first slide too, autoplay too); a swipe only changes the slide on release.
+const motionClass = computed(() => (['rise', 'fade', 'from_side'].includes(d.value.content_motion) ? `cb-mo cb-mo--${d.value.content_motion}` : ''))
 const pad = (n) => String(n).padStart(2, '0')
 // Without autoplay the line shows how far along the slides are.
 const barStyle = computed(() => (heroAutoplay.value
@@ -611,6 +615,26 @@ const cssVars = computed(() => {
 @media (max-width: 767px) {
   .cb-only-next-m :deep(.q-carousel__prev-arrow), .cb-only-next-m .cb-row__arrow--prev,
   .cb-only-prev-m :deep(.q-carousel__next-arrow), .cb-only-prev-m .cb-row__arrow--next { display: none; }
+}
+
+/* Slide Text Comes In (content_motion). Reduced motion: no animation at all. */
+.cb-mo > * { animation: cb-mo-in 600ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.cb-mo > :nth-child(2) { animation-delay: 110ms; }
+.cb-mo > :nth-child(3) { animation-delay: 220ms; }
+.cb-mo > :nth-child(n+4) { animation-delay: 330ms; }
+.cb-mo--rise { --cb-mo-y: 24px; }
+.cb-mo--from_side { --cb-mo-x: -32px; }
+[dir="rtl"] .cb-mo--from_side { --cb-mo-x: 32px; }
+@keyframes cb-mo-in {
+  from { opacity: 0; transform: translate(var(--cb-mo-x, 0), var(--cb-mo-y, 0)); }
+  to { opacity: 1; transform: none; }
+}
+/* The leaving slide's text fades out. */
+.cb-hero :deep([class*="-leave-active"] .cb-mo) { animation: cb-mo-out 300ms ease both; }
+.cb-hero :deep([class*="-leave-active"] .cb-mo > *) { animation: none; }
+@keyframes cb-mo-out { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .cb-mo > *, .cb-hero :deep([class*="-leave-active"] .cb-mo) { animation: none; }
 }
 
 /* Slow zoom: the shown slide's photo grows a little while it's on screen. */

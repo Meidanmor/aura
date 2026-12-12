@@ -13,13 +13,14 @@
         <span class="checkout-terms"><template v-for="(p, i) in termsParts" :key="i"><a v-if="p.to" :href="p.to" :target="inTab ? '_blank' : undefined" rel="noopener" @click.stop="openLegal($event, p.to)">{{ p.text }}</a><template v-else>{{ p.text }}</template></template>{{ ' *' }}</span>
       </q-checkbox>
     </div>
+    <!-- Subscriptions in the cart: what will be charged, when and how to cancel, said above the button (placing the
+         order agrees; Legal 2026-12-12). -->
+    <p v-for="(line, i) in subConsent" :key="'sub' + i" class="checkout-terms checkout-terms--line checkout-sub-consent">{{ line }}</p>
     <!-- The checkout in steps: Continue until the last step, and Back. -->
     <div class="checkout-place-order__buttons">
       <q-btn v-if="c.stepsOn && c.stepIndex > 0" flat no-caps class="checkout-back-btn" :label="t('Back')" @click="c.goStep(c.stepIndex - 1)" />
       <q-btn class="place-order-btn" :label="c.lastStep ? d.button_label || t('Place Order') : d.continue_label || t('Continue')" :color="buttonBg ? undefined : 'secondary'" :style="buttonColors" :disable="c.cart.state.offline" @click="c.placeOrder" />
     </div>
-    <!-- Subscriptions in the cart: what will be charged and when, said before the order is placed (placing it agrees). -->
-    <p v-for="(line, i) in subConsent" :key="'sub' + i" class="checkout-terms checkout-terms--line checkout-sub-consent">{{ line }}</p>
     <!-- Terms as a line under the button (no box): placing the order is agreeing, like the platform's sign-up. -->
     <p v-if="c.lastStep && c.termsRequired && asLine" class="checkout-terms checkout-terms--line"><template v-for="(p, i) in termsParts" :key="i"><a v-if="p.to" :href="p.to" :target="inTab ? '_blank' : undefined" rel="noopener" @click.stop="openLegal($event, p.to)">{{ p.text }}</a><template v-else>{{ p.text }}</template></template></p>
     <LegalPagePopup v-if="!inTab" v-model:path="legalOpen" />
@@ -42,7 +43,7 @@ const d = computed(() => props.data.data || {})
 const buttonBg = computed(() => resolveGlobalColor(d.value.button_bg))
 const buttonColors = computed(() => ({ ...(buttonBg.value ? { background: buttonBg.value } : {}), ...(d.value.button_text ? { color: resolveGlobalColor(d.value.button_text) } : {}) }))
 
-const subConsent = computed(() => (c?.lastStep ? (c.cartItems || []).filter((i) => i.sub).map((i) => consentLine(i.sub, i.prices || {}, i.sub.price)) : []))
+const subConsent = computed(() => (c?.lastStep ? (c.cartItems || []).filter((i) => i.sub).map((i) => consentLine(i.sub, i.prices || {}, i.sub.price, c.paymentMethod)) : []))
 const asLine = computed(() => d.value.terms_look === 'line')
 const inTab = computed(() => d.value.terms_open === 'tab')
 // No box to tick: the order carries the agreement (the store records it on the order).
@@ -94,5 +95,5 @@ function openLegal(e, to) {
 .is-full .checkout-back-btn { order: 2; }
 .checkout-terms a { color: inherit; text-decoration: underline; }
 .checkout-terms--line { margin: 0; font-size: 13px; opacity: .8; }
-.checkout-sub-consent { margin-top: 6px; }
+.checkout-sub-consent { margin: 6px 0 10px; }
 </style>

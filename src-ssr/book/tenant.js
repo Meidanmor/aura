@@ -27,6 +27,7 @@ const GLOBALS = {
   __QWOO_SHOP: () => (here()?.site ? BOOKINGS_SHOP : null),
   __QWOO_PRODUCT_START: () => null,
   __QWOO_WEBP: () => false,
+  __QWOO_SUBS: () => false,
 }
 for (const [name, get] of Object.entries(GLOBALS)) {
   // A setter that does nothing: code that still assigns one can't overwrite another request's value.

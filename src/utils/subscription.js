@@ -12,9 +12,10 @@ import { formatStoreAmount } from 'src/utils/formatters.js'
  */
 export function subPlan(item, variationId = 0) {
   const ext = item?.extensions?.qwoo_sub
-  if (!ext) return null
+  // Not a subscription: PHP's empty array arrives as [] (and [].every is the array method, not a period).
+  if (!ext || Array.isArray(ext) || typeof ext !== 'object') return null
   if (ext.plan) return ext.plan
-  if (ext.every) return ext // a cart line: the plan itself
+  if (Number(ext.every) > 0 && ext.unit) return ext // a cart line: the plan itself
   if (variationId && ext.variations) return ext.variations[String(variationId)] || null
   return null
 }
@@ -22,7 +23,7 @@ export function subPlan(item, variationId = 0) {
 /** Every variation of a product with options is a subscription on the same period: its period. */
 export function sharedPlan(item) {
   const vars = item?.extensions?.qwoo_sub?.variations
-  const list = vars ? Object.values(vars) : []
+  const list = vars && typeof vars === 'object' ? Object.values(vars) : []
   if (!list.length) return null
   const first = list[0]
   return list.every((p) => p.every === first.every && p.unit === first.unit) ? first : null
@@ -76,12 +77,40 @@ export function planLine(plan, prices, minor) {
   return s
 }
 
-/** The checkout's agreement line for one subscription line. */
-export function consentLine(plan, prices, minor) {
+/**
+ * The checkout's agreement line for one subscription line, shown above Place order (wording from the Legal chat,
+ * 2026-12-12; gender-free in Hebrew). Parts in order, leaving out what doesn't apply: the start (with or without a
+ * free trial; "N payments" says how many and the last date), the sign-up fee, saved card or payment link (by the
+ * payment method chosen now), and how to cancel. The cart line carries next_text (first charge / trial end),
+ * last_text (last of N payments), contact (the store's email when shoppers can't cancel themselves), refund
+ * (Israel, yearly: the unused part is refunded) and auto_methods (methods that charge each renewal by themselves).
+ */
+export function consentLine(plan, prices, minor, method = '') {
   const amount = money(prices, minor ?? plan.price)
+  const period = periodShort(plan)
+  const trial = Number(plan.trial_days) || 0
   const payments = Number(plan.payments) || 0
-  if (payments > 0) return t('I agree to pay {amount} {period}, {n} payments in all.', { amount, period: periodLong(plan), n: payments })
-  return plan.cancel !== false
-    ? t('I agree to pay {amount} {period} until I cancel. I can cancel any time in my account.', { amount, period: periodLong(plan) })
-    : t('I agree to pay {amount} {period} until the subscription is cancelled.', { amount, period: periodLong(plan) })
+  const fee = Number(plan.signup_fee) || 0
+  const parts = []
+  if (trial > 0) {
+    parts.push(payments > 0
+      ? t('By placing this order, you start a free trial until {trial_end}. Then you\'ll pay {amount} {period}, from {trial_end}, {n} payments in all (the last on {last_date}).', { trial_end: plan.next_text, amount, period, n: payments, last_date: plan.last_text })
+      : t('By placing this order, you start a free trial until {trial_end}. Then you\'ll pay {amount} {period}, from {trial_end}, until you cancel.', { trial_end: plan.next_text, amount, period }))
+  } else {
+    parts.push(payments > 0
+      ? t('By placing this order, you agree to pay {amount} today and then {amount} {period}, {n} payments in all (the last on {last_date}).', { amount, period, n: payments, last_date: plan.last_text })
+      : t('By placing this order, you agree to pay {amount} today and then {amount} {period} until you cancel.', { amount, period }))
+  }
+  if (fee > 0) parts.push(t('Plus a one-time sign-up fee of {fee} today.', { fee: money(prices, plan.signup_fee) }))
+  parts.push((plan.auto_methods || []).includes(method)
+    ? t('Your card is saved with the store\'s payment provider and charged on each renewal.')
+    : t('Before each payment you\'ll get an email with a payment link.'))
+  if (plan.cancel !== false || payments === 0) {
+    parts.push(plan.refund
+      ? t('You can cancel any time in My account → Subscriptions. Payments stop and the unused part is refunded.')
+      : t('You can cancel any time in My account → Subscriptions. Payments stop, and time you already paid for stays open until it ends.'))
+  } else if (plan.contact) {
+    parts.push(t('To cancel, contact us at {email}.', { email: plan.contact }))
+  }
+  return parts.join(' ')
 }

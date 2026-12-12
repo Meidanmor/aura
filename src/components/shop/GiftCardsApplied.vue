@@ -1,6 +1,6 @@
 <template>
   <!-- Cashback (Qwoo_Cashback): the note / "Use my credit" tick, once per page, and the credit line. -->
-  <CreditBox />
+  <CreditBox :opts="cashback" />
   <div v-if="mode === 'lines' && creditUsed > 0" class="gc-applied gc-applied--lines">
     <div class="gc-applied__row"><span>{{ t('Credit') }}</span><span class="gc-applied__amount" dir="ltr">−{{ formatCurrency(String(creditUsed)) }}</span></div>
   </div>
@@ -29,7 +29,8 @@ import CreditBox from './CreditBox.vue'
  * "lines" in the totals, "chips" (with Remove and what stays on the card) by
  * the code field.
  */
-defineProps({ mode: { type: String, default: 'lines' } })
+// cashback: a totals block's "Show What This Order Gives Back" options (CreditBox).
+defineProps({ mode: { type: String, default: 'lines' }, cashback: { type: Object, default: null } })
 const cards = computed(() => cart.state.cart_array?.extensions?.qwoo_giftcard?.applied || [])
 const creditUsed = computed(() => Number(cart.state.cart_array?.extensions?.qwoo_giftcard?.credit?.amount) || 0)
 const removing = ref('')

@@ -5,7 +5,7 @@
     <div v-else v-html="p.safePrice"></div>
     <p v-if="subLine" class="product-price__sub">{{ subLine }}</p>
     <p v-if="cashback" class="product-price__cashback" :class="cbText.class" :style="cbText.style">
-      <span>{{ cashback.before }}</span><router-link v-if="cashback.login" to="/my-account" class="product-price__login">{{ t('Sign in or create an account') }}</router-link><span v-if="cashback.after">{{ cashback.after }}</span>
+      <span>{{ cashback.before }}</span><component :is="loginLink.is" v-if="cashback.login" v-bind="loginLink.attrs" class="product-price__login">{{ t('Sign in or create an account') }}</component><span v-if="cashback.after">{{ cashback.after }}</span>
     </p>
   </div>
 </template>
@@ -13,6 +13,7 @@
 <script setup>
 import { computed, inject, onMounted, ref } from 'vue'
 import { textStyle, tsKeys } from 'src/utils/text-style.js'
+import { signInLink } from 'src/utils/sign-in-link.js'
 import { isCatalog } from 'src/utils/shop-mode.js'
 import { formatCurrency } from 'src/utils/formatters.js'
 import { useAccount } from 'src/composables/useAccount.js'
@@ -32,6 +33,7 @@ onMounted(() => { mounted.value = true })
 const d = computed(() => props.data.data || {})
 const priceText = computed(() => textStyle(d.value, tsKeys('price')))
 const cbText = computed(() => textStyle(d.value, tsKeys('cashback')))
+const loginLink = computed(() => signInLink(d.value.cashback_link))
 // Sold as a subscription: "7 days free trial, then ₪99 every month. Cancel any time." (the chosen variant's, once mounted).
 const subLine = computed(() => {
   const item = mounted.value && p?.selectedVariation && !p.variationLoading ? p.selectedVariation : p?.product

@@ -23,7 +23,7 @@
             {{ item.name }}
             <GiftLineDetails v-if="item.gift" :gift="item.gift" />
             <FieldLineDetails v-if="item.fields || item.extensions?.qwoo_fields?.answers" :item="item" />
-            <SubLineDetails v-if="item.sub || item.extensions?.qwoo_sub?.every" :item="item" />
+            <SubLineDetails v-if="item.sub || item.extensions?.qwoo_sub?.unit" :item="item" />
             <div v-for="(variation, index) in item.variation || []" :key="index" class="text-caption">{{ variation.attribute }}: {{ optionLabel(variation) }}</div>
           </div>
           <div class="co-sum__amount" dir="ltr">{{ formatCurrency(item.totals?.line_total ?? (parseInt(toRaw(item.prices)?.price || 0) * item.quantity).toString()) }}</div>
@@ -37,7 +37,7 @@
           <div v-for="line in lines" :key="line.key" class="co-sum__line">
             <span>{{ line.label }}</span><span dir="ltr">{{ line.amount }}</span>
           </div>
-          <GiftCardsApplied />
+          <GiftCardsApplied :cashback="cashbackOpts" />
         </template>
         <div v-if="d.show_grand !== false" class="co-sum__line co-sum__total text-h6" :class="totalText.class" :style="totalText.style">
           <span>{{ t('Total') }}</span><span dir="ltr">{{ formatCurrency(c.cartTotal) }}</span>
@@ -71,6 +71,8 @@ import { t } from 'src/i18n/index.js'
 const props = defineProps({ data: { type: Object, required: true }, blockId: { type: String, default: '' }, page: { type: String, default: '' } })
 const c = inject('checkoutPage', null)
 const d = computed(() => props.data.data || {})
+// "Show What This Order Gives Back" (Cashback): handed to the totals' CreditBox.
+const cashbackOpts = computed(() => (d.value.cashback ? { text: d.value.cashback_text || '', look: textStyle(d.value, tsKeys('cashback')), link: d.value.cashback_link || '' } : null))
 const bodyId = `co-sum-${useId()}`
 const size = computed(() => toCssLength(d.value.image_size) || '64px')
 const titleText = computed(() => textStyle(d.value, tsKeys('title'), 'headings'))

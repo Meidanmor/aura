@@ -21,7 +21,7 @@ export const demoStore = globalThis.__QWOO_DEMO_ALS || (globalThis.__QWOO_DEMO_A
 export const here = () => demoStore.getStore() || null
 
 // Written by site-content.js for each request, read by the render: per request here.
-const GLOBALS = ['__QWOO_SITE', '__QWOO_BADGE', '__QWOO_SHOP', '__QWOO_PRODUCT_START', '__QWOO_WEBP']
+const GLOBALS = ['__QWOO_SITE', '__QWOO_BADGE', '__QWOO_SHOP', '__QWOO_PRODUCT_START', '__QWOO_WEBP', '__QWOO_SUBS']
 for (const name of GLOBALS) {
   Object.defineProperty(globalThis, name, {
     get: () => here()?.g?.[name],

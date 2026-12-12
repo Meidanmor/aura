@@ -17,7 +17,7 @@
             </div>
             <GiftLineDetails v-if="item.gift" :gift="item.gift" />
             <FieldLineDetails v-if="item.fields || item.extensions?.qwoo_fields?.answers" :item="item" />
-            <SubLineDetails v-if="item.sub || item.extensions?.qwoo_sub?.every" :item="item" />
+            <SubLineDetails v-if="item.sub || item.extensions?.qwoo_sub?.unit" :item="item" />
             <div v-if="item.variation && item.variation.length > 0">
               <div v-for="(variation, index) in item.variation" :key="index">{{ variation.attribute }}: {{ optionLabel(variation) }}</div>
             </div>

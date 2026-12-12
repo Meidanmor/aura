@@ -23,11 +23,12 @@
           <template v-if="s.can_cancel && !['cancelled', 'ended'].includes(s.status)">
             <button v-if="asking !== s.id" type="button" class="my-subs__link" @click="asking = s.id">{{ t('Cancel subscription') }}</button>
             <span v-else class="my-subs__ask" role="group" :aria-label="t('Cancel subscription')">
-              <span>{{ s.next_text ? t('No more charges. It stays open until {date}.', { date: s.next_text }) : t('No more charges.') }}</span>
+              <span>{{ s.cancel_refund ? t('No more charges. The unused part is refunded and it closes now.') : s.next_text ? t('No more charges. It stays open until {date}.', { date: s.next_text }) : t('No more charges.') }}</span>
               <button type="button" class="my-subs__link" :disabled="busy" @click="doCancel(s)">{{ t('Yes, cancel') }}</button>
               <button type="button" class="my-subs__link" :disabled="busy" @click="asking = 0">{{ t('Keep it') }}</button>
             </span>
           </template>
+          <span v-else-if="s.contact && !['cancelled', 'ended'].includes(s.status)" class="my-subs__meta" :title="t('Cancel subscription')">{{ t('To cancel, contact us at {email}.', { email: s.contact }) }}</span>
         </div>
         <p v-if="errors[s.id]" class="text-negative my-subs__meta" role="alert">{{ errors[s.id] }}</p>
       </li>
