@@ -1,4 +1,6 @@
 <template>
+  <!-- Always here (empty when another box draws): it tells whether this place is on screen. -->
+  <div ref="spot" class="credit-box-spot">
   <div v-if="owner && info" class="credit-box">
     <!-- Visitors: the store's note, {login} as the link to sign in or make an account. -->
     <!-- A totals block's "Show What This Order Gives Back": the amount this cart gives back. -->
@@ -15,13 +17,15 @@
     </template>
     <div v-if="error" class="text-negative text-caption">{{ error }}</div>
   </div>
+  </div>
 </template>
 
 <script>
 import { reactive } from 'vue'
 // Shared by every CreditBox on the page: the first mounted one draws (cart and checkout pages
 // can have several totals blocks; the note and the tick must show once). One with a block's
-// cashback options (opts) goes first.
+// cashback options (opts) goes first, and one that is on this screen before one hidden on it (a phone-only
+// Order Summary before the desktop one: store 78 showed the line only on phones).
 const claims = reactive([])
 let next = 0
 </script>
@@ -41,10 +45,30 @@ import { signInLink } from 'src/utils/sign-in-link.js'
  */
 const props = defineProps({ opts: { type: Object, default: null } })
 const me = ++next
-onMounted(() => { claims.push({ me, pri: props.opts ? 1 : 0 }) })
-onBeforeUnmount(() => { const i = claims.findIndex((c) => c.me === me); if (i >= 0) claims.splice(i, 1) })
+const spot = ref(null)
+// Hidden on this screen size (its block or section is off here): no boxes from the layout.
+const shown = () => !!spot.value && spot.value.getClientRects().length > 0
+let frame = 0
+function look() {
+  cancelAnimationFrame(frame)
+  frame = requestAnimationFrame(() => {
+    const c = claims.find((x) => x.me === me)
+    if (c && c.vis !== shown()) c.vis = shown()
+  })
+}
+onMounted(() => {
+  claims.push({ me, pri: props.opts ? 1 : 0, vis: shown() })
+  window.addEventListener('resize', look, { passive: true })
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', look)
+  cancelAnimationFrame(frame)
+  const i = claims.findIndex((c) => c.me === me)
+  if (i >= 0) claims.splice(i, 1)
+})
 const owner = computed(() => {
-  const best = claims.reduce((a, c) => (!a || c.pri > a.pri ? c : a), null)
+  const score = (c) => (c.vis ? 2 : 0) + c.pri
+  const best = claims.reduce((a, c) => (!a || score(c) > score(a) ? c : a), null)
   return best?.me === me
 })
 const mine = computed(() => props.opts || {})

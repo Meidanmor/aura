@@ -50,7 +50,7 @@ import { chromeTarget } from 'src/utils/layouts.js'
 import { checkSession, useAccount } from 'src/composables/useAccount.js'
 import { asResponsive, toCssLength } from 'src/composables/useSectionStyle.js'
 import { resolveGlobalColor } from 'src/utils/resolve-global-color.js'
-import { countView, markShown, matchesInterestAudience, mayOpenBySelf, popupIdOf } from 'src/utils/popups.js'
+import { countView, hostGone, hostReady, markShown, matchesInterestAudience, mayOpenBySelf, popupIdOf } from 'src/utils/popups.js'
 import { getInterestedCategoryIds } from 'src/utils/recently-viewed.js'
 import { audienceReady, inAudience, sendPersonalizationEvent } from 'src/utils/personalization.js'
 import { useI18n } from 'src/i18n/index.js'
@@ -248,10 +248,14 @@ onMounted(async () => {
     const config = await loadPageConfig('popups', false).catch(() => null)
     popups.value = Array.isArray(config?.popups) ? config.popups : []
     await arm()
+    // A "#popup:" link tapped before this host was ready (popups.js catchEarlyPopupLinks).
+    const early = hostReady()
+    if (early) openById(early)
     openFromHash()
   }
 })
 onBeforeUnmount(() => {
+  hostGone()
   document.removeEventListener('click', onClick, true)
   window.removeEventListener('qwoo:popup', onOpenEvent)
   unsubscribe()

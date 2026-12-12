@@ -7,10 +7,43 @@ import { chromeMatch } from 'src/utils/layouts.js'
 
 export const POPUP_LINK = /#popup:(pp_[A-Za-z0-9]{3,20})/
 
-/** Opens a popup from anywhere (PopupHost listens). */
+// PopupHost is drawn only after the first touch / scroll / mouse move and then loads the popups, so a first tap on
+// a "#popup:" link reached no host: the browser changed the address, the host opened the popup from it and it
+// closed again a moment later (store 78, 2026-12-12). Until the host is ready, catchEarlyPopupLinks() keeps the
+// link's popup here and the host opens it when it's ready (hostReady()).
+let hostUp = false
+let waiting = ''
+
+/** Opens a popup from anywhere (PopupHost listens; before it's ready, it opens this one when it is). */
 export function openPopup(id) {
   if (typeof window === 'undefined' || !id) return
+  if (!hostUp) { waiting = id; return }
   window.dispatchEvent(new CustomEvent('qwoo:popup', { detail: { id } }))
+}
+
+/** PopupHost has its popups: returns the popup a link asked for meanwhile ('' = none). */
+export function hostReady() {
+  hostUp = true
+  const id = waiting
+  waiting = ''
+  return id
+}
+export function hostGone() { hostUp = false }
+
+/** From the layout's first mount: "#popup:" clicks while PopupHost isn't ready yet wait for it, with no address change. */
+export function catchEarlyPopupLinks() {
+  if (typeof document === 'undefined') return () => {}
+  const onClick = (e) => {
+    if (hostUp || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    const a = e.target?.closest?.('a[href*="#popup:"]')
+    const id = a ? popupIdOf(a.getAttribute('href')) : ''
+    if (!id) return
+    e.preventDefault()
+    e.stopImmediatePropagation()
+    openPopup(id)
+  }
+  document.addEventListener('click', onClick, true)
+  return () => document.removeEventListener('click', onClick, true)
 }
 
 /** The popup id a link opens, or ''. */

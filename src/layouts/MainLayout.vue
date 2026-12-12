@@ -172,6 +172,7 @@ import { getPushConfig } from 'src/services/push/shared.js'
 import { consentBarOpen } from 'src/utils/consent-open.js'
 import NotificationSoftAskModal from 'src/components/app/NotificationSoftAskModal.vue'
 import PopupHost from 'src/components/popups/PopupHost.vue'
+import { catchEarlyPopupLinks } from 'src/utils/popups.js'
 import InstallHost from 'src/components/app/InstallHost.vue'
 import { isQuietPage } from 'src/utils/quiet-page.js'
 import QuickOptions from 'src/components/shop/QuickOptions.vue'
@@ -339,6 +340,10 @@ const supported = ref(false)
 const consentSettled = ref(false)
 let consentTimer = 0
 // The bar mounts once the page is ready: give it that moment before an ask may show.
+// "#popup:" links tapped before PopupHost is drawn wait for it (popups.js).
+let stopEarlyPopups = () => {}
+onMounted(() => { stopEarlyPopups = catchEarlyPopupLinks() })
+onUnmounted(() => stopEarlyPopups())
 onMounted(() => { consentTimer = setTimeout(() => { if (!consentBarOpen.value) consentSettled.value = true }, 2500) })
 onUnmounted(() => clearTimeout(consentTimer))
 watch(consentBarOpen, (open) => {

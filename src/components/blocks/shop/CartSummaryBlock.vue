@@ -5,7 +5,7 @@
     <div v-for="line in lines" :key="line.key" class="cart-summary__line" :class="linesText.class" :style="linesText.style">
       <span>{{ line.label }}</span><span dir="ltr">{{ line.amount }}</span>
     </div>
-    <GiftCardsApplied v-if="d.show_giftcards !== false" />
+    <GiftCardsApplied v-if="d.show_giftcards !== false || d.cashback" :cashback="cashbackOpts" />
     <div class="cart-summary__line cart-summary__total text-h6" :class="totalText.class" :style="totalText.style">
       <span>{{ d.total_label || t('Total') }}</span><span dir="ltr">{{ formatCurrency(c.cartTotal) }}</span>
     </div>
@@ -29,6 +29,8 @@ const layout = computed(() => (d.value.layout === 'together' ? 'together' : 'spr
 const linesText = computed(() => textStyle(d.value, tsKeys('lines')))
 const totalText = computed(() => textStyle(d.value, tsKeys('total'), 'headings'))
 const noteText = computed(() => textStyle(d.value, tsKeys('note')))
+// "Show What This Order Gives Back": the same cashback line as Cart Totals (CreditBox).
+const cashbackOpts = computed(() => (d.value.cashback ? { text: d.value.cashback_text || '', look: textStyle(d.value, tsKeys('cashback')), link: d.value.cashback_link || '' } : null))
 
 const lines = computed(() => {
   const totals = c?.displayCart?.totals || {}
