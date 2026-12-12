@@ -465,7 +465,9 @@ const handlePointerDown = (e) => {
   if (e.pointerType === 'mouse' && e.button !== 0) return
   if (drawers.state.open) return
   // A floating button (floating-dock.js: a shopper may press and drag it) never pulls in a drawer.
-  if (inSidewaysScroller(e.target) || e.target?.closest?.('[data-dock]')) {
+  // Nor does a swipe that starts on a carousel (its own swipe changes the slide; the hero doesn't scroll, so
+  // inSidewaysScroller can't see it: store 78, 2026-12-12), a 3D model or anything marked data-no-drawer-swipe.
+  if (inSidewaysScroller(e.target) || e.target?.closest?.('[data-dock], .q-carousel, .carousel-block, model-viewer, [data-no-drawer-swipe]')) {
     activePointerId = null
     return
   }
@@ -643,7 +645,7 @@ const route = useRoute()
 const router = useRouter()
 // Pages with shoppers' personal details: session recorders (Microsoft Clarity) hide every text and
 // number on them, whatever the owner's Clarity project settings (form fields are hidden everywhere already).
-const PRIVATE_PAGE = /(^|\/)(checkout|thank-you|my-account|forgot-password|reset-password|review)(\/|$)/
+const PRIVATE_PAGE = /(^|\/)(checkout|thank-you|my-account|pay|forgot-password|reset-password|review)(\/|$)/
 const privatePage = computed(() => PRIVATE_PAGE.test(route.path))
 // Sell online / Shopper accounts off: this address shows the owner's message or Page not found (null: the page).
 const shopGateNow = computed(() => shopGate(route.path))

@@ -9,6 +9,11 @@
     <p v-if="user?.sample" class="account-sample-note">{{ t('Customers see their credit here.') }}</p>
     <CreditSection v-else />
   </CheckoutPart>
+  <!-- My account → Subscriptions (Qwoo_Subscriptions). -->
+  <CheckoutPart v-else-if="isIn && shown && subsPart" :data="{ ...d, title: '' }" :default-title="t('Subscriptions')" class="account-orders-block account-subscriptions">
+    <p v-if="user?.sample" class="account-sample-note">{{ t('Customers see their subscriptions here.') }}</p>
+    <SubscriptionsSection v-else />
+  </CheckoutPart>
   <!-- My account → My courses (Openly Courses). -->
   <CheckoutPart v-else-if="isIn && shown && learn" :data="{ ...d, title: '' }" :default-title="t('My courses')" class="account-orders-block account-courses">
     <p v-if="user?.sample" class="account-sample-note">{{ t('Customers see their courses here.') }}</p>
@@ -38,6 +43,7 @@ import CreditSection from 'src/components/account/CreditSection.vue'
 import MessagesSection from 'src/components/account/MessagesSection.vue'
 import BookingsSection from 'src/components/account/BookingsSection.vue'
 import CoursesSection from 'src/components/account/CoursesSection.vue'
+import SubscriptionsSection from 'src/components/account/SubscriptionsSection.vue'
 import CheckoutPart from '../shop/CheckoutPart.vue'
 import { useAccountView } from 'src/composables/useAccount.js'
 import { usePartShown } from './account-parts.js'
@@ -48,11 +54,12 @@ const props = defineProps({ data: { type: Object, required: true }, blockId: { t
 const { t } = useI18n()
 const d = computed(() => props.data.data || {})
 const { user, signedIn: isIn } = useAccountView()
-const shown = usePartShown(() => d.value, ['orders', 'courses', 'appointments', 'giftcards', 'credit', 'messages'])
+const shown = usePartShown(() => d.value, ['orders', 'subscriptions', 'courses', 'appointments', 'giftcards', 'credit', 'messages'])
 const accountPage = inject('accountPage', null)
 const appts = computed(() => accountPage?.part === 'appointments')
 const gifts = computed(() => accountPage?.part === 'giftcards')
 const creditPart = computed(() => accountPage?.part === 'credit')
+const subsPart = computed(() => accountPage?.part === 'subscriptions')
 const learn = computed(() => accountPage?.part === 'courses')
 const msgs = computed(() => accountPage?.part === 'messages')
 </script>

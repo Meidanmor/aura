@@ -12,12 +12,12 @@
         :infinite="loop"
         :autoplay="heroAutoplay"
         :arrows="!!d.arrows && slides.length > 1"
-        :navigation="!!d.dots && slides.length > 1"
+        :navigation="!!d.dots && !linesLook && slides.length > 1"
         :prev-icon="matChevronLeft"
         :next-icon="matChevronRight"
         :transition-prev="fade ? 'fade' : 'slide-right'"
         :transition-next="fade ? 'fade' : 'slide-left'"
-        :transition-duration="fade ? 900 : 300"
+        :transition-duration="fade ? 900 : 750"
         @mouseenter="paused = true"
         @mouseleave="paused = false"
         @focusin="paused = true"
@@ -64,8 +64,16 @@
         </div>
       </q-carousel-slide>
     </q-carousel>
+    <!-- Dots As "Lines": thin lines, the shown one longer and filling over the autoplay time. -->
+    <div v-if="d.dots && linesLook && slides.length > 1" class="cb-lines" :class="{ 'cb-lines--below': d.dots_place === 'below' }">
+      <button v-for="(s, i) in slides" :key="i" type="button" class="cb-lines__item" :class="{ 'is-on': i === slideIndex }"
+          :aria-label="t('Go to slide {n}', { n: i + 1 })" :aria-current="i === slideIndex ? 'true' : undefined" @click="slideIndex = i">
+        <i :key="i === slideIndex ? 'on' + slideIndex : 'off'" :class="{ 'is-running': i === slideIndex && !!heroAutoplay }"
+           :style="i === slideIndex && heroAutoplay ? { animationDuration: autoplayMs + 'ms' } : undefined" />
+      </button>
+    </div>
     <!-- "01 / 03" and a line that fills while the slide is shown (with autoplay). -->
-    <div v-if="d.counter && slides.length > 1" class="cb-counter" aria-hidden="true">
+    <div v-if="d.counter && slides.length > 1" class="cb-counter" :class="{ 'cb-counter--dots': !!d.dots }" aria-hidden="true">
       <span>{{ pad(slideIndex + 1) }} / {{ pad(slides.length) }}</span>
       <span class="cb-counter__bar"><i :key="slideIndex" :class="{ 'is-running': !!heroAutoplay }" :style="barStyle" /></span>
     </div>
@@ -402,6 +410,7 @@ const autoplayMs = computed(() => (d.value.autoplay && !reducedMotion.value ? Ma
 const heroAutoplay = computed(() => (paused.value ? false : autoplayMs.value || false))
 const slideIndex = ref(0)
 const fade = computed(() => d.value.slide_transition === 'fade')
+const linesLook = computed(() => d.value.dots_look === 'lines')
 const pad = (n) => String(n).padStart(2, '0')
 // Without autoplay the line shows how far along the slides are.
 const barStyle = computed(() => (heroAutoplay.value
@@ -537,9 +546,19 @@ const cssVars = computed(() => {
 <style scoped>
 /* ---------- Hero slides ---------- */
 .cb-hero { border-radius: var(--cb-radius, 0); overflow: hidden; background: transparent; }
+.cb-hero :deep(.q-panel) { overflow: hidden; }
+/* The moving slides keep the shown slide's box: the leaving one is position:absolute, and without this its box was
+   the carousel's padding box (padding from the block's style), so both slides grew while moving (store 78, 2026-12-12). */
+.cb-hero :deep(.q-carousel__slides-container) { position: relative; overflow: hidden; border-radius: inherit; }
+.cb-hero :deep(.q-carousel__slides-container > .q-panel) { width: 100%; }
+.cb-hero :deep(.q-carousel__slides-container > [class*="-leave-active"]) { top: 0; left: 0; right: 0; bottom: 0; height: 100%; }
+/* Old and new photos move together, edge to edge, easing in and out. */
+.cb-hero :deep([class*="q-transition--slide-"]) { --q-transition-easing: cubic-bezier(0.65, 0, 0.35, 1); }
 .cb-hero :deep(.q-carousel__slide.cb-slide) {
   position: relative;
   padding: 0;
+  /* Quasar gives the panel .scroll (overflow auto): Slow zoom's bigger photo made scrollbars (store 78, 2026-12-12). */
+  overflow: hidden;
   height: var(--cb-h, 560px);
   display: flex;
 }
@@ -564,9 +583,13 @@ const cssVars = computed(() => {
   flex-direction: column;
   gap: 16px;
 }
-.cb-slide__content--left { align-items: flex-start; text-align: left; }
+/* Left / Right are the screen sides in every language (rtlcss flipped them on Hebrew stores, 2026-12-12):
+   text-align stays as written, and the flex sides swap in RTL. */
+.cb-slide__content--left { /*rtl:ignore*/ text-align: left; align-items: flex-start; }
 .cb-slide__content--center { align-items: center; text-align: center; }
-.cb-slide__content--right { align-items: flex-end; text-align: right; }
+.cb-slide__content--right { /*rtl:ignore*/ text-align: right; align-items: flex-end; }
+[dir="rtl"] .cb-slide__content--left { align-items: flex-end; }
+[dir="rtl"] .cb-slide__content--right { align-items: flex-start; }
 .cb-slide__title { margin: 0; font-size: var(--cb-title, 3rem); line-height: 1.1; font-weight: 700; color: inherit; }
 .cb-slide__text { margin: 0; max-width: 640px; font-size: 1.15rem; opacity: 0.95; }
 /* The slide button: the style's look, or the owner's colours and corners (Slide Button Background / Text / Corners). */
@@ -634,8 +657,22 @@ const cssVars = computed(() => {
   from { transform: scaleX(0); }
   to { transform: scaleX(1); }
 }
+/* Dots As Lines: inside the photo at the bottom, or under it in the store's text colour. */
+.cb-lines { position: absolute; left: 0; right: 0; bottom: 22px; z-index: 2; display: flex; justify-content: center; gap: 8px; color: var(--cb-control, #fff); }
+.cb-lines--below { position: static; padding-top: 14px; color: var(--cb-control, currentColor); }
+.cb-lines__item { appearance: none; border: 0; background: none; padding: 10px 0; cursor: pointer; color: inherit; }
+.cb-lines__item i { display: block; position: relative; width: 22px; height: 2px; border-radius: 2px; overflow: hidden;
+  background: color-mix(in srgb, currentColor 40%, transparent); transition: width .4s ease; }
+.cb-lines__item.is-on i { width: 44px; }
+.cb-lines__item i::after { content: ''; position: absolute; inset: 0; background: currentColor; transform: scaleX(0); transform-origin: left center; }
+[dir="rtl"] .cb-lines__item i::after { transform-origin: right center; }
+.cb-lines__item.is-on i::after { transform: scaleX(1); }
+.cb-lines__item.is-on i.is-running::after { animation: cb-progress linear forwards; }
+.cb-lines__item:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 @media (max-width: 767px) {
   .cb-counter { inset-inline-end: 16px; bottom: 14px; }
+  /* With dots too: above them, not on top of them. */
+  .cb-counter--dots { bottom: 48px; }
 }
 
 /* ---------- Multi-item row ---------- */

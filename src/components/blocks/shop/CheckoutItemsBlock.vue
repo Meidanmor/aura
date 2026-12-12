@@ -11,6 +11,7 @@
             {{ item.name }}
             <GiftLineDetails v-if="item.gift" :gift="item.gift" />
             <FieldLineDetails v-if="item.fields || item.extensions?.qwoo_fields?.answers" :item="item" />
+            <SubLineDetails v-if="item.sub || item.extensions?.qwoo_sub?.every" :item="item" />
             <div v-if="item.variation && item.variation.length > 0">
               <div v-for="(variation, index) in item.variation" :key="index">{{ variation.attribute }}: {{ optionLabel(variation) }}</div>
             </div>
@@ -28,6 +29,7 @@ import { computed, inject, toRaw } from 'vue'
 import { formatCurrency } from 'src/utils/formatters.js'
 import GiftLineDetails from 'src/components/shop/GiftLineDetails.vue'
 import FieldLineDetails from 'src/components/shop/FieldLineDetails.vue'
+import SubLineDetails from 'src/components/shop/SubLineDetails.vue'
 import { textStyle, tsKeys } from 'src/utils/text-style.js'
 import { toCssLength } from 'src/composables/useSectionStyle.js'
 import CheckoutPart from './CheckoutPart.vue'

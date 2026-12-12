@@ -253,6 +253,8 @@ const asPointer = (data, file = '') => ({
   free: data?.free === true,
   // Sell online / Shopper accounts off (src/utils/shop-mode.js); null while both are on.
   shop: shopOf(data?.shop),
+  // Marketing → Cashback on: its percent (Product Price block "You'll get ₪X back").
+  cashback: Number(data?.cashback?.percent) > 0 && Number(data.cashback.percent) <= 100 ? { percent: Number(data.cashback.percent) } : null,
   // Products → Product settings → Product options ('none' | 'first').
   product_start: ['none', 'first'].includes(data?.product_start) ? data.product_start : null,
   // Settings → General → Faster pictures: offer the store's WebP copies (src/utils/webp.js).
@@ -450,7 +452,7 @@ export function siteVisibility() {
 /** The page's view of the live version, for the browser (window.__QWOO_SITE__). */
 export function clientSite(s) {
   const pointer = T().pointer
-  return s ? { version: s.version, languages: s.languages, name: s.name || fallbackName(), description: s.description, badge: !!pointer?.free, shop: pointer?.shop || null, product_start: pointer?.product_start || null, webp: !!pointer?.webp, a11y: pointer?.a11y || { on: true }, floating: pointer?.floating || null, app_icon: hasAppIcon(s), ...(pointer?.demo ? { demo: pointer.demo } : {}) } : null
+  return s ? { version: s.version, languages: s.languages, name: s.name || fallbackName(), description: s.description, badge: !!pointer?.free, shop: pointer?.shop || null, product_start: pointer?.product_start || null, cashback: pointer?.cashback || null, webp: !!pointer?.webp, a11y: pointer?.a11y || { on: true }, floating: pointer?.floating || null, app_icon: hasAppIcon(s), ...(pointer?.demo ? { demo: pointer.demo } : {}) } : null
 }
 
 /**

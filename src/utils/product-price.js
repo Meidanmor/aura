@@ -2,6 +2,7 @@
 import { formatStoreAmount } from 'src/utils/formatters.js'
 import { sanitizePriceHtml } from 'src/utils/sanitizeHtml.js'
 import { t } from 'src/i18n/index.js'
+import { periodShort, sharedPlan } from 'src/utils/subscription.js'
 
 /**
  * A product's (or a chosen variation's) price as HTML, built from the Store API's
@@ -14,7 +15,14 @@ import { t } from 'src/i18n/index.js'
  * amountClass: a class for each amount (product cards style theirs).
  * Returns escaped HTML, or '' when there's no price.
  */
-export function productPriceHtml(item, { mode = 'range', amountClass = '' } = {}) {
+export function productPriceHtml(item, opts = {}) {
+  const html = priceOnly(item, opts)
+  // Sold as a subscription (Qwoo_Subscriptions): "₪99 a month".
+  const plan = item?.extensions?.qwoo_sub?.plan || sharedPlan(item)
+  return html && plan ? `${html} <span class="price-period">${periodShort(plan)}</span>` : html
+}
+
+function priceOnly(item, { mode = 'range', amountClass = '' } = {}) {
   const p = item?.prices
   if (!p || p.price === undefined || p.price === null || p.price === '') return storeText(item)
   const wrap = (html) => (html && amountClass ? `<span class="${amountClass}">${html}</span>` : html)

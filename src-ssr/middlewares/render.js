@@ -149,8 +149,8 @@ const AI_APP_FRAME_HOSTS = [
 ]
 
 // Pages that show one shopper's data (src/router/routes.js): cart, checkout, order received,
-// My account, a booking, password and review links, the sign-in callback.
-const PERSONAL_PAGE_RE = /^\/(cart|checkout|thank-you|my-account|booking|forgot-password|reset-password|review|auth)(\/|$)/
+// My account, a booking, a pay link, password and review links, the sign-in callback.
+const PERSONAL_PAGE_RE = /^\/(cart|checkout|thank-you|my-account|booking|pay|forgot-password|reset-password|review|auth)(\/|$)/
 
 const isIgnoredRequest = (url) => {
     return (

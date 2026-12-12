@@ -1,4 +1,5 @@
 import { loadPaymentConfig } from '../config'
+import cart from 'src/stores/cart'
 
 let stripePromise = null
 
@@ -47,6 +48,8 @@ export default {
             { key: 'payment_method', value: 'stripe' },
             { key: 'wc-stripe-payment-method', value: paymentMethod.id },
             { key: 'wc-stripe-is-deferred-intent', value: true },
+            // A subscription in the cart: keep the card for its renewals (the store also asks WooCommerce Stripe to save it).
+            ...((cart.state.local_cart?.items || []).some((i) => i.sub) ? [{ key: 'wc-stripe-new-payment-method', value: true }] : []),
         ]
     },
 

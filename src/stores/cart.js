@@ -867,6 +867,8 @@ function hydrateLocalCartFromServer(serverCart) {
     ...(serverItem.extensions?.qwoo_giftcard?.key ? { gift: { ...serverItem.extensions.qwoo_giftcard } } : {}),
     ...(serverItem.extensions?.qwoo_booking?.key ? { booking: { ...serverItem.extensions.qwoo_booking } } : {}),
     ...(serverItem.extensions?.qwoo_fields?.key ? { fields: fieldsFromServer(serverItem.extensions.qwoo_fields) } : {}),
+    // Sold as a subscription (Qwoo_Subscriptions): the plan, the price of each charge and the first charge date.
+    ...(serverItem.extensions?.qwoo_sub?.every ? { sub: { ...serverItem.extensions.qwoo_sub } } : {}),
 
     // Data used by the UI
     prices: serverItem.prices || {},

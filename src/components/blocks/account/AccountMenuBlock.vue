@@ -28,6 +28,7 @@ import { useMyCredit } from 'src/composables/useMyCredit.js'
 import { useMyMessages } from 'src/composables/useMyMessages.js'
 import { useMyBookings } from 'src/composables/useMyBookings.js'
 import { useMyCourses } from 'src/composables/useCourses.js'
+import { useMySubscriptions } from 'src/composables/useMySubscriptions.js'
 
 /**
  * "Account Menu" (My account): links to the account's parts (their own
@@ -42,15 +43,17 @@ const accountPage = inject('accountPage', null)
 const current = computed(() => accountPage?.part || 'dashboard')
 const { busy, logout } = useAccountLogout()
 
-const LABELS = { dashboard: 'Dashboard', orders: 'My Orders', courses: 'My courses', appointments: 'Appointments', giftcards: 'Gift cards', credit: 'Credit', messages: 'Messages', details: 'Account Details' }
+const LABELS = { dashboard: 'Dashboard', orders: 'My Orders', subscriptions: 'Subscriptions', courses: 'My courses', appointments: 'Appointments', giftcards: 'Gift cards', credit: 'Credit', messages: 'Messages', details: 'Account Details' }
 const gifts = useMyGiftCards()
 const credit = useMyCredit()
 const messages = useMyMessages()
 const bookings = useMyBookings()
 const courses = useMyCourses()
+const subs = useMySubscriptions()
 const items = computed(() => ACCOUNT_PARTS
   .filter((part) => d.value[`show_${part}`] !== false)
   .filter((part) => part !== 'appointments' || bookings.hasAny.value || current.value === 'appointments')
+  .filter((part) => part !== 'subscriptions' || subs.hasAny.value || current.value === 'subscriptions')
   .filter((part) => part !== 'courses' || courses.hasAny.value || current.value === 'courses')
   .filter((part) => part !== 'giftcards' || gifts.hasAny.value || current.value === 'giftcards')
   .filter((part) => part !== 'credit' || credit.hasAny.value || current.value === 'credit')
