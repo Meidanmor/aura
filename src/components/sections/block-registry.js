@@ -62,11 +62,13 @@ import AccountWidgetBlock from 'components/blocks/AccountWidgetBlock.vue'
 import PersonalizedOfferBlock from 'components/blocks/PersonalizedOfferBlock.vue'
 import BookingBlock from 'components/blocks/BookingBlock.vue'
 import ContactCardBlock from 'components/blocks/ContactCardBlock.vue'
+import CourseOutlineBlock from 'components/blocks/CourseOutlineBlock.vue'
 
 export const blockComponents = {
   personalized_offer: PersonalizedOfferBlock,
   booking: BookingBlock,
   contact_card: ContactCardBlock,
+  course_outline: CourseOutlineBlock,
   heading: HeadingBlock,
   text_block: TextBlock,
   image_block: ImageBlock,
