@@ -47,6 +47,7 @@ export default {
   "Back to place": "חזרה למקום",
   "Put the floating buttons back": "להחזיר את הכפתורים הצפים למקום",
   "Accessibility options": "התאמות נגישות",
+  "Accessibility options (some are on)": "התאמות נגישות (חלקן פעילות)",
   "Quick choice": "בחירה מהירה",
   "Text": "טקסט",
   "Text size": "גודל הטקסט",

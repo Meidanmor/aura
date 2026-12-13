@@ -5,10 +5,10 @@
         ref="btnEl"
         type="button"
         class="a11y-fab"
-        :class="{ 'dock-movable': movable, 'a11y-fab--away': dock.phone && dock.away && !open }"
+        :class="{ 'dock-movable': movable, 'a11y-fab--on': anyOn }"
         :style="fabStyle"
         data-dock
-        :aria-label="t('Accessibility options')"
+        :aria-label="anyOn ? t('Accessibility options (some are on)') : t('Accessibility options')"
         aria-haspopup="dialog"
         :aria-expanded="open ? 'true' : 'false'"
         @pointerdown="drag.down($event, btnEl)"
@@ -16,6 +16,8 @@
         @contextmenu="movable && $event.preventDefault()"
         @click="toggle"
     >
+      <!-- The shopper turned something on: a small tick in the button's own two colours, so it reads on any store. -->
+      <span v-if="anyOn" class="a11y-fab-on" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></span>
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="4.2" r="2.2" /><path d="M4.5 7.6c2.3.7 4.8 1 7.5 1s5.2-.3 7.5-1l.5 1.9c-1.9.6-3.9.9-6 1.1v3.5l2.6 7.2-1.9.7L12 15.3 9.3 22l-1.9-.7L10 14.1v-3.5c-2.1-.2-4.1-.5-6-1.1z" /></svg>
     </button>
     <A11yPanel v-if="loaded" v-show="open" :open="open" :cfg="cfg" :prefs="prefs" :side="side" :color="panelColor" @close="close" @change="onChange" />
@@ -51,7 +53,7 @@
  */
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'src/i18n/index.js'
-import { applyPrefs, readPrefs } from 'src/utils/a11y-prefs.js'
+import { applyPrefs, classesOf, readPrefs } from 'src/utils/a11y-prefs.js'
 import { dock, dockDrag, dockShow, dockStyle } from 'src/utils/floating-dock.js'
 import { contrast, onColor } from 'src/utils/on-color.js'
 
@@ -84,6 +86,8 @@ const movable = computed(() => !!dock.cfg.buttons.a11y?.move)
 const drag = dockDrag('a11y')
 const reducedMotion = typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 // Phones: a smaller button (it sits over the content), stepping aside while the shopper scrolls down.
+// Any option differs from the defaults (the same test that keeps them in the browser, a11y-prefs.js).
+const anyOn = computed(() => !!(classesOf(prefs).length || prefs.guide || prefs.mask))
 const fabStyle = computed(() => ({
   ...place.value,
   ...(dock.phone ? { '--dock-size': `${Math.max(40, dock.cfg.size - 12)}px` } : {}),
@@ -190,8 +194,26 @@ onBeforeUnmount(() => {
 }
 .a11y-fab svg { width: 58%; height: 58%; }
 .a11y-fab:focus-visible { outline: 3px solid #000; outline-offset: 3px; box-shadow: 0 0 0 6px #fff; }
-/* Phones, while scrolling down: faded out, still in the page (a keyboard focus brings it back). */
-.a11y-fab--away:not(:focus-visible) { opacity: 0; transform: scale(.6); pointer-events: none; }
+/* An option is on: a tick badge on the top corner, in the button's ink with a ring of its colour, and an outer
+   ring in the ink (owner, 2026-12-13). The button stays put while scrolling (its scroll-away was taken out the same day). */
+.a11y-fab--on { box-shadow: 0 0 0 3px var(--a11y-color), 0 0 0 5px var(--a11y-ink, #fff), 0 4px 14px rgba(0, 0, 0, .28); }
+.a11y-fab-on {
+  position: absolute;
+  top: -5px;
+  inset-inline-end: -5px;
+  width: 42%;
+  height: 42%;
+  min-width: 18px;
+  min-height: 18px;
+  border-radius: 50%;
+  background: var(--a11y-ink, #fff);
+  color: var(--a11y-color);
+  border: 2px solid var(--a11y-color);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .3);
+}
+.a11y-fab-on svg { width: 70%; height: 70%; }
 
 .a11y-guide {
   position: fixed;
