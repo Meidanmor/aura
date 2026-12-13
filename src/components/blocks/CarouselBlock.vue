@@ -69,7 +69,7 @@
       <button v-for="(s, i) in slides" :key="i" type="button" class="cb-lines__item" :class="{ 'is-on': i === slideIndex }"
           :aria-label="t('Go to slide {n}', { n: i + 1 })" :aria-current="i === slideIndex ? 'true' : undefined" @click="slideIndex = i">
         <i :key="i === slideIndex ? 'on' + slideIndex : 'off'" :class="{ 'is-running': i === slideIndex && !!heroAutoplay }"
-           :style="i === slideIndex && heroAutoplay ? { animationDuration: autoplayMs + 'ms' } : undefined" />
+           :style="i === slideIndex && heroAutoplay ? { '--cb-fill': autoplayMs + 'ms' } : undefined" />
       </button>
     </div>
     <!-- "01 / 03" and a line that fills while the slide is shown (with autoplay). -->
@@ -694,7 +694,8 @@ const cssVars = computed(() => {
 .cb-lines__item i::after { content: ''; position: absolute; inset: 0; background: currentColor; transform: scaleX(0); transform-origin: left center; }
 [dir="rtl"] .cb-lines__item i::after { transform-origin: right center; }
 .cb-lines__item.is-on i::after { transform: scaleX(1); }
-.cb-lines__item.is-on i.is-running::after { animation: cb-progress linear forwards; }
+/* The time comes as --cb-fill: a style on the line itself never reaches its ::after layer. */
+.cb-lines__item.is-on i.is-running::after { animation: cb-progress var(--cb-fill, 5s) linear forwards; }
 .cb-lines__item:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 @media (max-width: 767px) {
   .cb-counter { inset-inline-end: 16px; bottom: 14px; }

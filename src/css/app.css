@@ -1504,7 +1504,8 @@ html.qa-editor .sb-aud-customers { outline: 1px dashed rgba(127, 127, 127, .6); 
     translate: 0 var(--sc-bgy, 0);
     filter: var(--sc-bgf, none);
 }
-.sb-bg-depth.sb-has-bg-img::after { inset: calc(-1 * var(--sc-depth-spare, 14%)) 0; }
+/* Same weight as the rule above (its :is() counts as its heaviest part) and later, so the spare wins. */
+:is(.sb-bg-depth, .sb-scene-pin > .sb-bg-depth).sb-has-bg-img::after { inset: calc(-1 * var(--sc-depth-spare, 14%)) 0; }
 @media (max-width: 1023px) {
     :is(.sc-bgm > .sb-scene-pin, .sb-bg-depth, .sb-bg-zoom-in, .sb-bg-zoom-out).sb-has-bg-img::after {
         background-image: var(--sb-bg-img-t, var(--sb-bg-img, none));
