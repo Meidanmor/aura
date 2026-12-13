@@ -73,7 +73,10 @@ function attach(el) {
 
   const onDown = (e) => {
     skipClick = false
-    if (e.pointerType !== 'mouse' || e.button !== 0 || e.target.closest?.(NO_DRAG)) return
+    if (e.pointerType !== 'mouse' || e.button !== 0) return
+    // A whole card that is a button (data-row-drag) still lets the row move; a short click still does its job.
+    const own = e.target.closest?.(NO_DRAG)
+    if (own && !own.hasAttribute('data-row-drag')) return
     if (el.scrollWidth <= el.clientWidth + 1) return
     press = { x: e.clientX, left: el.scrollLeft }
     last = { x: e.clientX, t: e.timeStamp }

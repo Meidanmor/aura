@@ -38,7 +38,7 @@
       :class="`sb-bg-counter--${slideshow.side === 'left' ? 'left' : 'right'}`"
   >
     <template v-if="slideshow.counter">
-      <span class="sb-bg-counter__nums" aria-hidden="true">{{ pad(index + 1) }} / {{ pad(count) }}</span>
+      <span class="sb-bg-counter__nums" dir="ltr" aria-hidden="true">{{ pad(index + 1) }} / {{ pad(count) }}</span>
       <span class="sb-bg-counter__bar" aria-hidden="true"><i :key="`${index}-${restarts}`" :class="{ 'is-running': moving && count > 1 }" /></span>
     </template>
     <span v-if="slideshow.arrows" class="sb-bg-arrows">

@@ -502,17 +502,27 @@ class Depth {
     el.__scDepth = this
     this.measure()
   }
-  measure() { this.amount = reduced() ? 0 : (this.level === 'strong' ? (isPhone() ? 0.13 : 0.18) : 0.08) }
+  measure() {
+    this.amount = reduced() ? 0 : (this.level === 'strong' ? (isPhone() ? 0.13 : 0.18) : 0.08)
+    // The picture layer reaches this far past the section's top and bottom (% of the section's height): always more
+    // than the furthest it moves, so its edge never shows (Strong moved past the old fixed 14%).
+    const spare = (this.amount || 0.12) + 0.02
+    this.el.style.setProperty('--sc-depth-spare', `${(spare * 100).toFixed(1)}%`)
+    this.el.style.setProperty('--sc-depth-scale', (1 + 2 * spare).toFixed(3))
+  }
   update() {
     if (!this.amount) { this.el.style.removeProperty('--sc-bgy'); return }
     const r = this.el.getBoundingClientRect()
     const vh = window.innerHeight
     const t = clamp((r.top + r.height / 2 - vh / 2) / (vh / 2 + r.height / 2), -1, 1)
-    this.el.style.setProperty('--sc-bgy', `${(t * this.amount * 100).toFixed(2)}%`)
+    // In pixels of the section's own height (a % of the taller layer moved further than its spare).
+    this.el.style.setProperty('--sc-bgy', `${(t * this.amount * r.height).toFixed(1)}px`)
   }
   destroy() {
     io?.unobserve(this.el)
     this.el.style.removeProperty('--sc-bgy')
+    this.el.style.removeProperty('--sc-depth-spare')
+    this.el.style.removeProperty('--sc-depth-scale')
     delete this.el.__scDepth
     depths.delete(this)
   }

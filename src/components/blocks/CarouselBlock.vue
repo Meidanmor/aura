@@ -74,7 +74,7 @@
     </div>
     <!-- "01 / 03" and a line that fills while the slide is shown (with autoplay). -->
     <div v-if="d.counter && slides.length > 1" class="cb-counter" :class="{ 'cb-counter--dots': !!d.dots }" aria-hidden="true">
-      <span>{{ pad(slideIndex + 1) }} / {{ pad(slides.length) }}</span>
+      <span dir="ltr">{{ pad(slideIndex + 1) }} / {{ pad(slides.length) }}</span>
       <span class="cb-counter__bar"><i :key="slideIndex" :class="{ 'is-running': !!heroAutoplay }" :style="barStyle" /></span>
     </div>
   </div>
@@ -630,6 +630,9 @@ const cssVars = computed(() => {
   to { opacity: 1; transform: none; }
 }
 /* The leaving slide's text fades out. */
+/* Slide effect: the new panel is still coming in from the side, so its text waits (paused at the start) and plays
+   once the panel is in place. Measured on store 78: the text had finished before the panel was on screen. */
+.cb-hero :deep([class*="q-transition--slide-"][class*="-enter-active"] .cb-mo > *) { animation-play-state: paused; }
 .cb-hero :deep([class*="-leave-active"] .cb-mo) { animation: cb-mo-out 300ms ease both; }
 .cb-hero :deep([class*="-leave-active"] .cb-mo > *) { animation: none; }
 @keyframes cb-mo-out { to { opacity: 0; } }

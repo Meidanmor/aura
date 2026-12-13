@@ -8,7 +8,7 @@
         <div v-for="p in shown" :key="p.id" class="cart-sugg__card">
           <!-- A tap on the card adds it, like its + button (products with options open the options popup,
                which links to their page). "Tapping A Card" = product page opens it instead (never on the checkout). -->
-          <component :is="cardAdds ? 'button' : 'router-link'" v-bind="cardLink(p)" class="cart-sugg__link">
+          <component :is="cardAdds ? 'button' : 'router-link'" v-bind="cardLink(p)" class="cart-sugg__link" data-row-drag>
             <template v-if="d.show_image !== false">
               <img v-if="p.images?.[0]?.src" :src="(cardLayout === 'stack' ? p.images[0].src : p.images[0].thumbnail) || p.images[0].src" :alt="p.images[0].alt || p.name" class="cart-sugg__img" loading="lazy" />
               <span v-else class="cart-sugg__img cart-sugg__img--none" />

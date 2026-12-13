@@ -1504,7 +1504,7 @@ html.qa-editor .sb-aud-customers { outline: 1px dashed rgba(127, 127, 127, .6); 
     translate: 0 var(--sc-bgy, 0);
     filter: var(--sc-bgf, none);
 }
-.sb-bg-depth.sb-has-bg-img::after { inset: -14% 0; }
+.sb-bg-depth.sb-has-bg-img::after { inset: calc(-1 * var(--sc-depth-spare, 14%)) 0; }
 @media (max-width: 1023px) {
     :is(.sc-bgm > .sb-scene-pin, .sb-bg-depth, .sb-bg-zoom-in, .sb-bg-zoom-out).sb-has-bg-img::after {
         background-image: var(--sb-bg-img-t, var(--sb-bg-img, none));
@@ -1520,7 +1520,7 @@ html.qa-editor .sb-aud-customers { outline: 1px dashed rgba(127, 127, 127, .6); 
     }
 }
 .sc-bgm > .sb-scene-pin > :is(.sb-bg-video, .sb-bg-slides) { transform: var(--sc-bgt, none); filter: var(--sc-bgf, none); }
-.sb-bg-depth > :is(.sb-bg-video, .sb-bg-slides) { translate: 0 var(--sc-bgy, 0); scale: 1.3; }
+.sb-bg-depth > :is(.sb-bg-video, .sb-bg-slides) { translate: 0 var(--sc-bgy, 0); scale: var(--sc-depth-scale, 1.3); }
 .sb-bg-zoom-in.sb-has-bg-img::after, .sb-bg-zoom-in > .sb-bg-video { animation: sb-bg-zoom 20s ease-in-out infinite alternate; }
 .sb-bg-zoom-out.sb-has-bg-img::after, .sb-bg-zoom-out > .sb-bg-video { animation: sb-bg-zoom 20s ease-in-out infinite alternate-reverse; }
 @keyframes sb-bg-zoom { from { scale: 1; } to { scale: 1.14; } }
