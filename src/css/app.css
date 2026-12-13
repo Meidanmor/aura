@@ -1652,3 +1652,6 @@ html:is(.a11y-cl, .a11y-cd) #q-app :is(.tx-g, .tx-g *) { -webkit-background-clip
 @media (forced-colors: active) {
   .tx-g, .tx-g * { color: CanvasText !important; background-image: none !important; -webkit-background-clip: border-box !important; background-clip: border-box !important; }
 }
+
+/* A drawer / popup panel takes focus when it opens (focus-trap.js): the panel itself shows no ring. */
+[data-focus-panel]:focus { outline: none; }

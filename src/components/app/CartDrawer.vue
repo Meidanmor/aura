@@ -42,11 +42,11 @@
       </div>
       <div class="row items-center">
         <div class="qty-wrap">
-          <q-btn size="xs" padding="xs" :flat="true" :icon="matRemove" @click="decrease(item.key)" :disable="item.quantity === 1" />
+          <q-btn size="xs" padding="xs" :flat="true" :icon="matRemove" :aria-label="t('Decrease quantity')" @click="decrease(item.key)" :disable="item.quantity === 1" />
           <span class="q-mx-sm">{{ item.quantity }}</span>
-          <q-btn size="xs" padding="xs" :flat="true" :icon="matAdd" @click="increase(item)" />
+          <q-btn size="xs" padding="xs" :flat="true" :icon="matAdd" :aria-label="t('Increase quantity')" @click="increase(item)" />
         </div>
-        <q-btn :outline="true" size="xs" padding="xs" :icon="matClose" @click="remove(item.key, item.remote_key)" class="q-ml-sm" />
+        <q-btn :outline="true" size="xs" padding="xs" :icon="matClose" :aria-label="t('Remove')" @click="remove(item.key, item.remote_key)" class="q-ml-sm" />
       </div>
     </div>
 

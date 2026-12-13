@@ -21,8 +21,12 @@ export function useSeoMeta({ noindex = false, title = '' } = {}) {
       process.env.CLIENT && window.__SEO_DATA__ ? window.__SEO_DATA__ : null
   )
 
+  // This page's own address (no query): the canonical when the store's SEO answer failed,
+  // so a page never goes out to search engines with no canonical.
+  let selfUrl = ''
   if (process.env.SERVER) {
     const ssr = useSSRContext()
+    selfUrl = ownUrl(ssr?.req)
     seoData.value = ssr?.seoData || null
     // The answer is still on its way (deferSeo()): Quasar reads the tags once the render is done, so
     // they're filled into the same object when it comes (SeoWait in the layout holds the render till then).
@@ -31,19 +35,26 @@ export function useSeoMeta({ noindex = false, title = '' } = {}) {
       useMeta(tags)
       ssr.seoPromise.then((seo) => {
         seoData.value = seo
-        Object.assign(tags, metaFor(seo, noindex, title))
+        Object.assign(tags, metaFor(seo, noindex, title, selfUrl))
       })
       return { seoData }
     }
   }
 
-  useMeta(() => metaFor(seoData.value, noindex, title))
+  useMeta(() => metaFor(seoData.value, noindex, title, selfUrl))
 
   return { seoData }
 }
 
 /** The page's tags (title, description, canonical, Open Graph…) from its SEO answer. */
-function metaFor(seo, noindex, ownTitle = '') {
+function ownUrl(req) {
+  if (!req?.headers) return ''
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim()
+  const path = String(req.originalUrl || req.url || '/').split(/[?#]/)[0]
+  return host ? `https://${host}${path}` : ''
+}
+
+function metaFor(seo, noindex, ownTitle = '', selfUrl = '') {
   // A private page never takes another page's tags (window.__SEO_DATA__
   // still holds the page the visit started on).
   if (noindex) {
@@ -53,10 +64,12 @@ function metaFor(seo, noindex, ownTitle = '') {
   }
   if (!seo) return {}
 
-  const title = seo.title || storeName()
+  // The store's SEO answer failed (backend slow or down): the page's own name, then the store's.
+  const name = storeName()
+  const title = seo.title || (ownTitle ? (name ? `${ownTitle} | ${name}` : ownTitle) : name)
   const description = seo.description || storeDescription()
   // Never the address with its query (filters, sorting, tracking): that's a duplicate of the page.
-  const canonical = seo.canonical || (process.env.CLIENT ? window.location.origin + window.location.pathname : '')
+  const canonical = seo.canonical || (process.env.CLIENT ? window.location.origin + window.location.pathname : selfUrl)
 
   const meta = {
     robots: { name: 'robots', content: seo.robots || 'index, follow', key: 'robots' },

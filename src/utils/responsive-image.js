@@ -44,6 +44,9 @@ export const LAZY_SIZES = '(max-width: 767px) 100vw, 50vw'
  * "auto" skip it and use LAZY_SIZES. Only for pictures that aren't cropped wider than the
  * box (see LAZY_SIZES): the caller checks that.
  */
+/** A hero slide (as wide as the screen): its first picture's sizes, in the <img> and its <head> preload alike. */
+export const HERO_SIZES = '100vw'
+
 export const AUTO_SIZES = `auto, ${LAZY_SIZES}`
 
 /** width / height from a WordPress file name in a srcset ("…-600x327.jpg 600w"), else 0. */

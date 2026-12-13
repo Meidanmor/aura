@@ -230,6 +230,37 @@ function installChangeMarks(trustedOrigin) {
     return s.visibility !== 'hidden' && s.display !== 'none' && s.opacity !== '0'
   }
   const tell = (count, at) => window.parent.postMessage({ source: 'qwoo-frontend', type: 'changes_found', count, at, drawn: drawn() }, trustedOrigin)
+  // The change "Next change" went to: a solid line, a short pulse and its number in a tag; the others stay faint
+  // (owner, 2026-12-13: with every change outlined alike, they couldn't tell which one Next went to).
+  let current = null
+  let tag = null
+  const place = () => {
+    if (!tag || !current?.isConnected) return
+    const r = current.getBoundingClientRect()
+    tag.style.top = `${Math.max(0, window.scrollY + r.top + 6)}px`
+    tag.style.left = document.dir === 'rtl' ? '' : `${Math.max(6, window.scrollX + r.left + 6)}px`
+    tag.style.right = document.dir === 'rtl' ? `${Math.max(6, document.documentElement.clientWidth - r.right + 6)}px` : ''
+  }
+  const markCurrent = (el, n, all) => {
+    current?.removeAttribute('data-qwoo-change-now')
+    current = el || null
+    if (!current) {
+      tag?.remove()
+      tag = null
+      return
+    }
+    current.setAttribute('data-qwoo-change-now', '')
+    if (!tag) {
+      tag = document.createElement('div')
+      tag.className = 'qwoo-change-tag'
+      tag.setAttribute('aria-hidden', 'true')
+      document.body.appendChild(tag)
+    }
+    tag.textContent = all > 1 ? `${n} / ${all}` : '✓'
+    place()
+  }
+  window.addEventListener('scroll', place, { passive: true })
+  window.addEventListener('resize', place)
   window.addEventListener('message', (event) => {
     if (event.origin !== trustedOrigin || event.source !== window.parent) return
     const data = event.data
@@ -238,8 +269,12 @@ function installChangeMarks(trustedOrigin) {
     const show = data.show !== false
     style.textContent = show && ids.length
       // A light editor mark (a thin dashed blue line, a faint tint), never a colour that looks like the design (owner,
-      // 2026-11-26: the heavy orange frame read as an ugly restyle).
-      ? `${ids.map(sel).join(', ')} { outline: 2px dashed rgba(37, 99, 235, .75) !important; outline-offset: -2px; box-shadow: inset 0 0 0 100vmax rgba(37, 99, 235, .04) !important; }`
+      // 2026-11-26: the heavy orange frame read as an ugly restyle). The one being shown: solid, thicker, a pulse.
+      ? `${ids.map(sel).join(', ')} { outline: 2px dashed rgba(37, 99, 235, .45) !important; outline-offset: -2px; box-shadow: inset 0 0 0 100vmax rgba(37, 99, 235, .03) !important; }`
+        + ' [data-qwoo-change-now] { outline: 3px solid #2563eb !important; outline-offset: -3px; box-shadow: inset 0 0 0 100vmax rgba(37, 99, 235, .08) !important; animation: qwoo-change-pulse 1.1s ease-out 2; }'
+        + ' @keyframes qwoo-change-pulse { 0% { outline-color: rgba(37, 99, 235, 1); } 50% { outline-color: rgba(37, 99, 235, .25); } 100% { outline-color: rgba(37, 99, 235, 1); } }'
+        + ' .qwoo-change-tag { position: absolute; z-index: 2147483000; padding: 3px 9px; border-radius: 999px; background: #2563eb; color: #fff; font: 600 12px/1.4 system-ui, sans-serif; direction: ltr; pointer-events: none; box-shadow: 0 2px 8px rgba(0, 0, 0, .25); }'
+        + ' @media (prefers-reduced-motion: reduce) { [data-qwoo-change-now] { animation: none; } }'
       : ''
     const go = Number.isInteger(data.go) ? data.go : -1
     clearTimeout(timer)
@@ -251,8 +286,11 @@ function installChangeMarks(trustedOrigin) {
         timer = setTimeout(look, 150)
         return
       }
-      const at = list.length && go >= 0 ? go % list.length : 0
-      if (show && list.length && go >= 0) scrollTo(list[at])
+      const at = !list.length ? 0 : go >= 0 ? go % list.length : Math.max(0, list.indexOf(current))
+      if (show && list.length && go >= 0) {
+        scrollTo(list[at])
+        markCurrent(list[at], at + 1, list.length)
+      } else if (!show || !list.length || !list.includes(current)) markCurrent(null)
       tell(list.length, at)
     }
     look()

@@ -28,11 +28,13 @@
           <source v-if="slide.mobileSrc && slide.mobileWebp" media="(max-width: 767px)" type="image/webp" :srcset="slide.mobileWebp" />
           <source v-if="slide.mobileSrc" media="(max-width: 767px)" :srcset="slide.mobileSrc" />
           <!-- Faster pictures: the store's WebP copy (src/utils/webp.js). -->
-          <source v-if="slide.webp" type="image/webp" :srcset="picked && idx === 0 ? slide.webpFull || slide.webp : slide.webp" :sizes="picked && idx === 0 ? undefined : LAZY_SIZES" />
+          <!-- The first slide of the page: its smaller sizes too, for a slide as wide as the screen (the same in its
+               <head> preload, priority-image.js), so a phone with no phone picture doesn't load the 1600px file. -->
+          <source v-if="slide.webp" type="image/webp" :srcset="slide.webp" :sizes="picked && idx === 0 ? HERO_SIZES : LAZY_SIZES" />
           <img
               :src="slide.src"
-              :srcset="picked && idx === 0 ? undefined : slide.srcset"
-              :sizes="picked && idx === 0 || !slide.srcset ? undefined : LAZY_SIZES"
+              :srcset="slide.srcset"
+              :sizes="!slide.srcset ? undefined : (picked && idx === 0 ? HERO_SIZES : LAZY_SIZES)"
               v-fit-sizes
               :alt="slide.alt || ''"
               :width="slide.width || undefined"
@@ -236,7 +238,7 @@ import { sanitizeSectionText } from 'src/utils/sanitizeSectionText.js'
 import { resolveGlobalColor } from 'src/utils/resolve-global-color.js'
 import { asResponsive, setResponsiveVar, toCssLength, DEVICES } from 'src/composables/useSectionStyle.js'
 import { textStyle, tsKeys } from 'src/utils/text-style.js'
-import { srcsetOf, LAZY_SIZES, vFitSizes } from 'src/utils/responsive-image.js'
+import { srcsetOf, LAZY_SIZES, HERO_SIZES, vFitSizes } from 'src/utils/responsive-image.js'
 import { webpSrcsetOf, webpUrl } from 'src/utils/webp.js'
 import { useI18n } from 'src/i18n/index.js'
 

@@ -9,13 +9,17 @@
       :maximized="!!s.full_screen"
       :seamless="s.backdrop === 'none'"
       :no-backdrop-dismiss="s.close_outside === false"
-      :no-esc-dismiss="s.close_esc === false"
+      :no-esc-dismiss="s.close_esc === false && s.show_close !== false"
+      :no-focus="s.backdrop === 'none'"
+      :no-refocus="s.backdrop === 'none'"
+      :aria-label="current.name || undefined"
       :transition-show="transition.show"
       :transition-hide="transition.hide"
       :transition-duration="s.animation === 'none' ? 0 : 300"
       @hide="onHide"
+      @before-hide="setInert(false)"
   >
-    <div class="qwoo-popup__card" :class="widthClasses" :style="cardVars" role="dialog" :aria-label="current.name || undefined" @click.capture="onCardClick">
+    <div ref="cardEl" class="qwoo-popup__card" :class="widthClasses" :style="cardVars" @click.capture="onCardClick">
       <q-btn
           v-if="s.show_close !== false"
           v-close-popup
@@ -41,7 +45,7 @@
  * (clicks are caught before the router; an address with the hash opens it
  * too). In the Store builder's live preview, the popup being edited opens.
  */
-import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { matClose } from '@quasar/extras/material-icons'
 import SectionRenderer from 'components/sections/SectionRenderer.vue'
@@ -143,6 +147,39 @@ function openById(id) {
 function close() {
   shown.value = false
 }
+
+/*
+ * Screen readers (owner, 2026-12-13): Quasar's dialog is the role="dialog" (aria-modal with a backdrop), focuses the
+ * popup itself (no ring) and gives focus back on close. Here: its name is the popup's first heading (else the
+ * popup's name), and the page behind a popup with a backdrop is inert (not read, not reachable). A popup with no
+ * backdrop doesn't cover the page: it takes no focus and leaves the page as it is. With no Close button, Escape
+ * always closes it (a keyboard needs a way out).
+ */
+const cardEl = ref(null)
+let inertOn = false
+function setInert(on) {
+  if (typeof document === 'undefined') return
+  const app = document.getElementById('q-app')
+  if (!app || on === inertOn) return
+  inertOn = on
+  if (on) app.setAttribute('inert', '')
+  else app.removeAttribute('inert')
+}
+watch(shown, async (on) => {
+  if (!on) return setInert(false)
+  await nextTick()
+  const card = cardEl.value
+  const box = card?.closest('[role="dialog"]')
+  if (!box) return
+  const h = card.querySelector('h1, h2, h3, h4, h5, h6')
+  if (h && h.textContent.trim()) {
+    if (!h.id) h.id = `qp-popup-title-${current.value?.id || 'x'}`
+    box.setAttribute('aria-labelledby', h.id)
+    box.removeAttribute('aria-label')
+  }
+  if (s.value.backdrop !== 'none' && !isEditorMode()) setInert(true)
+})
+onBeforeUnmount(() => setInert(false))
 function onHide() {
   if (previewId) return
   current.value = null

@@ -135,7 +135,7 @@ const icon = computed(() => ICONS[d.value.icon] || undefined)
 const iconOnly = computed(() => !!icon.value && !!d.value.icon_only)
 // Advanced → Screen Reader Label, else the button's text plus the product's name.
 const addLabel = useAriaLabel(() => d.value.aria_label, () => d.value.text || t('Add to cart'))
-const optionsLabel = useAriaLabel(() => d.value.aria_label, () => d.value.options_text || t('Choose options'))
+const optionsLabel = useAriaLabel(() => d.value.aria_label, () => optionsText.value)
 const iconAtEnd = computed(() => d.value.icon_position === 'end' && !iconOnly.value)
 // Style → Icon Alignment / Icon Offset.
 const iconPlace = computed(() => iconAlign(icon.value ? d.value : {}))

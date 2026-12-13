@@ -1,5 +1,5 @@
 import { bgImageUrls } from 'src/composables/useSectionStyle.js'
-import { srcsetOf, blockImageSizes } from 'src/utils/responsive-image.js'
+import { srcsetOf, blockImageSizes, HERO_SIZES } from 'src/utils/responsive-image.js'
 import { webpSrcsetOf, webpUrl } from 'src/utils/webp.js'
 
 /**
@@ -80,9 +80,10 @@ function pickIn(node, device) {
       case 'carousel': {
         if (d.source === 'slides') {
           const s = (d.slides || []).find((x) => urlOf(x.image))
-          // `single`: the carousel's first picture is one file (no smaller sizes), its WebP copy when there is one.
-          const shown = s && (device === 'mobile' && urlOf(s.mobile_image) ? s.mobile_image : s.image)
-          if (s) return { kind: 'img', block: b.id, url: urlOf(shown), single: typeof shown === 'object' ? shown : null }
+          // The phone picture is one file (`single`, its WebP copy when there is one); the main picture comes with
+          // its smaller sizes, for a slide as wide as the screen (CarouselBlock.vue draws the same).
+          if (s && device === 'mobile' && urlOf(s.mobile_image)) return { kind: 'img', block: b.id, url: urlOf(s.mobile_image), single: typeof s.mobile_image === 'object' ? s.mobile_image : null }
+          if (s) return { kind: 'img', block: b.id, url: urlOf(s.image), image: typeof s.image === 'object' ? s.image : null, single: null, sizes: HERO_SIZES }
         } else if (d.source === 'images' || d.source === 'logos') {
           const img = (d.images || []).find((i) => urlOf(i.image))
           if (img) return { kind: 'img', block: b.id, url: urlOf(img.image), single: typeof img.image === 'object' ? img.image : null }

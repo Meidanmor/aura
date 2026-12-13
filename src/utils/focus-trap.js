@@ -7,6 +7,11 @@
  *   const release = trapFocus(asideEl, { label: 'Menu', onEscape: close })
  *   release()   // on close: back to the opener
  *
+ * On open, focus goes to the panel itself (no ring: the shopper didn't press Tab yet); the first Tab goes to
+ * the first link or button, with the ring only for the keyboard (:focus-visible). Focus already inside the
+ * panel (a search box focused by its block) stays where it is. (Owner, 2026-12-13: a ring on the first link
+ * of every drawer looked broken.) start: 'first' keeps the old way (the first thing to use).
+ *
  * skipFields: the first focus never goes to a text field (on phones it would open the keyboard over a panel the
  * shopper only wanted to look at: the filters sheet's search box, a drawer's coupon field).
  */
@@ -30,7 +35,7 @@ export function focusables(root) {
 
 const TYPING = 'input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"]):not([type="submit"]), textarea, select, [contenteditable]:not([contenteditable="false"])'
 
-export function trapFocus(root, { label = '', onEscape = null, returnTo = null, skipFields = false } = {}) {
+export function trapFocus(root, { label = '', onEscape = null, returnTo = null, skipFields = false, start = 'panel' } = {}) {
   if (!root || typeof document === 'undefined') return () => {}
   const opener = returnTo || (document.activeElement instanceof HTMLElement ? document.activeElement : null)
   const had = {
@@ -38,14 +43,20 @@ export function trapFocus(root, { label = '', onEscape = null, returnTo = null, 
     modal: root.getAttribute('aria-modal'),
     label: root.getAttribute('aria-label'),
     tabindex: root.getAttribute('tabindex'),
+    panel: root.getAttribute('data-focus-panel'),
   }
   root.setAttribute('role', 'dialog')
   root.setAttribute('aria-modal', 'true')
   if (label) root.setAttribute('aria-label', label)
   if (!root.hasAttribute('tabindex')) root.setAttribute('tabindex', '-1')
+  root.setAttribute('data-focus-panel', '') // app.css: no outline on the panel itself
 
-  // The first thing to use inside (not the Close button when there's more), else the panel itself.
+  // The panel itself (or, with start 'first', the first thing to use inside: not the Close button when
+  // there's more). Focus already inside stays.
   const first = () => {
+    const now = document.activeElement
+    if (now && now !== root && root.contains(now)) return
+    if (start !== 'first') return root.focus({ preventScroll: true })
     const list = focusables(root).filter((el) => !skipFields || !el.matches(TYPING))
     const pick = list.find((el) => !/close|סגיר/i.test(el.getAttribute('aria-label') || '')) || list[0]
     ;(pick || root).focus({ preventScroll: true })
@@ -88,7 +99,7 @@ export function trapFocus(root, { label = '', onEscape = null, returnTo = null, 
     clearTimeout(timer)
     document.removeEventListener('keydown', onKey, true)
     document.removeEventListener('focusin', onFocusIn)
-    for (const [attr, key] of [['role', 'role'], ['aria-modal', 'modal'], ['aria-label', 'label'], ['tabindex', 'tabindex']]) {
+    for (const [attr, key] of [['role', 'role'], ['aria-modal', 'modal'], ['aria-label', 'label'], ['tabindex', 'tabindex'], ['data-focus-panel', 'panel']]) {
       if (had[key] === null) root.removeAttribute(attr)
       else root.setAttribute(attr, had[key])
     }

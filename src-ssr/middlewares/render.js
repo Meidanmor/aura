@@ -195,7 +195,9 @@ function structuredData(ssrContext, req) {
 
     if (seo.type === 'home') {
         out.push({ '@context': 'https://schema.org', '@type': 'WebSite', name: seo.site_name || seo.title, url: home })
-        out.push({ '@context': 'https://schema.org', '@type': 'Organization', name: seo.site_name || seo.title, url: home, ...(seo.og_image ? { logo: seo.og_image } : {}) })
+        // logo: the store's own logo (Qwoo_Seo::brand_image), not the share picture (a wide photo isn't a logo).
+        const logo = seo.logo || seo.og_image
+        out.push({ '@context': 'https://schema.org', '@type': 'Organization', name: seo.site_name || seo.title, url: home, ...(logo ? { logo } : {}) })
     }
 
     const product = ssrContext.productData
@@ -544,21 +546,19 @@ export default defineSsrMiddleware(({ app, resolve, render, /*folders*/ }) => {
                     .map((l) => `<link rel="preload" as="image" href="${attr(l.href)}"${l.srcset ? ` imagesrcset="${attr(l.srcset)}" imagesizes="${attr(l.sizes || '100vw')}"` : ''}${l.type ? ` type="${attr(l.type)}"` : ''}${l.media ? ` media="${attr(l.media)}"` : ''} fetchpriority="high">`)
                     .join('')
 
+                // The page's first picture goes right after <head> (output below): before the stylesheets and the
+                // script preloads, so the browser asks for it first (PageSpeed on store 78, 2026-12-13).
+                const imagePreloads = `${heroData.src ? `<link rel="preload" as="image" href="${attr(heroData.src)}"${heroData.srcset ? ` imagesrcset="${attr(heroData.srcset)}"` : ''}${heroData.sizes ? ` imagesizes="${attr(heroData.sizes)}"` : ''} fetchpriority="high">` : ''}${priorityPreloads}`
+                // Everything goes through the storefront's own address now (pictures, uploads, videos): the backend gets
+                // a preconnect only when this page really loads a file straight from it.
+                const backendEsc = WP_BACKEND_URL ? WP_BACKEND_URL.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : ''
+                const backendUsed = !!backendEsc && new RegExp(`\\b(?:src|poster|srcset|data-src)=["']?${backendEsc}/`).test(html)
+
                 const criticalHeadExtra = `
           ${code?.head || ''}
           ${schemaHtml}
           ${alternateLinks(ssrContext, req)}
-          ${WP_BACKEND_URL ? `<link rel="preconnect" href="${WP_BACKEND_URL}">` : ''}
-          ${heroData.src ? `
-            <link
-              rel="preload"
-              as="image"
-              href="${attr(heroData.src)}"
-              ${heroData.srcset ? `imagesrcset="${attr(heroData.srcset)}"` : ''}
-              ${heroData.sizes ? `imagesizes="${attr(heroData.sizes)}"` : ''}
-              fetchpriority="high"
-            >` : ''}
-          ${priorityPreloads}
+          ${backendUsed ? `<link rel="preconnect" href="${WP_BACKEND_URL}">` : ''}
           <script nonce="${nonce}">addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__qwooInstallPrompt=e})</script>
           ${clientSite(site)?.a11y?.on !== false ? `<script nonce="${nonce}">${A11Y_HEAD_SCRIPT}</script>` : ''}
           <style>
@@ -623,6 +623,7 @@ export default defineSsrMiddleware(({ app, resolve, render, /*folders*/ }) => {
                 if (bodyEnd >= 0) output = output.slice(0, bodyEnd) + bodyBottom + (code?.bodyEnd || '') + output.slice(bodyEnd)
                 if (code?.bodyStart) output = output.replace(/<body\b[^>]*>/, (tag) => tag + code.bodyStart)
                 output = output.replace('</head>', () => `${criticalHeadExtra}</head>`)
+                if (imagePreloads) output = output.replace(/<head\b[^>]*>/, (tag) => tag + imagePreloads)
 
                 res.send(output)
             })

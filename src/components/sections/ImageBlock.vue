@@ -112,7 +112,15 @@ const captionText = computed(() => textStyle(d.value, tsKeys('caption')))
 const picked = usePriorityBlock(props.blockId)
 // The first picture of the page loads before it can be measured: `sizes` from the block's
 // width settings (the same in its <head> preload, priority-image.js); the others are measured.
-const firstSizes = (idx, img) => (picked.value && idx === 0 ? blockImageSizes(d.value, props.data.style) : (drawnInBox(img) ? AUTO_SIZES : LAZY_SIZES))
+// A block with a fixed width (an icon at 76px) says so in px, not "half the screen": tools that don't read
+// sizes="auto" (and browsers before it) then pick the small file too (PageSpeed, 2026-12-13).
+const firstSizes = (idx, img) => {
+  const own = blockImageSizes(d.value, props.data.style)
+  if (picked.value && idx === 0) return own
+  // Only when the picture is never drawn wider than its box (a cropped one may need a bigger file).
+  if (!drawnInBox(img)) return LAZY_SIZES
+  return /vw/.test(own) ? AUTO_SIZES : `auto, ${own}`
+}
 
 /**
  * True when the picture is never drawn wider than its box on any screen size, so the box's
