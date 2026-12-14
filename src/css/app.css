@@ -1634,10 +1634,11 @@ picture.pic { display: contents; }
 @supports ((background-clip: text) or (-webkit-background-clip: text)) {
   /* Two layers: the gradient clipped to the letters, and a second, empty one so the element's own background
      colour (a button, a badge) still fills its box (the colour follows the last layer's clip). */
+  /* !important: a block's own "background:" (any specificity) would reset the clip and leave see-through text. */
   .tx-g {
-    background-image: var(--tx-gi), none;
-    -webkit-background-clip: text, padding-box;
-    background-clip: text, padding-box;
+    background-image: var(--tx-gi), none !important;
+    -webkit-background-clip: text, padding-box !important;
+    background-clip: text, padding-box !important;
     -webkit-box-decoration-break: clone;
     box-decoration-break: clone;
     color: transparent !important;
@@ -1648,9 +1649,11 @@ picture.pic { display: contents; }
   /* Icons can't take a clipped gradient: they keep the solid colour; so does an outline button's border. */
   .tx-g :is(svg, .q-icon, .material-icons) { color: var(--tx-c) !important; }
   .tx-g.q-btn--outline::before { border-color: var(--tx-c); }
+  /* Buttons and Quasar bg-* / text-* colours use !important (background shorthand, text colour): the gradient wins there too. */
+  .tx-g:is(.q-btn, [class^="bg-"], [class*=" bg-"]) { background-image: var(--tx-gi), none !important; -webkit-background-clip: text, padding-box !important; background-clip: text, padding-box !important; color: transparent !important; }
   /* "Words one by one": each word moves on its own layer, so each word carries the gradient itself. */
-  .tx-g:has(.sb-w) { background-image: none; }
-  .tx-g .sb-w { background-image: var(--tx-gi); -webkit-background-clip: text; background-clip: text; }
+  .tx-g:has(.sb-w) { background-image: none !important; }
+  .tx-g .sb-w { background-image: var(--tx-gi) !important; -webkit-background-clip: text !important; background-clip: text !important; }
 }
 /* The accessibility tool's high contrast and Windows' contrast themes: plain solid text, never clipped. */
 html:is(.a11y-cl, .a11y-cd) #q-app :is(.tx-g, .tx-g *) { -webkit-background-clip: border-box !important; background-clip: border-box !important; background-image: none !important; }

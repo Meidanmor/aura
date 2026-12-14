@@ -238,7 +238,7 @@ export function contentSecurityPolicy({ nonce, backend, dev, frameAncestors, cod
     // Videos (Video block + video backgrounds) are uploads served by
     // the WP backend or files on this site — the plugin only accepts
     // "video file URL"s on those hosts. YouTube/Vimeo play in iframes.
-    `media-src 'self' ${backend || ''}${add('media')}${any('https: blob:')}; ` +
+    `media-src 'self' blob: ${backend || ''}${add('media')}${any('https:')}; ` +
     // The HTML block's sealed frame (src/utils/html-frame.js) lives on frames.myopenly.com.
     // Video embeds: only the two exact player hosts the frontend
     // builds URLs for (privacy-enhanced YouTube + Vimeo), plus the owner's trackers.

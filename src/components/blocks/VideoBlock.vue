@@ -1,13 +1,13 @@
 <template>
   <!-- Plays with the scroll (2026-12-14): a tall box, the video held under the header while it scrolls by;
        the scroll sets the video's time, scrolling up plays it back. -->
-  <div v-if="scrub" ref="rootEl" class="video-block video-block--scrub" :style="cssVars">
+  <div v-if="scrub" ref="rootEl" class="video-block video-block--scrub" :class="fillClasses" :style="cssVars">
     <div class="vb-stage">
       <div class="video-block__frame">
         <video
             ref="videoEl"
             class="video-block__media"
-            :src="fileSrc"
+            :src="playSrc"
             :poster="posterSrc || undefined"
             muted
             playsinline
@@ -18,9 +18,9 @@
       </div>
       <div v-if="captions.length" class="vb-caps" :class="`vb-look-${capLook}`">
         <div v-for="(c, i) in captions" :key="i" class="vb-cap" :class="{ on: i === active }" :aria-hidden="i === active ? undefined : 'true'">
-          <p v-if="c.kicker" class="vb-kicker" :style="kickerText.style">{{ c.kicker }}</p>
-          <h3 v-if="c.title" class="vb-title" :style="titleText.style">{{ c.title }}</h3>
-          <p v-if="c.body" class="vb-body" :style="bodyText.style">{{ c.body }}</p>
+          <p v-if="c.kicker" class="vb-kicker" :class="kickerText.class" :style="kickerText.style">{{ c.kicker }}</p>
+          <h3 v-if="c.title" class="vb-title" :class="titleText.class" :style="titleText.style">{{ c.title }}</h3>
+          <p v-if="c.body" class="vb-body" :class="bodyText.class" :style="bodyText.style">{{ c.body }}</p>
         </div>
       </div>
     </div>
@@ -75,7 +75,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { matPlayArrow } from '@quasar/extras/material-icons'
-import { setResponsiveVar, toCssLength, alignToFlex } from 'src/composables/useSectionStyle.js'
+import { setResponsiveVar, toCssLength, alignToFlex, asResponsive } from 'src/composables/useSectionStyle.js'
 import { youtubeId, vimeoId, youtubeThumbnail } from 'src/utils/video-embed.js'
 import { watchScroll } from 'src/utils/scroll-scene.js'
 import { resolveGlobalColor } from 'src/utils/resolve-global-color.js'
@@ -149,17 +149,31 @@ let seeking = false
 let primed = false
 let stop = null
 
+// The shown time eases toward the scroll (a few frames), so a fast flick doesn't jump; one seek at a time.
+let cur = -1
+let raf = 0
 function seek() {
+  if (raf || want < 0) return
+  raf = requestAnimationFrame(step)
+}
+function step() {
+  raf = 0
   const v = videoEl.value
-  if (!v || want < 0 || seeking || !(v.duration > 0)) return
-  const to = Math.min(v.duration - 0.04, want * v.duration)
-  if (Math.abs(v.currentTime - to) < 0.02) return
-  seeking = true
-  v.currentTime = to
+  if (!v || !(v.duration > 0)) return
+  if (cur < 0) cur = want
+  const gap = want - cur
+  cur = Math.abs(gap) < 0.0015 ? want : cur + gap * 0.3
+  if (!seeking) {
+    const to = Math.min(v.duration - 0.04, cur * v.duration)
+    if (Math.abs(v.currentTime - to) > 0.008) {
+      seeking = true
+      v.currentTime = to
+    }
+  }
+  if (cur !== want || seeking) raf = requestAnimationFrame(step)
 }
 function onSeeked() {
   seeking = false
-  seek()
 }
 function measure() {
   header = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--qwoo-header-stuck')) || 0
@@ -194,6 +208,9 @@ function start() {
 function end() {
   stop?.()
   stop = null
+  if (raf) cancelAnimationFrame(raf)
+  raf = 0
+  cur = -1
   const v = videoEl.value
   if (v) v.removeEventListener('seeked', onSeeked)
   primed = false
@@ -202,7 +219,55 @@ function end() {
 onMounted(() => { measure(); start() })
 watch(scrub, (on) => { end(); if (on) nextTick(() => { measure(); start() }) })
 watch(fileSrc, () => { if (scrub.value) { end(); nextTick(start) } })
-onBeforeUnmount(end)
+onBeforeUnmount(() => { end(); dropBlob() })
+
+// The whole clip in memory once it's near: seeking inside a blob is instant (over the network each seek may wait
+// for bytes). Clips over 60 MB stay streamed.
+const playSrc = ref('')
+let blobUrl = ''
+function dropBlob() {
+  if (blobUrl) URL.revokeObjectURL(blobUrl)
+  blobUrl = ''
+}
+async function loadBlob(src) {
+  dropBlob()
+  playSrc.value = src
+  if (!src || typeof window === 'undefined' || !window.fetch) return
+  try {
+    const res = await fetch(src, { credentials: 'omit' })
+    const size = Number(res.headers.get('content-length') || 0)
+    if (!res.ok || size > 60e6 || src !== fileSrc.value) return
+    const blob = await res.blob()
+    if (src !== fileSrc.value || !scrub.value) return
+    const v = videoEl.value
+    const at = v?.currentTime || 0
+    blobUrl = URL.createObjectURL(blob)
+    playSrc.value = blobUrl
+    if (v) {
+      seeking = false
+      v.addEventListener('loadedmetadata', () => {
+        const p = v.play?.() // iPhone again: a new source shows frames only after one play
+        if (p && p.then) p.then(() => v.pause()).catch(() => {})
+        v.currentTime = at
+        seek()
+      }, { once: true })
+    }
+  } catch { /* stays streamed */ }
+}
+onMounted(() => { if (scrub.value) loadBlob(fileSrc.value) })
+watch([fileSrc, scrub], ([src, on]) => { if (on) loadBlob(src); else dropBlob() })
+
+// "Fill the screen" per screen size: the video covers the whole stage (cropped), else it shows whole.
+const fillClasses = computed(() => {
+  const r = asResponsive(d.value.scroll_fit || 'contain')
+  let last = 'contain'
+  const out = {}
+  for (const [dev, cls] of [['desktop', 'vb-fill-d'], ['tablet', 'vb-fill-t'], ['mobile', 'vb-fill-m']]) {
+    if (r[dev]) last = r[dev]
+    if (last === 'cover') out[cls] = true
+  }
+  return out
+})
 
 const cssVars = computed(() => {
   const vars = {}
@@ -282,7 +347,16 @@ video.video-block__media { object-fit: contain; }
   overflow: clip;
 }
 .video-block--scrub .video-block__frame { max-height: 100%; width: auto; max-width: min(100%, var(--vb-maxw, 100%)); height: 100%; background: transparent; }
-.video-block--scrub video.video-block__media { object-fit: var(--vb-fit, contain); }
+.video-block--scrub video.video-block__media { object-fit: contain; }
+/* Fill the screen: the frame is the whole stage and the video is cropped to it. */
+@media (min-width: 1024px) {
+  .vb-fill-d .video-block__frame { width: 100%; height: 100%; max-width: 100%; aspect-ratio: auto; border-radius: 0; }
+  .vb-fill-d video.video-block__media { object-fit: cover; }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .vb-fill-t .video-block__frame { width: 100%; height: 100%; max-width: 100%; aspect-ratio: auto; border-radius: 0; }
+  .vb-fill-t video.video-block__media { object-fit: cover; }
+}
 .vb-caps { position: absolute; inset: 0; pointer-events: none; }
 .vb-cap { position: absolute; opacity: 0; transition: opacity .35s ease, transform .35s ease; }
 .vb-cap.on { opacity: 1; }
@@ -305,6 +379,15 @@ video.video-block__media { object-fit: contain; }
 }
 @media (max-width: 767px) {
   .video-block--scrub .video-block__frame { width: 100%; height: auto; max-height: 100%; }
+  /* Phones, the whole video: video and text centred together, the text right under the video
+     (all texts share one place, only the current one shows). */
+  .video-block--scrub:not(.vb-fill-m) .vb-stage { flex-direction: column; justify-content: center; align-items: stretch; gap: 16px; padding-inline: 16px; }
+  .video-block--scrub:not(.vb-fill-m) .video-block__frame { flex: 0 1 auto; min-height: 0; }
+  .video-block--scrub:not(.vb-fill-m) .vb-caps { position: relative; inset: auto; display: grid; }
+  .video-block--scrub:not(.vb-fill-m) .vb-cap { position: relative; inset: auto; grid-area: 1 / 1; margin-inline: auto; max-width: 100%; }
+  .video-block--scrub:not(.vb-fill-m) .vb-look-big .vb-cap { color: inherit; text-shadow: none; padding: 0; }
+  .vb-fill-m .video-block__frame { width: 100%; height: 100%; max-width: 100%; aspect-ratio: auto; border-radius: 0; }
+  .vb-fill-m video.video-block__media { object-fit: cover; }
   .vb-look-card .vb-cap { inset-inline: 4%; max-width: none; padding: 14px 16px; }
   .video-block { justify-content: var(--vb-align-m, var(--vb-align-t, var(--vb-align, center))); }
   .video-block__frame { aspect-ratio: var(--vb-ratio-m, var(--vb-ratio-t, var(--vb-ratio, 16 / 9))); max-width: var(--vb-maxw-m, var(--vb-maxw-t, var(--vb-maxw, 100%))); }
