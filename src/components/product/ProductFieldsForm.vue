@@ -7,7 +7,7 @@
         <div :id="fid(f.id) + '-l'" class="pf-qty__head" :class="{ 'is-full': pf.picksOf(f) && total(f) >= Number(f.max) }">
           <div class="pf-qty__row">
             <span class="pf__label pf-qty__label">{{ f.label }}<span v-if="f.required" class="pf__req" aria-hidden="true"> *</span><span v-else class="pf__opt">{{ ' ' + t('(optional)') }}</span></span>
-            <span class="pf-qty__count" aria-live="polite">{{ total(f) }} / {{ f.max }}</span>
+            <span class="pf-qty__count" dir="ltr" aria-live="polite">{{ total(f) }} / {{ f.max }}</span>
           </div>
           <div class="pf-qty__bar" aria-hidden="true"><span :style="{ width: Math.min(100, total(f) / Number(f.max) * 100) + '%' }" /></div>
           <div class="pf-qty__row pf-qty__tools">
@@ -23,9 +23,9 @@
             <button
                 type="button"
                 class="pf-qty__add"
-                :disabled="!pf.canAdd(f, o)"
+                :aria-disabled="pf.canAdd(f, o) ? null : 'true'"
                 :aria-label="o.out ? t('{name}: sold out', { name: o.label }) : t('Add {name} ({n} chosen)', { name: o.label, n: count(f, o) })"
-                @click="pf.plus(f, o)"
+                @click="pf.canAdd(f, o) && pf.plus(f, o)"
             >
               <span class="pf-qty__pic" :style="picStyle(o)" aria-hidden="true" />
               <span class="pf-qty__name">{{ o.label }}</span>
@@ -225,6 +225,8 @@ select.pf__input option { color: #111; background: #fff; }
 .pf-qty__row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .pf-qty__label { margin: 0; }
 .pf-qty__count { font-weight: 700; font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Inside a popup or drawer (product options window) the page header isn't above it: stick to the top of the window. */
+.q-dialog .pf-qty__head, .q-drawer .pf-qty__head, .quick-options .pf-qty__head { top: 0; }
 .pf-qty__head.is-full .pf-qty__count { color: var(--q-positive, #21ba45); }
 .pf-qty__bar { height: 5px; border-radius: 99px; margin: 6px 0 4px; background: color-mix(in srgb, currentColor 12%, transparent); overflow: hidden; }
 .pf-qty__bar span { display: block; height: 100%; border-radius: inherit; background: var(--q-secondary); transition: width .2s; }
@@ -234,8 +236,9 @@ select.pf__input option { color: #111; background: #fff; }
 .pf-qty__tile { position: relative; min-width: 0; }
 .pf-qty__add { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; height: 100%; padding: 6px 2px 5px; border: 1.5px solid color-mix(in srgb, currentColor 14%, transparent); border-radius: 10px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .pf-qty__tile.is-on .pf-qty__add { border-color: var(--q-secondary); background: color-mix(in srgb, var(--q-secondary) 8%, transparent); }
-.pf-qty__add:disabled { cursor: default; }
-.pf-qty__tile:not(.is-on) .pf-qty__add:disabled:not(:has(.pf-qty__out)) { opacity: .55; }
+/* aria-disabled, not disabled: Quasar fades every [disabled] with !important, which faded the chosen tiles too. */
+.pf-qty__add[aria-disabled] { cursor: default; }
+.pf-qty__tile:not(.is-on):not(.is-out) .pf-qty__add[aria-disabled] { opacity: .55; }
 .pf-qty__tile.is-out .pf-qty__add { opacity: .45; }
 .pf-qty__add:focus-visible { outline: 2px solid var(--q-secondary); outline-offset: 1px; }
 .pf-qty__pic { width: 40px; height: 40px; border-radius: 50%; flex: none; background: color-mix(in srgb, currentColor 10%, transparent) center / cover no-repeat; }

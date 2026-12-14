@@ -605,6 +605,8 @@ const CARD_BLOCKS = new Set([
   'checkout_items', 'checkout_shipping', 'checkout_payment', 'checkout_totals', 'checkout_place_order',
   // Order Summary's "In a card" did nothing before (2026-11-24): no padding, contents on its border.
   'checkout_order_summary',
+  // Missing until 2026-12-14: "In a card" was on but drew nothing (ByLee's Delivery or Pickup: no frame, buttons clipped by its corners).
+  'checkout_delivery_mode', 'checkout_note',
   'login_form', 'signup_form', 'account_orders', 'account_details', 'cart_items', 'cart_totals',
   'cart_coupon', 'cart_shipping', 'cart_summary',
 ])

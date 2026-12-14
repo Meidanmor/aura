@@ -37,9 +37,10 @@ function sampleCart(storeMoney) {
     ...money, total_items: String(itemsTotal), total_discount: '0', total_shipping: String(shipping),
     total_tax: '0', total_price: String(itemsTotal + shipping),
   }
+  // method_id: a pickup rate makes the Delivery or Pickup block show in the preview (2026-12-14: it hid there).
   const rates = [
-    { rate_id: 'sample:1', name: T('Standard delivery', 'משלוח רגיל'), price: String(shipping), selected: true, ...money },
-    { rate_id: 'sample:2', name: T('Pickup', 'איסוף עצמי'), price: '0', selected: false, ...money },
+    { rate_id: 'sample:1', method_id: 'flat_rate', name: T('Standard delivery', 'משלוח רגיל'), price: String(shipping), selected: true, ...money },
+    { rate_id: 'sample:2', method_id: 'local_pickup', name: T('Pickup', 'איסוף עצמי'), price: '0', selected: false, ...money },
   ]
   const cartArray = {
     items, items_count: items.length, coupons: [], totals,

@@ -90,19 +90,19 @@
     <template v-else-if="p.product.is_in_stock">
       <!-- The product's questions for the shopper (writing on a cake, a photo to print…). -->
       <ProductFieldsForm v-if="p.fields" :pf="p.fields" :prices="p.product.prices" :base-price="(p.selectedVariation?.prices || p.product.prices)?.price ?? null" />
-      <div v-if="d.show_quantity !== false" class="row items-center q-mb-md">
-        <q-btn :aria-label="t('Decrease quantity')" flat round :icon="matRemove" @click="p.decreaseQty" />
-        <q-input :for="fid('f2')"
+      <!-- Same box as the cart rows (2026-12-14): rounded − n + by default; Style → Quantity Box. -->
+      <div v-if="d.show_quantity !== false" class="pq q-mb-md" :class="`pq--${qtyLook}`" :style="qtyVars">
+        <button type="button" class="pq__step" :aria-label="t('Decrease quantity')" :disabled="Number(p.quantity) <= Number(p.product?.add_to_cart?.minimum || 1)" @click="p.decreaseQty">−</button>
+        <input :id="fid('f2')"
             v-model.number="p.quantity"
+            class="pq__n"
             type="number"
+            inputmode="numeric"
             :min="p.product?.add_to_cart?.minimum"
             :max="p.product?.add_to_cart?.maximum"
-            dense
-            style="width: 60px"
-            input-class="text-center"
             :aria-label="t('Quantity for {name}', { name: p.product.name })"
         />
-        <q-btn :aria-label="t('Increase quantity')" flat round :icon="matAdd" @click="p.increaseQty(p.product.add_to_cart?.maximum)" />
+        <button type="button" class="pq__step" :aria-label="t('Increase quantity')" @click="p.increaseQty(p.product.add_to_cart?.maximum)">+</button>
       </div>
 
       <div class="product-buy__buttons">
@@ -156,7 +156,7 @@ import SwatchChoices from 'src/components/shop/SwatchChoices.vue'
 import { hasSwatches } from 'src/utils/swatch.js'
 import ProductFieldsForm from 'src/components/product/ProductFieldsForm.vue'
 import { computed, inject, onMounted, ref, watch } from 'vue'
-import { matAdd, matArrowDropDown, matCancel, matRemove, matShoppingBag, matShoppingCart } from '@quasar/extras/material-icons'
+import { matAdd, matArrowDropDown, matCancel, matShoppingBag, matShoppingCart } from '@quasar/extras/material-icons'
 import { iconAlign } from 'src/utils/icon-align.js'
 import BackInStockForm from 'src/components/product/BackInStockForm.vue'
 import GiftCardForm from 'src/components/product/GiftCardForm.vue'
@@ -170,6 +170,16 @@ import { gradientOf } from 'src/utils/gradient.js'
 import { zeroPriceButton, zeroPriceLink } from 'src/utils/zero-price.js'
 
 const fid = useFieldIds()
+// Quantity box look (Style → Quantity Box): round (default) / square / filled / plain (no frame).
+const qtyLook = computed(() => (['square', 'filled', 'plain'].includes(d.value.qty_look) ? d.value.qty_look : 'round'))
+const qtyVars = computed(() => {
+  const v = {}
+  const c = resolveGlobalColor(d.value.qty_color)
+  if (c) v['--pq-c'] = c
+  const h = toCssLength(d.value.qty_height)
+  if (h) v['--pq-h'] = h
+  return v
+})
 
 /**
  * "Add To Cart" (product page template): the variant choices, the quantity,
@@ -342,4 +352,16 @@ function choose(name, value) {
 .pb-choices--buttons .pb-choice { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; }
 .pb-choices--buttons .pb-choice__price { margin-inline-start: 0; font-size: .85em; font-weight: 400; opacity: .8; }
 .pb-choice__price :deep(del) { opacity: .55; font-weight: 400; margin-inline-end: 6px; }
+</style>
+
+<style scoped>
+.pq { display: inline-flex; align-items: center; height: var(--pq-h, 44px); border: 1.5px solid var(--pq-c, color-mix(in srgb, currentColor 18%, transparent)); border-radius: 999px; }
+.pq--square { border-radius: 8px; }
+.pq--filled { border-color: transparent; background: var(--pq-c, color-mix(in srgb, currentColor 7%, transparent)); }
+.pq--plain { border-color: transparent; }
+.pq__step { width: var(--pq-h, 44px); height: 100%; border: 0; background: none; color: inherit; font: inherit; font-size: 20px; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.pq__step:disabled { opacity: .35; cursor: default; }
+.pq__n { width: 40px; height: 100%; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; -moz-appearance: textfield; appearance: textfield; padding: 0; }
+.pq__n::-webkit-outer-spin-button, .pq__n::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.pq__step:focus-visible, .pq__n:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 6px; }
 </style>

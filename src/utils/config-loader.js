@@ -227,6 +227,9 @@ function installChangeMarks(trustedOrigin) {
     const main = document.querySelector('main') || app
     if (!app || !main || app.getBoundingClientRect().height < 40 || main.getBoundingClientRect().height < 40) return false
     const s = getComputedStyle(main)
+    // A page mid-way through Moving between pages (data-page-move) is drawn: it fades in on its own. Counted as blank,
+    // the dashboard loaded it again, over and over (owner's video 2026-12-14: 'Showing the change' after every Next).
+    if (main.closest('[data-page-move]') || main.querySelector('[data-page-move]')) return true
     return s.visibility !== 'hidden' && s.display !== 'none' && s.opacity !== '0'
   }
   const tell = (count, at) => window.parent.postMessage({ source: 'qwoo-frontend', type: 'changes_found', count, at, drawn: drawn() }, trustedOrigin)

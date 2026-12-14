@@ -22,8 +22,8 @@ const money = (minor) => formatStoreAmount(props.item.prices || {}, minor)
 
 <style scoped>
 .pf-line { display: grid; gap: 2px; margin: 4px 0; font-size: 13px; }
-.pf-line > div { display: flex; gap: 6px; min-width: 0; }
-.pf-line dt { opacity: .65; flex: none; max-width: 45%; overflow-wrap: anywhere; }
+.pf-line > div { display: flex; flex-direction: column; gap: 0; min-width: 0; }
+.pf-line dt { opacity: .65; overflow-wrap: anywhere; }
 .pf-line dt::after { content: ':'; }
 .pf-line dd { margin: 0; min-width: 0; overflow-wrap: anywhere; white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .pf-line__plus { opacity: .75; }
