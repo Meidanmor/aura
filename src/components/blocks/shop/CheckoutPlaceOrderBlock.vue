@@ -1,8 +1,9 @@
 <template>
   <div v-if="c?.ready" class="checkout-place-order" :class="{ 'is-full': d.full_width }">
     <div v-if="d.show_total !== false">
-      <div v-if="c.couponApplied">{{ t('Total discount: {amount}', { amount: formatCurrency(c.cartTotalDiscount) }) }}</div>
-      <div class="text-h6">{{ t('Total:') }} <span v-if="c.couponApplied"><del>{{ formatCurrency(Number(c.cartTotalDiscount) + Number(c.cartTotal)) }}</del></span> {{ formatCurrency(c.cartTotal) }}</div>
+      <DealLines :rows="c.dealRows" />
+      <div v-if="Number(c.codesDiscount) > 0">{{ t('Total discount: {amount}', { amount: formatCurrency(c.codesDiscount) }) }}</div>
+      <div class="text-h6">{{ t('Total:') }} <span v-if="Number(c.cartTotalDiscount) > 0"><del>{{ formatCurrency(Number(c.cartTotalDiscount) + Number(c.cartTotal)) }}</del></span> {{ formatCurrency(c.cartTotal) }}</div>
     </div>
     <div v-if="c.lastStep && ((c.allowSignup && c.isLoggedIn === false && !c.signupInContact) || (c.termsRequired && !asLine) || (c.marketingOptin?.on && !c.marketingInContact))" class="checkout-agree">
       <q-checkbox v-if="c.allowSignup && c.isLoggedIn === false && !c.signupInContact" v-model="c.createAccount" color="secondary" :label="t('Create an account (we\'ll email you a link to set your password)')" />
@@ -31,6 +32,7 @@
 import { computed, inject, ref, watchEffect } from 'vue'
 import { consentLine } from 'src/utils/subscription.js'
 import { formatCurrency } from 'src/utils/formatters.js'
+import DealLines from 'src/components/shop/DealLines.vue'
 import { resolveGlobalColor } from 'src/utils/resolve-global-color.js'
 import { useI18n } from 'src/i18n/index.js'
 import LegalPagePopup from 'components/checkout/LegalPagePopup.vue'

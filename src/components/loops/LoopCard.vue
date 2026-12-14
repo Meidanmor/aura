@@ -161,6 +161,11 @@ const shape = computed(() => {
   background: var(--q-secondary, #222);
   color: var(--q-on-secondary, #fff);
 }
+/* Sale label + a deal's badge together: one corner, one under the other. */
+.lt-img__badges { position: absolute; z-index: 3; margin: 10px; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; max-width: calc(100% - 20px); pointer-events: none; }
+.lt-img__badges.lt-img__badge--top-end, .lt-img__badges.lt-img__badge--bottom-end { align-items: flex-end; }
+.lt-img__badge--in { position: static; margin: 0; }
+.lt-img__badge--deal { letter-spacing: 0; overflow-wrap: anywhere; }
 .lt-img__badge--top-start { top: 0; inset-inline-start: 0; }
 .lt-img__badge--top-end { top: 0; inset-inline-end: 0; }
 .lt-img__badge--bottom-start { bottom: 0; inset-inline-start: 0; }

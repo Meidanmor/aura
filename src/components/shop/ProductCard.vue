@@ -23,11 +23,18 @@
     />
   </div>
           <div
-    v-else-if="product.is_in_stock && product.on_sale"
-    class="absolute q-ma-sm card-badge"
+    v-else-if="product.is_in_stock && (product.on_sale || deal)"
+    class="absolute q-ma-sm card-badge card-badge--stack"
   >
     <q-badge
+      v-if="product.on_sale"
       :label="t('Sale!')"
+      class="text-caption text-weight-medium q-px-sm q-py-xs card-badge__b"
+    />
+    <!-- A deal's badge (Qwoo_Deals): "1+1 on shirts". -->
+    <q-badge
+      v-if="deal"
+      :label="deal"
       class="text-caption text-weight-medium q-px-sm q-py-xs card-badge__b"
     />
   </div>
@@ -73,6 +80,7 @@ import { matFavorite, matFavoriteBorder } from '@quasar/extras/material-icons'
 import cart from 'src/stores/cart.js'
 import { zeroPriceButton } from 'src/utils/zero-price.js'
 import { isSampleProduct } from 'src/utils/sample-product.js'
+import { dealBadge } from 'src/utils/deals.js'
 import { canQuickChoose, openQuickOptions } from 'src/composables/useQuickOptions.js'
 import { useRouter } from 'vue-router'
 import wishlist from 'src/stores/wishlist.js'
@@ -119,6 +127,7 @@ const addToCart = (product) => {
 }
 const zero = computed(() => zeroPriceButton(props.product))
 const sample = computed(() => isSampleProduct(props.product))
+const deal = computed(() => (sample.value ? '' : dealBadge(props.product)))
 // Options chosen in a popup, without leaving the list; a product it can't show opens its page (the card's link).
 function chooseOptions(e) {
   if (!canQuickChoose(props.product)) return
@@ -145,3 +154,8 @@ async function addToWishlist(objID = 0) {
 }
 
 </script>
+
+<style>
+/* Sale! and a deal's badge together: one under the other. */
+.card-badge--stack { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+</style>

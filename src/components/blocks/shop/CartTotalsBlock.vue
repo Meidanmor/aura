@@ -32,9 +32,11 @@
     </template>
     <div class="q-mt-md">
       <div v-if="d.line_subtotal">{{ t('Subtotal') }}: <span dir="ltr">{{ formatCurrency(c.displayCart?.totals?.total_items || '0') }}</span></div>
-      <div v-if="c.couponApplied">{{ t('Total discount: {amount}', { amount: formatCurrency(c.cartTotalDiscount) }) }}</div>
+      <DealLines :rows="c.dealRows" />
+      <div v-if="Number(c.codesDiscount) > 0">{{ t('Total discount: {amount}', { amount: formatCurrency(c.codesDiscount) }) }}</div>
       <div v-if="shippingLine">{{ t('Shipping') }}: <span dir="ltr">{{ shippingLine }}</span></div>
       <GiftCardsApplied :cashback="cashbackOpts" />
+      <DealHints :hints="c.dealHints" :notes="c.dealNotes" />
       <div class="text-h6">{{ t('Total: {amount}', { amount: formatCurrency(c.cartTotal) }) }}</div>
     </div>
     <div class="cart-totals__buttons">
@@ -54,6 +56,8 @@ import { computed, inject, onMounted, ref } from 'vue'
 import { formatCurrency } from 'src/utils/formatters.js'
 import { resolveGlobalColor } from 'src/utils/resolve-global-color.js'
 import GiftCardsApplied from 'src/components/shop/GiftCardsApplied.vue'
+import DealLines from 'src/components/shop/DealLines.vue'
+import DealHints from 'src/components/shop/DealHints.vue'
 import { textStyle, tsKeys } from 'src/utils/text-style.js'
 import { t } from 'src/i18n/index.js'
 

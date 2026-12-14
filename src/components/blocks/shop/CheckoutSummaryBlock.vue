@@ -15,6 +15,7 @@
               <div v-if="item.variation && item.variation.length > 0">
                 <div v-for="(variation, index) in item.variation" :key="index">{{ variation.attribute }}: {{ optionLabel(variation) }}</div>
               </div>
+              <DealLineNote :item="item" />
             </div>
             × {{ item.quantity }} - {{ formatCurrency(item.totals?.line_total ?? (parseInt(toRaw(item.prices)?.price || 0) * item.quantity).toString()) }}
           </div>
@@ -53,6 +54,7 @@
 import { optionLabel } from 'src/utils/option-label'
 import { computed, inject, toRaw } from 'vue'
 import { formatCurrency } from 'src/utils/formatters.js'
+import DealLineNote from 'src/components/shop/DealLineNote.vue'
 
 /** "Order Summary" (checkout page template): the items, the shipping choice and the payment method. */
 const props = defineProps({ data: { type: Object, required: true }, blockId: { type: String, default: '' }, page: { type: String, default: '' } })

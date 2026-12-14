@@ -1196,6 +1196,10 @@ export default {
   "Loading…": "טוען…",
   "No questions yet. Be the first to ask.": "עוד אין שאלות. אפשר להיות הראשונים לשאול.",
   "Only you see this": "מוצג רק לך",
+  // Deals (Qwoo_Deals, 2026-12-14): discounts that apply by themselves
+  "Deal": "מבצע",
+  "Deal: {label}": "מבצע: {label}",
+  "Gift": "מתנה",
   // Cashback + signed-in shipping price (2026-12-12)
   "Credit": "קרדיט",
   "Sign in or create an account": "התחברות או יצירת חשבון",

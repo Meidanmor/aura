@@ -25,6 +25,12 @@ export function productPriceHtml(item, opts = {}) {
 function priceOnly(item, { mode = 'range', amountClass = '' } = {}) {
   const p = item?.prices
   if (!p || p.price === undefined || p.price === null || p.price === '') return storeText(item)
+  // No price or 0 with the store's 'Products with no price' rule (extensions.qwoo.zero_price): the owner's text
+  // ('מחיר לפי כמות'), which the store puts in price_html, never '₪0' (2026-12-14, ByLee).
+  if (item?.extensions?.qwoo?.zero_price && !Number(p.price) && !(p.price_range && Number(p.price_range.max_amount))) {
+    const own = storeText(item)
+    if (own) return own
+  }
   const wrap = (html) => (html && amountClass ? `<span class="${amountClass}">${html}</span>` : html)
   const amount = (minor) => wrap(formatStoreAmount(p, minor))
   const range = p.price_range

@@ -156,7 +156,62 @@ function itemSignature(itemLike) {
   const bookKey = itemLike.booking?.key || itemLike.extensions?.qwoo_booking?.key || ''
   // And each set of answers to the product's questions (Qwoo_Product_Fields): same answers, same line.
   const fieldsKey = itemLike.fields?.key || itemLike.extensions?.qwoo_fields?.key || ''
-  return `${id}::${varSig}${giftKey ? `::g${giftKey}` : ''}${bookKey ? `::b${bookKey}` : ''}${fieldsKey ? `::f${fieldsKey}` : ''}`
+  // A gift a deal put in the cart (Qwoo_Deals) is its own line, apart from the same product bought.
+  const dealGift = (itemLike.deal?.gift || itemLike.extensions?.qwoo_deals?.gift) ? '::deal' : ''
+  return `${id}::${varSig}${giftKey ? `::g${giftKey}` : ''}${bookKey ? `::b${bookKey}` : ''}${fieldsKey ? `::f${fieldsKey}` : ''}${dealGift}`
+}
+
+/**
+ * Deals (the store's Qwoo_Deals): what a cart line keeps of extensions.qwoo_deals,
+ * { deals: [ { id, label, amount } ], gift } or null when no deal touches the line.
+ */
+function dealOf(serverItem) {
+  const ext = serverItem?.extensions?.qwoo_deals
+  if (!ext || Array.isArray(ext)) return null
+  const deals = Array.isArray(ext.deals) ? ext.deals.map(d => ({ id: d.id, label: d.label, amount: d.amount })) : []
+  return deals.length || ext.gift ? { deals, gift: !!ext.gift } : null
+}
+
+/**
+ * Deals: the lines follow what the store last said. A gift line is the store's alone: it comes in
+ * when the store adds it, leaves when the store took it out, and is never sent as an add or a
+ * quantity change (the sync skips it). A gift the shopper removed (a tombstone) stays out.
+ * Every other line gets its "deal applied" note. Nothing changes while the store's cart isn't known.
+ */
+function followDeals() {
+  const serverItems = state.cart_array?.items
+  if (!Array.isArray(serverItems)) return
+  const serverMap = new Map(serverItems.map(i => [itemSignature(i), i]))
+  let changed = false
+  const kept = []
+  for (const li of state.local_cart.items) {
+    if (li._removed) { kept.push(li); continue }
+    const match = serverMap.get(itemSignature(li))
+    if (li.deal?.gift) {
+      if (!match) { changed = true; continue }
+      if (li.quantity !== match.quantity) { li.quantity = match.quantity; changed = true }
+      li.remote_key = match.key || li.remote_key
+    }
+    if (match) {
+      const deal = dealOf(match)
+      if (JSON.stringify(deal) !== JSON.stringify(li.deal ? toRaw(li.deal) : null)) {
+        if (deal) li.deal = deal
+        else delete li.deal
+        changed = true
+      }
+    }
+    kept.push(li)
+  }
+  const localSigs = new Set(kept.map(i => itemSignature(i)))
+  for (const si of serverItems) {
+    if (!si.extensions?.qwoo_deals?.gift || localSigs.has(itemSignature(si))) continue
+    kept.push(localFromServer(si))
+    changed = true
+  }
+  if (changed) {
+    state.local_cart.items = kept
+    persistLocalCart()
+  }
 }
 
 function buildSig(productId, variationArr) {
@@ -372,6 +427,7 @@ async function _doLoadLocalCart() {
    Filter out _removed tombstones before rendering
    ------------------------- */
 function rebuildMergedView() {
+  followDeals()
   const visible = (state.local_cart.items || []).filter(i => !i._removed)
   state.items.splice(0, state.items.length, ...visible)
   state.items_count = state.items.reduce((s, i) => s + (i.quantity || 0), 0)
@@ -468,6 +524,9 @@ function applyServerSnapshot(data) {
     hydrateLocalCartFromServer(data)
     return
   }
+
+  // Deals' gift lines first: one the store took out must not count as a rejected product.
+  followDeals()
 
   const serverMap = new Map(
       (state.cart_array?.items || []).map(i => [itemSignature(i), i])
@@ -666,7 +725,8 @@ async function _runSync() {
         continue
       }
 
-
+      // A deal's gift line is the store's: never added or changed from here (followDeals).
+      if (localItem.deal?.gift) continue
 
       const maxAllowed = getMaxAllowed(apiItem || localItem)
       if (Number.isFinite(maxAllowed) && localItem.quantity > maxAllowed) {
@@ -719,6 +779,7 @@ async function _runSync() {
     )
     for (const serverItem of serverItems) {
       if (!localSigs.has(itemSignature(serverItem)) &&
+          !serverItem.extensions?.qwoo_deals?.gift &&
           serverItem.key &&
           !removedServerKeys.has(serverItem.key)
       ) {
@@ -852,7 +913,15 @@ function hydrateLocalCartFromServer(serverCart) {
     return
   }
 
-  state.local_cart.items = serverCart.items.map(serverItem => ({
+  state.local_cart.items = serverCart.items.map(localFromServer)
+
+  persistLocalCart()
+  rebuildMergedView()
+}
+
+/** A line of the store's cart as the local cart keeps it. */
+function localFromServer(serverItem) {
+  return {
     key: generateLocalKeyForSig(itemSignature(serverItem)),
 
     // Server identity
@@ -869,6 +938,8 @@ function hydrateLocalCartFromServer(serverCart) {
     ...(serverItem.extensions?.qwoo_fields?.key ? { fields: fieldsFromServer(serverItem.extensions.qwoo_fields) } : {}),
     // Sold as a subscription (Qwoo_Subscriptions): the plan, the price of each charge and the first charge date.
     ...(serverItem.extensions?.qwoo_sub?.unit ? { sub: { ...serverItem.extensions.qwoo_sub } } : {}),
+    // Deals on this line, and whether a deal added it as a gift (Qwoo_Deals).
+    ...(dealOf(serverItem) ? { deal: dealOf(serverItem) } : {}),
 
     // Data used by the UI
     prices: serverItem.prices || {},
@@ -886,10 +957,7 @@ function hydrateLocalCartFromServer(serverCart) {
     _local: true,
     _removed: false,
     _syncStatus: 'synced'
-  }))
-
-  persistLocalCart()
-  rebuildMergedView()
+  }
 }
 async function mergeLocalCartWithServer() {
   if (state.offline) return state.cart_array || null
@@ -919,6 +987,8 @@ async function mergeLocalCartWithServer() {
       // new server cart has no knowledge of them, so there's nothing to
       // remove — just let them drop out on the next normal sync pass.
       if (localItem._removed) continue
+      // A deal's gift line is the store's to add.
+      if (localItem.deal?.gift) continue
 
       const sig = itemSignature(localItem)
       const apiItem = apiMap.get(sig)
@@ -1309,11 +1379,14 @@ async function increase(productIdOrKey, $q = null) {
       const idNum = Number(productIdOrKey)
       if (!Number.isNaN(idNum)) {
         localItem =
-            state.local_cart.items.find(i => Number(i.id) === idNum && normalizeVariation(i.variation).length === 0) ||
-            state.local_cart.items.find(i => Number(i.id) === idNum)
+            state.local_cart.items.find(i => Number(i.id) === idNum && !i.deal?.gift && normalizeVariation(i.variation).length === 0) ||
+            state.local_cart.items.find(i => Number(i.id) === idNum && !i.deal?.gift)
       }
     }
   }
+
+  // A deal's gift: its quantity is the store's.
+  if (localItem?.deal?.gift) return
 
   if (localItem) {
     const max = getMaxAllowed(localItem)
@@ -1352,6 +1425,8 @@ async function decrease(cartItemKey) {
 
   if (locIdx !== -1) {
     const item = state.local_cart.items[locIdx]
+    // A deal's gift: its quantity is the store's (Remove takes it out).
+    if (item.deal?.gift) return
     item.quantity = (item.quantity || 0) - 1
 
     if (item.quantity <= 0) {
@@ -1449,6 +1524,8 @@ async function remove(cartItemKey = null, cartItemAPIKey = null, $q = null) {
       id: item.id,
       quantity: 0,
       variation: normalizeVariation(item.variation || []),
+      // A deal's gift keeps its mark, so the sync removes this line and not the same product bought.
+      ...(item.deal?.gift ? { deal: { deals: [], gift: true } } : {}),
       remote_key: remoteKey,
       _local: true,
       _removed: true,
@@ -1484,6 +1561,7 @@ async function remove(cartItemKey = null, cartItemAPIKey = null, $q = null) {
     id: apiItem.id,
     quantity: 0,
     variation: normalizeVariation(apiItem.variation || []),
+    ...(apiItem.extensions?.qwoo_deals?.gift ? { deal: { deals: [], gift: true } } : {}),
     remote_key: apiItem.key || cartItemAPIKey,
     _local: true,
     _removed: true,

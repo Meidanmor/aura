@@ -3,6 +3,7 @@ import cart from 'src/stores/cart'
 import { fetchWithToken } from 'src/composables/useApiFetch.js'
 import { formatCurrency } from 'src/utils/formatters.js'
 import { t } from 'src/i18n/index.js'
+import { typedCoupons, dealRows as rowsOfDeals, codesDiscount as discountOfCodes, dealHints as hintsOfDeals, dealNotes as notesOfDeals } from 'src/utils/deals.js'
 
 /**
  * The cart's totals, shipping choice and codes. `cartOf`: the cart to read (the cart and
@@ -23,7 +24,8 @@ export function useCartSummary(cartOf = () => cart) {
         return {
             items: cartOf().state.items,
             items_count: String(cartOf().state.items_count),
-            coupons: cartOf().state.coupons || [],
+            // The codes the shopper typed only: a deal (Qwoo_Deals) is a coupon in the Store API, but never a code here.
+            coupons: typedCoupons(cartOf().state.coupons, cartOf().state.cart_array),
             shipping_rates: cartOf().state.cart_array?.shipping_rates || [],
             payment_methods: cartOf().state.cart_array?.payment_methods || ['cod'],
             billing_address:
@@ -61,6 +63,14 @@ export function useCartSummary(cartOf = () => cart) {
     })
 
     const couponApplied = computed(() => displayCart.value?.coupons?.length > 0)
+
+    // Deals: a totals row each, what the typed codes took off (the discount without the deals),
+    // and the store's near-miss hints and notes. From the same answer of the store as the totals.
+    const dealsCart = computed(() => cartOf().state.cart_array)
+    const dealRows = computed(() => rowsOfDeals(dealsCart.value))
+    const codesDiscount = computed(() => discountOfCodes(dealsCart.value, cartTotalDiscount.value))
+    const dealHints = computed(() => hintsOfDeals(dealsCart.value))
+    const dealNotes = computed(() => notesOfDeals(dealsCart.value))
 
     const shippingOptions = computed(() => {
         const rates = displayCart.value?.shipping_rates?.[0]?.shipping_rates || []
@@ -142,6 +152,7 @@ export function useCartSummary(cartOf = () => cart) {
 
     return {
         displayCart, itemsCount, cartItems, cartTotal, cartItemsTotal, cartTotalDiscount, couponApplied,
+        dealRows, codesDiscount, dealHints, dealNotes,
         shippingOptions, pickupRateIds, selectedShippingRateId, couponCode, couponError,
         fetchShippingRates, onShippingMethodChange, applyCoupon, removeCoupon, loadingCoupon
     }

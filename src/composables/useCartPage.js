@@ -28,6 +28,7 @@ export function provideCartPage() {
     displayCart, cartTotal, cartItems, cartTotalDiscount, couponApplied, shippingOptions,
     selectedShippingRateId, couponCode, couponError,
     fetchShippingRates, onShippingMethodChange, applyCoupon, removeCoupon, loadingCoupon,
+    dealRows, codesDiscount, dealHints, dealNotes,
   } = useCartSummary(shown)
 
   const increase = (id) => shown().increase(id)
@@ -44,6 +45,7 @@ export function provideCartPage() {
     cart: preview.cart, displayCart, cartTotal, cartItems, cartTotalDiscount, couponApplied, shippingOptions,
     selectedShippingRateId, couponCode, couponError, onShippingMethodChange, applyCoupon, removeCoupon, loadingCoupon,
     increase, decrease, remove, getSlugFromPermalink, getVariationQuery, isHydrated,
+    dealRows, codesDiscount, dealHints, dealNotes,
   })
   provide('cartPage', context)
   return context

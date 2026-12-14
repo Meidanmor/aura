@@ -48,6 +48,8 @@
             {{ money(order.totals.total_items, totalsUnit) }}
           </div>
           <div v-else><strong>{{ t('Subtotal:') }}</strong> {{ money(order.totals.subtotal, totalsUnit) }}</div>
+          <!-- Deals the order got (Qwoo_Deals): each by its label, never as a code. -->
+          <div v-for="deal in deals" :key="deal.key" class="ty-order__deal"><strong>{{ deal.label }}<template v-if="deal.amount">:</template></strong>{{ ' ' }}<span v-if="deal.amount" :dir="deal.shipping ? undefined : 'ltr'">{{ deal.amount }}</span></div>
           <div><strong>{{ t('Shipping:') }}</strong> {{ money(order.totals.total_shipping, totalsUnit) }}</div>
           <div v-if="order.extensions?.qwoo_pickup?.address" class="ty-pickup"><strong>{{ t('Pickup address') }}:</strong> {{ order.extensions.qwoo_pickup.address }}</div>
           <!-- HFD pickup point and the courier's tracking (Qwoo_Couriers). -->
@@ -126,6 +128,7 @@ import InstallAsk from 'src/components/app/InstallAsk.vue'
 import TrackingLine from 'src/components/account/TrackingLine.vue'
 import { textStyle, tsKeys } from 'src/utils/text-style.js'
 import { useI18n } from 'src/i18n/index.js'
+import { orderDealRows } from 'src/utils/deals.js'
 
 /**
  * "Order Details" (the thank-you page, Store builder → Shop pages → Thank-you page): thank you, the
@@ -142,6 +145,8 @@ const bank = computed(() => ty?.bank.value || null)
 const storeUnit = computed(() => ty?.storeUnit.value || 0)
 const totalsUnit = computed(() => ty?.totalsUnit.value || 0)
 const money = (amount, unit) => ty.money(amount, unit)
+// The order's deals: amounts in the store's minor units, tax included.
+const deals = computed(() => orderDealRows(order.value, (amount) => money(amount, storeUnit.value)))
 
 const title = computed(() => d.value.title || t('Thank you!'))
 const ownGreeting = computed(() => String(d.value.greeting || '')

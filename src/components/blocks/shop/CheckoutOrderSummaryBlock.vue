@@ -24,6 +24,7 @@
             <GiftLineDetails v-if="item.gift" :gift="item.gift" />
             <FieldLineDetails v-if="item.fields || item.extensions?.qwoo_fields?.answers" :item="item" />
             <SubLineDetails v-if="item.sub || item.extensions?.qwoo_sub?.unit" :item="item" />
+            <DealLineNote :item="item" />
             <div v-for="(variation, index) in item.variation || []" :key="index" class="text-caption">{{ variation.attribute }}: {{ optionLabel(variation) }}</div>
           </div>
           <div class="co-sum__amount" dir="ltr">{{ formatCurrency(item.totals?.line_total ?? (parseInt(toRaw(item.prices)?.price || 0) * item.quantity).toString()) }}</div>
@@ -35,10 +36,11 @@
       <div v-if="d.show_lines !== false || d.show_grand !== false" class="co-sum__lines">
         <template v-if="d.show_lines !== false">
           <div v-for="line in lines" :key="line.key" class="co-sum__line">
-            <span>{{ line.label }}</span><span dir="ltr">{{ line.amount }}</span>
+            <span>{{ line.label }}</span><span :dir="line.shipping ? undefined : 'ltr'">{{ line.amount }}</span>
           </div>
           <GiftCardsApplied :cashback="cashbackOpts" />
         </template>
+        <DealHints :hints="c.dealHints" :notes="c.dealNotes" />
         <div v-if="d.show_grand !== false" class="co-sum__line co-sum__total text-h6" :class="totalText.class" :style="totalText.style">
           <span>{{ t('Total') }}</span><span dir="ltr">{{ formatCurrency(c.cartTotal) }}</span>
         </div>
@@ -59,6 +61,8 @@ import GiftLineDetails from 'src/components/shop/GiftLineDetails.vue'
 import FieldLineDetails from 'src/components/shop/FieldLineDetails.vue'
 import SubLineDetails from 'src/components/shop/SubLineDetails.vue'
 import GiftCardsApplied from 'src/components/shop/GiftCardsApplied.vue'
+import DealHints from 'src/components/shop/DealHints.vue'
+import DealLineNote from 'src/components/shop/DealLineNote.vue'
 import CheckoutCouponBlock from './CheckoutCouponBlock.vue'
 import { t } from 'src/i18n/index.js'
 
@@ -123,7 +127,9 @@ const lines = computed(() => {
   if (c?.needsShipping && rates.length && totals.total_shipping != null) {
     out.push({ key: 'ship', label: t('Shipping'), amount: Number(totals.total_shipping) > 0 ? formatCurrency(totals.total_shipping) : t('Free') })
   }
-  if (Number(c?.cartTotalDiscount) > 0) out.push({ key: 'disc', label: t('Discount'), amount: `−${formatCurrency(c.cartTotalDiscount)}` })
+  // Discounts: a row per deal with its label (Qwoo_Deals), then what the typed codes took off.
+  out.push(...(c?.dealRows || []))
+  if (Number(c?.codesDiscount) > 0) out.push({ key: 'disc', label: t('Discount'), amount: `−${formatCurrency(c.codesDiscount)}` })
   return out
 })
 </script>

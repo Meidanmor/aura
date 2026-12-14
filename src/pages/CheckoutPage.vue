@@ -100,7 +100,8 @@ const preview = usePreviewCart(cart)
 const {
   displayCart, itemsCount, cartItems, cartTotal, cartTotalDiscount, couponApplied,
   shippingOptions, pickupRateIds, selectedShippingRateId, couponCode, couponError, loadingCoupon,
-  fetchShippingRates, onShippingMethodChange, applyCoupon, removeCoupon
+  fetchShippingRates, onShippingMethodChange, applyCoupon, removeCoupon,
+  dealRows, codesDiscount, dealHints, dealNotes
 } = useCartSummary(() => preview.cart.value)
 
 defineOptions({
@@ -941,6 +942,7 @@ provide('checkoutPage', reactive({
   cart: preview.cart, ready, displayCart, itemsCount, cartItems, cartTotal, cartTotalDiscount, couponApplied,
   shippingOptions, selectedShippingRateId, couponCode, couponError, loadingCoupon,
   onShippingMethodChange, applyCoupon, removeCoupon,
+  dealRows, codesDiscount, dealHints, dealNotes,
   isLoggedIn, checkoutReady, onLogin, googleLoginEnabled,
   form, handleInputBlur, handleCheckboxBlur, differentBillingAddress,
   paymentMethod, paymentMethods, paymentNote, paymentComponent, onCardReady,

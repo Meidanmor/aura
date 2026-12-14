@@ -1494,7 +1494,7 @@ html.qa-editor .sb-aud-customers { outline: 1px dashed rgba(127, 127, 127, .6); 
     content: '';
     position: absolute;
     inset: 0;
-    z-index: 0;
+    z-index: -1; /* under every block (isolation keeps it above the section colour and inside the section): at 0 it covered blocks with no position of their own (2026-12-14, ByLee) */
     pointer-events: none;
     background-image: var(--sb-bg-img, none);
     background-size: var(--sb-bg-size, cover);

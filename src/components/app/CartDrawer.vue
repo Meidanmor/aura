@@ -6,7 +6,7 @@
   </div>
 
   <div v-if="itemsCount && Number(itemsCount) !== 0">
-    <div v-for="item in cart.state.items" :key="item.id" class="q-pa-sm row items-center" :class="[item.key.includes('offline') ? 'offline-item' : '']" :data-offline="item.key.includes('offline') ? t('Offline item - will be added automatically when back online') : null">
+    <div v-for="item in cart.state.items" :key="item.key" class="q-pa-sm row items-center" :class="[item.key.includes('offline') ? 'offline-item' : '']" :data-offline="item.key.includes('offline') ? t('Offline item - will be added automatically when back online') : null">
       <div class="q-ml-sm flex">
         <img
             width="70"
@@ -27,6 +27,7 @@
           <GiftLineDetails v-if="item.gift" :gift="item.gift" />
           <FieldLineDetails v-if="item.fields || item.extensions?.qwoo_fields?.answers" :item="item" />
           <SubLineDetails v-if="item.sub || item.extensions?.qwoo_sub?.unit" :item="item" />
+          <DealLineNote :item="item" />
           <div v-if="item.variation && item.variation.length > 0">
             <div
                 v-for="(variation, index) in item.variation"
@@ -41,7 +42,9 @@
         </div>
       </div>
       <div class="row items-center">
-        <div class="qty-wrap">
+        <!-- A deal's gift: the store sets how many (it can be removed, not changed). -->
+        <div v-if="item.deal?.gift" class="qty-wrap qty-wrap--fixed"><span class="q-mx-sm">× {{ item.quantity }}</span></div>
+        <div v-else class="qty-wrap">
           <q-btn size="xs" padding="xs" :flat="true" :icon="matRemove" :aria-label="t('Decrease quantity')" @click="decrease(item.key)" :disable="item.quantity === 1" />
           <span class="q-mx-sm">{{ item.quantity }}</span>
           <q-btn size="xs" padding="xs" :flat="true" :icon="matAdd" :aria-label="t('Increase quantity')" @click="increase(item)" />
@@ -79,9 +82,11 @@
       </div>
     </div>
     <div class="cart-totals">
-      <div class="flex justify-between" v-if="couponApplied"><span>{{ t('Total discount:') }}</span> <span>{{formatCurrency(cartTotalDiscount)}}</span></div>
-      <div class="flex justify-between"><span>{{ t('Subtotal:') }}</span> <div><span v-if="couponApplied"><del>{{formatCurrency((Number(cartTotalDiscount)+Number(cartItemsTotal)))}}</del> {{formatCurrency((Number(cartItemsTotal)-Number(cartTotalDiscount)))}}</span> <span v-else>{{ formatCurrency(cartItemsTotal) }}</span></div></div>
+      <DealLines :rows="dealRows" />
+      <div class="flex justify-between" v-if="Number(codesDiscount) > 0"><span>{{ t('Total discount:') }}</span> <span>{{formatCurrency(codesDiscount)}}</span></div>
+      <div class="flex justify-between"><span>{{ t('Subtotal:') }}</span> <div><span v-if="Number(cartTotalDiscount) > 0"><del>{{formatCurrency((Number(cartTotalDiscount)+Number(cartItemsTotal)))}}</del> {{formatCurrency((Number(cartItemsTotal)-Number(cartTotalDiscount)))}}</span> <span v-else>{{ formatCurrency(cartItemsTotal) }}</span></div></div>
     </div>
+    <DealHints :hints="dealHints" :notes="dealNotes" />
     <div class="buttons-wrap">
       <router-link to="/checkout/">
         <q-btn
@@ -107,6 +112,9 @@ import {formatCurrency} from 'src/utils/formatters.js'
 import GiftLineDetails from 'src/components/shop/GiftLineDetails.vue'
 import FieldLineDetails from 'src/components/shop/FieldLineDetails.vue'
 import SubLineDetails from 'src/components/shop/SubLineDetails.vue'
+import DealLineNote from 'src/components/shop/DealLineNote.vue'
+import DealLines from 'src/components/shop/DealLines.vue'
+import DealHints from 'src/components/shop/DealHints.vue'
 import cart from 'src/stores/cart.js'
 import {
   matAdd,
@@ -152,7 +160,8 @@ const getVariationQuery = (item) => {
 }
 
 const {
-  displayCart, couponApplied, couponCode, cartItemsTotal, cartTotalDiscount, couponError, itemsCount, applyCoupon, removeCoupon, loadingCoupon
+  displayCart, couponApplied, couponCode, cartItemsTotal, cartTotalDiscount, couponError, itemsCount, applyCoupon, removeCoupon, loadingCoupon,
+  dealRows, codesDiscount, dealHints, dealNotes
 } = useCartSummary()
 
 </script>

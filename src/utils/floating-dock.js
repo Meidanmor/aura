@@ -120,7 +120,10 @@ function clearControls() {
   if (scrolling || dock.dragging) return
   const { size, edge, gap, buttons } = dock.cfg
   const nudge = { left: 0, right: 0 }
-  if (dock.phone) {
+  // Only at the very end of the page (owner video, 2026-12-14: the stacks jumped up and down over footer links and
+  // + buttons each time scrolling stopped). Anywhere else the shopper scrolls the control out from under the button.
+  const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4
+  if (dock.phone && atEnd) {
     for (const side of ['left', 'right']) {
       const n = Object.keys(buttons).filter((id) => dock.present[id] && buttons[id].phone && buttons[id].place !== 'own' && !dock.moved[id] && physical(buttons[id].place) === side).length
       if (!n) continue

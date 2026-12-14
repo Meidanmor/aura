@@ -132,14 +132,17 @@ const website = ref('')
 const emailError = ref('')
 
 const pushWorks = () => typeof window !== 'undefined' && 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window
-const canPush = computed(() => !!cfg.value?.backPush && !!cfg.value?.key && pushWorks())
+// Email only for now (owner, 2026-12-14): push asks were unreliable (iPhone browsers), WhatsApp / SMS wait too.
+// Put back: canPush = !!cfg.value?.backPush && !!cfg.value?.key && pushWorks(), channels with backWa / backSms.
+const EMAIL_ONLY = true
+const canPush = computed(() => !EMAIL_ONLY && !!cfg.value?.backPush && !!cfg.value?.key && pushWorks())
 const show = computed(() => ready.value && !!props.product && (props.preview
   || (!!cfg.value?.backForm && !props.product.is_in_stock && props.product.status !== 'draft' && (canPush.value || channels.value.length > 0))))
 /** The other ways the owner offers: email always (newer stores), WhatsApp / SMS when turned on. */
-const channels = computed(() => [cfg.value?.backEmail && 'email', cfg.value?.backWa && 'wa', cfg.value?.backSms && 'sms'].filter(Boolean))
+const channels = computed(() => (EMAIL_ONLY ? [cfg.value?.backEmail && 'email'] : [cfg.value?.backEmail && 'email', cfg.value?.backWa && 'wa', cfg.value?.backSms && 'sms']).filter(Boolean))
 const showOther = computed(() => channels.value.length > 0 && (!canPush.value || state.value === 'failed' || state.value === 'emailing'))
 const WAY_LABELS = { email: t('Email'), wa: t('WhatsApp'), sms: t('SMS') }
-const installHint = computed(() => !props.preview && !!cfg.value?.key && !!cfg.value?.install?.on && !canPush.value
+const installHint = computed(() => !EMAIL_ONLY && !props.preview && !!cfg.value?.key && !!cfg.value?.install?.on && !canPush.value
   && device().os === 'ios' && !isStandalone() && !install.installed)
 const doneText = computed(() => {
   if (state.value === 'emailed') return t('Done! We\'ll email you when it\'s back.')

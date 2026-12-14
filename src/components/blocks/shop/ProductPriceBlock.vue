@@ -4,6 +4,8 @@
     <div v-else-if="mounted && p.selectedVariation && !isCatalog(p.product)" v-html="p.safeVariationPrice"></div>
     <div v-else v-html="p.safePrice"></div>
     <p v-if="subLine" class="product-price__sub">{{ subLine }}</p>
+    <!-- A deal on this product (Qwoo_Deals): its badge, "1+1 on shirts". -->
+    <p v-if="deal" class="product-price__deal"><span class="product-price__deal-badge">{{ deal }}</span></p>
     <p v-if="cashback" class="product-price__cashback" :class="cbText.class" :style="cbText.style">
       <span>{{ cashback.before }}</span><component :is="loginLink.is" v-if="cashback.login" v-bind="loginLink.attrs" class="product-price__login">{{ t('Sign in or create an account') }}</component><span v-if="cashback.after">{{ cashback.after }}</span>
     </p>
@@ -19,6 +21,7 @@ import { formatCurrency } from 'src/utils/formatters.js'
 import { useAccount } from 'src/composables/useAccount.js'
 import { t } from 'src/i18n/index.js'
 import { planLine, subPlan } from 'src/utils/subscription.js'
+import { dealBadge } from 'src/utils/deals.js'
 
 /**
  * "Product Price" (product page template): the chosen variant's price once one is chosen.
@@ -40,6 +43,8 @@ const subLine = computed(() => {
   const plan = subPlan(item)
   return plan ? planLine(plan, item.prices, plan.price) : ''
 })
+// The product's deal badge, unless this block's "deal_badge" field is off (missing = shown). Not on products that can't be bought.
+const deal = computed(() => (d.value.deal_badge !== false && p?.product && !isCatalog(p.product) && p.product.is_in_stock !== false ? dealBadge(p.product) : ''))
 const align = computed(() => (['left', 'center', 'right'].includes(d.value.align) ? d.value.align : 'start'))
 
 const { user } = useAccount()
@@ -70,5 +75,7 @@ const cashback = computed(() => {
 .product-price :deep(del) { opacity: .5; font-weight: 400; font-size: .75em; margin-inline-end: 8px; }
 .product-price__sub { margin: 6px 0 0; font-size: 14px; opacity: .85; }
 .product-price__cashback { margin: 6px 0 0; font-size: 14px; opacity: .85; }
+.product-price__deal { margin: 8px 0 0; font-size: 13px; line-height: 1.3; }
+.product-price__deal-badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-weight: 600; background: var(--q-secondary, #222); color: var(--q-on-secondary, #fff); }
 .product-price__login { color: inherit; text-decoration: underline; font-weight: 600; }
 </style>

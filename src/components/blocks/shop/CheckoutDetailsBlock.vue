@@ -59,8 +59,8 @@
           </div>
           <div v-if="c.couponApplied" class="text-positive q-mt-sm">{{ t('Coupon applied successfully!') }}</div>
           <div v-if="c.couponError" class="text-negative q-mt-sm">{{ c.couponError }}</div>
-          <div v-if="c.cart.state?.cart_array?.coupons?.length">
-            <div v-for="coupon in c.cart.state.cart_array.coupons" :key="coupon.code" class="q-mb-sm row items-center">
+          <div v-if="c.displayCart?.coupons?.length">
+            <div v-for="coupon in c.displayCart.coupons" :key="coupon.code" class="q-mb-sm row items-center">
               <q-chip color="secondary" text-color="white" class="q-mr-sm">{{ coupon.code }}</q-chip>
               <q-btn flat color="negative" :label="t('Remove')" @click="c.removeCoupon(coupon.code)" />
             </div>

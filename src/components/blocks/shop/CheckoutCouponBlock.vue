@@ -30,6 +30,7 @@ import { resolveGlobalColor } from 'src/utils/resolve-global-color.js'
 import CheckoutPart from './CheckoutPart.vue'
 import GiftCardsApplied from 'src/components/shop/GiftCardsApplied.vue'
 import { t } from 'src/i18n/index.js'
+import { typedCoupons } from 'src/utils/deals.js'
 
 const fid = useFieldIds()
 
@@ -51,7 +52,8 @@ const shown = computed(() => {
   if (onCheckout) return !!c.ready
   return mounted.value && !c.cart?.state?.offline && !!c.cart?.hasItems?.value
 })
-const codes = computed(() => (onCheckout ? c?.cart?.state?.cart_array?.coupons : c?.displayCart?.coupons) || [])
+// The codes the shopper typed: a deal is a coupon in the Store API, but never a chip here (deals.js).
+const codes = computed(() => (onCheckout ? typedCoupons(c?.cart?.state?.cart_array?.coupons, c?.cart?.state?.cart_array) : c?.displayCart?.coupons) || [])
 const opened = ref(false)
 // Filled / outlined / underlined / plain fields (Quasar's own looks).
 const LOOKS = new Set(['filled', 'outlined', 'standard', 'borderless'])

@@ -33,7 +33,12 @@
     </picture>
     <span v-if="shade" class="lt-img__shade" :class="`lt-img__shade--${shade}`" aria-hidden="true" />
     <template v-if="isProduct">
-      <span v-if="badge && (d.show_badge !== false || badge === 'sample')" class="lt-img__badge" :class="`lt-img__badge--${badgePosition}`" :style="badgeStyle">{{ badgeText }}</span>
+      <!-- A deal's badge (Qwoo_Deals, "1+1 on shirts"): under the Sale label, in the same corner and colours. -->
+      <span v-if="dealText" class="lt-img__badges" :class="`lt-img__badge--${badgePosition}`">
+        <span v-if="badge && d.show_badge !== false" class="lt-img__badge lt-img__badge--in" :style="badgeStyle">{{ badgeText }}</span>
+        <span class="lt-img__badge lt-img__badge--in lt-img__badge--deal" :style="badgeStyle">{{ dealText }}</span>
+      </span>
+      <span v-else-if="badge && (d.show_badge !== false || badge === 'sample')" class="lt-img__badge" :class="`lt-img__badge--${badgePosition}`" :style="badgeStyle">{{ badgeText }}</span>
       <div v-if="d.show_wishlist || d.show_share" class="lt-img__icons" :class="{ 'lt-img__icons--outline': d.icons_style === 'outline' }">
         <q-btn
             v-if="d.show_wishlist"
@@ -74,6 +79,7 @@ import { useQuasar } from 'quasar'
 import { matFavorite, matFavoriteBorder, matShare } from '@quasar/extras/material-icons'
 import { gradientOf } from 'src/utils/gradient.js'
 import { isSampleProduct } from 'src/utils/sample-product.js'
+import { dealBadge } from 'src/utils/deals.js'
 import { useI18n } from 'src/i18n/index.js'
 import wishlist from 'src/stores/wishlist.js'
 import { useLoopItem, loopImage } from './loop-item.js'
@@ -114,6 +120,9 @@ const badge = computed(() => {
   if (p.is_in_stock === false) return 'sold'
   return p.on_sale ? 'sale' : ''
 })
+// The product's deal badge: on products that can be bought (not sold out, not a sample), unless the
+// card's "deal_badge" field is off (missing = shown).
+const dealText = computed(() => (d.value.deal_badge !== false && (badge.value === '' || badge.value === 'sale') ? dealBadge(ctx.value?.item) : ''))
 // Content → Sale Label Shows: "Sale!" or the discount in percent ("{percent}% off").
 const percent = computed(() => {
   const prices = ctx.value?.item?.prices

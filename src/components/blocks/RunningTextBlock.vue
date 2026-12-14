@@ -28,7 +28,7 @@
 
     <!-- Upward: one text at a time. -->
     <div v-else class="rt__window" :aria-live="'off'">
-      <div class="rt__list" :class="{ 'rt__list--jump': jumping }" :style="{ transform: `translateY(${-index * 100}%)` }">
+      <div class="rt__list" :class="{ 'rt__list--jump': jumping }" :style="{ transform: `translateY(${upItems.length ? (-index * 100) / upItems.length : 0}%)` }">
         <div v-for="(item, idx) in upItems" :key="idx" class="rt__line" :aria-hidden="idx >= items.length ? 'true' : undefined">
           <component
               :is="item.link_url ? linkTag(item.link_url) : 'span'"
@@ -121,7 +121,8 @@ function tick() {
     setTimeout(() => {
       jumping.value = true
       index.value = 0
-      nextTick(() => requestAnimationFrame(() => { jumping.value = false }))
+      // Two frames: the jump must be drawn without its transition before the slide comes back (one frame showed a backward slide).
+      nextTick(() => requestAnimationFrame(() => requestAnimationFrame(() => { jumping.value = false })))
     }, 600)
   }
 }
