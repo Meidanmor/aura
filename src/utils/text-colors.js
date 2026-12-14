@@ -60,7 +60,12 @@ export function colorSpan (attrs) {
 
 /** A whole title / text in a gradient: { class, style } to bind, or null when it's off. */
 export function blockGradient (d, prefix) {
-  if (!d || !d[`${prefix}_gradient`]) return null
-  const vars = gradientVars([d[`${prefix}_gradient_from`], d[`${prefix}_gradient_mid`], d[`${prefix}_gradient_to`]], d[`${prefix}_gradient_angle`], d[`${prefix}_gradient_fallback`])
+  return gradientOf(d, `${prefix}_gradient`)
+}
+
+/** The same from the switch's own field name (every text style has one, 2026-12-14: "{prefix}_gradient"). */
+export function gradientOf (d, base) {
+  if (!d || !base || !d[base]) return null
+  const vars = gradientVars([d[`${base}_from`], d[`${base}_mid`], d[`${base}_to`]], d[`${base}_angle`], d[`${base}_fallback`])
   return vars ? { class: 'tx-g', style: vars } : null
 }

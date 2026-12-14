@@ -16,6 +16,7 @@
  */
 import { brandFontVar } from './brand-fonts.js'
 import { resolveGlobalColor } from './resolve-global-color.js'
+import { gradientOf } from './text-colors.js'
 import { asResponsive, toCssLength } from 'src/composables/useSectionStyle.js'
 
 const SUFFIX = { desktop: '', tablet: '-t', mobile: '-m' }
@@ -46,7 +47,7 @@ function cascade(map) {
 
 /** The data keys of a text style: "{prefix}_{part}", or the older names in `over`. */
 export function tsKeys(prefix, over = {}) {
-  return { prefix, font: `${prefix}_font`, size: `${prefix}_size`, weight: `${prefix}_weight`, lh: `${prefix}_line_height`, color: `${prefix}_color`, spacing: `${prefix}_spacing`, textCase: `${prefix}_case`, ...over }
+  return { prefix, gradient: `${prefix}_gradient`, font: `${prefix}_font`, size: `${prefix}_size`, weight: `${prefix}_weight`, lh: `${prefix}_line_height`, color: `${prefix}_color`, spacing: `${prefix}_spacing`, textCase: `${prefix}_case`, ...over }
 }
 
 function parts(d, keys, defaultFont) {
@@ -75,6 +76,13 @@ export function textStyle(d, keys, defaultFont = 'text') {
   if (p.weight) style.fontWeight = p.weight
   if (p.color) style.color = p.color
   if (p.textCase) style.textTransform = p.textCase
+  // Gradient Text (every text style, 2026-12-14): app.css .tx-g; the solid colour gives way to the gradient's fallback.
+  const g = keys.gradient ? gradientOf(d, keys.gradient) : null
+  if (g) {
+    cls['tx-g'] = true
+    Object.assign(style, g.style)
+    style.color = g.style['--tx-c']
+  }
   for (const [map, varName, clsName] of [[p.sizes, '--ts-size', 'ts-sz'], [p.lhs, '--ts-lh', 'ts-lh'], [p.spacings, '--ts-ls', 'ts-ls']]) {
     const c = cascade(map)
     for (const [device, v] of Object.entries(c.vars)) style[`${varName}${SUFFIX[device]}`] = v

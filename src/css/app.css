@@ -1632,10 +1632,12 @@ picture.pic { display: contents; }
 .tx-g { color: var(--tx-c); --tx-gi: var(--tx-g); }
 [dir="rtl"] .tx-g { --tx-gi: var(--tx-gr, var(--tx-g)); }
 @supports ((background-clip: text) or (-webkit-background-clip: text)) {
+  /* Two layers: the gradient clipped to the letters, and a second, empty one so the element's own background
+     colour (a button, a badge) still fills its box (the colour follows the last layer's clip). */
   .tx-g {
-    background-image: var(--tx-gi);
-    -webkit-background-clip: text;
-    background-clip: text;
+    background-image: var(--tx-gi), none;
+    -webkit-background-clip: text, padding-box;
+    background-clip: text, padding-box;
     -webkit-box-decoration-break: clone;
     box-decoration-break: clone;
     color: transparent !important;
@@ -1643,6 +1645,9 @@ picture.pic { display: contents; }
   /* Links and underlines inside keep a visible line; selected text shows in the solid colour. */
   .tx-g :is(a, u, s, del) { text-decoration-color: var(--tx-c); }
   .tx-g::selection, .tx-g ::selection { color: var(--tx-c); }
+  /* Icons can't take a clipped gradient: they keep the solid colour; so does an outline button's border. */
+  .tx-g :is(svg, .q-icon, .material-icons) { color: var(--tx-c) !important; }
+  .tx-g.q-btn--outline::before { border-color: var(--tx-c); }
   /* "Words one by one": each word moves on its own layer, so each word carries the gradient itself. */
   .tx-g:has(.sb-w) { background-image: none; }
   .tx-g .sb-w { background-image: var(--tx-gi); -webkit-background-clip: text; background-clip: text; }

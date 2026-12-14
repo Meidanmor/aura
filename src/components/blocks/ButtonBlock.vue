@@ -185,7 +185,7 @@ const fullWidthClasses = computed(() => {
 })
 
 // Button Text: its size, weight, letter spacing and case (font and color are set with the button's own).
-const labelText = computed(() => textStyle(d.value, { size: 'text_size', weight: 'font_weight', lh: 'label_line_height', spacing: 'label_spacing', textCase: 'label_case' }))
+const labelText = computed(() => textStyle(d.value, { gradient: 'label_gradient', size: 'text_size', weight: 'font_weight', lh: 'label_line_height', spacing: 'label_spacing', textCase: 'label_case' }))
 
 const btnVars = computed(() => {
   const vars = {}
