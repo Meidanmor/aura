@@ -3,8 +3,9 @@ import cod from './adapters/cod'
 import bacs from './adapters/bacs'
 import grow from './adapters/grow'
 import cardcom from './adapters/cardcom'
+import redirectPay from './adapters/redirect-pay'
 
-const adapters = [stripe, cod, bacs, ...grow, ...cardcom]
+const adapters = [stripe, cod, bacs, ...grow, ...cardcom, ...redirectPay]
 
 export function getAdapter(id) {
     return adapters.find(a => a.id === id) || null

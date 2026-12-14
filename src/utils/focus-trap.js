@@ -35,8 +35,14 @@ export function focusables(root) {
 
 const TYPING = 'input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"]):not([type="submit"]), textarea, select, [contenteditable]:not([contenteditable="false"])'
 
+/** How many drawers / panels / dialogs hold the focus right now (popups that open by themselves wait for 0). */
+let openTraps = 0
+export const overlayOpen = () => openTraps > 0 || (typeof document !== 'undefined' && !!document.querySelector('.q-dialog'))
+
 export function trapFocus(root, { label = '', onEscape = null, returnTo = null, skipFields = false, start = 'panel' } = {}) {
   if (!root || typeof document === 'undefined') return () => {}
+  openTraps++
+  let released = false
   const opener = returnTo || (document.activeElement instanceof HTMLElement ? document.activeElement : null)
   const had = {
     role: root.getAttribute('role'),
@@ -96,6 +102,7 @@ export function trapFocus(root, { label = '', onEscape = null, returnTo = null, 
   document.addEventListener('focusin', onFocusIn)
 
   return function release({ restore = true } = {}) {
+    if (!released) { released = true; openTraps = Math.max(0, openTraps - 1) }
     clearTimeout(timer)
     document.removeEventListener('keydown', onKey, true)
     document.removeEventListener('focusin', onFocusIn)

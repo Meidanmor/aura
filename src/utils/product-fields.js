@@ -19,6 +19,23 @@ export const fieldsOf = (product) => {
 
 export const hasRequiredFields = (product) => fieldsOf(product).some((f) => f.required)
 
+// "Choose with quantities": { option id: count } → the total.
+export const picksTotal = (v) => (v && typeof v === 'object' ? Object.values(v).reduce((a, n) => a + (Number(n) || 0), 0) : 0)
+const isEmpty = (v) => v === undefined || v === null || v === '' || v === false || (typeof v === 'object' && !picksTotal(v))
+
+/** "6 × Pistachio, 4 × Salted caramel · 14 of the store's choice", in the owner's order. */
+export function picksText(f, picks) {
+  const parts = []
+  let total = 0
+  for (const o of f.options || []) {
+    const n = Number(picks?.[o.id]) || 0
+    if (n > 0) { parts.push(`${n} × ${o.label}`); total += n }
+  }
+  let text = parts.join(', ')
+  if (total < (Number(f.max) || 0)) text += ' · ' + t('{n} of the store\'s choice', { n: Number(f.max) - total })
+  return text
+}
+
 // A short key for a set of answers (letters and digits), the same for the same answers.
 function keyOf(answers) {
   const text = JSON.stringify(Object.keys(answers).sort().map((k) => [k, answers[k]]))
@@ -48,7 +65,7 @@ export function useProductFields(product) {
 
   function priceOf(f) {
     const v = s.answers[f.id]
-    if (v === undefined || v === '' || v === false || v === null) return 0
+    if (isEmpty(v) || f.type === 'qty') return 0
     if (f.type === 'choice') return Number(f.options?.find((o) => o.id === v)?.price) || 0
     return Number(f.price) || 0
   }
@@ -56,13 +73,15 @@ export function useProductFields(product) {
 
   function errorFor(f) {
     const v = s.answers[f.id]
-    const empty = v === undefined || v === null || v === '' || v === false
+    const empty = isEmpty(v)
+    if (f.type === 'qty' && !empty && Number(f.min) > 0 && picksTotal(v) < Number(f.min)) return t('Choose at least {n}.', { n: f.min })
     if (s.files[f.id]?.uploading) return t('Wait until the file finishes uploading.')
     if (empty) {
       if (!f.required) return ''
       if (f.type === 'checkbox') return t('Tick this to continue.')
       if (f.type === 'file') return t('Add a file.')
       if (f.type === 'choice') return t('Choose one.')
+      if (f.type === 'qty') return Number(f.min) > 0 ? t('Choose at least {n}.', { n: f.min }) : t('Choose at least one.')
       return t('Fill this in.')
     }
     if ((f.type === 'text' || f.type === 'textarea') && String(v).length > (Number(f.max) || 500)) return t('Up to {n} characters.', { n: f.max })
@@ -98,7 +117,14 @@ export function useProductFields(product) {
     const lines = []
     for (const f of list.value) {
       const v = s.answers[f.id]
-      if (v === undefined || v === null || v === '' || v === false) continue
+      if (isEmpty(v)) continue
+      if (f.type === 'qty') {
+        const picks = {}
+        for (const o of f.options || []) if (Number(v[o.id]) > 0) picks[o.id] = Number(v[o.id])
+        answers[f.id] = picks
+        lines.push({ id: f.id, label: f.label, value: picksText(f, picks), price: '0' })
+        continue
+      }
       answers[f.id] = f.type === 'text' || f.type === 'textarea' ? String(v).trim() : v
       if (answers[f.id] === '') { delete answers[f.id]; continue }
       let shown = String(v)
@@ -135,12 +161,49 @@ export function useProductFields(product) {
       s.files[f.id] = { name: '', uploading: false, error: e.message || t('The file couldn\'t be added. Try again.') }
     }
   }
+  // Choose with quantities: one more / one less of a choice, fill the rest, clear.
+  const picksOf = (f) => (s.answers[f.id] && typeof s.answers[f.id] === 'object' ? s.answers[f.id] : {})
+  const canAdd = (f, o) => !o.out && picksTotal(picksOf(f)) < Number(f.max) && (!Number(f.per) || (Number(picksOf(f)[o.id]) || 0) < Number(f.per))
+  function plus(f, o) {
+    if (!canAdd(f, o)) return
+    const p = { ...picksOf(f) }
+    p[o.id] = (Number(p[o.id]) || 0) + 1
+    set(f, p)
+  }
+  function minus(f, o) {
+    const p = { ...picksOf(f) }
+    const n = (Number(p[o.id]) || 0) - 1
+    if (n > 0) p[o.id] = n
+    else delete p[o.id]
+    set(f, p)
+  }
+  function fillRest(f) {
+    const p = { ...picksOf(f) }
+    const open = (f.options || []).filter((o) => !o.out)
+    let total = picksTotal(p)
+    let added = true
+    while (total < Number(f.max) && added) {
+      added = false
+      for (const o of open) {
+        if (total >= Number(f.max)) break
+        if (Number(f.per) && (Number(p[o.id]) || 0) >= Number(f.per)) continue
+        p[o.id] = (Number(p[o.id]) || 0) + 1
+        total++
+        added = true
+      }
+    }
+    set(f, p)
+  }
+  function clearPicks(f) {
+    set(f, {})
+  }
+
   function clearFile(f) {
     delete s.answers[f.id]
     delete s.files[f.id]
   }
 
-  return { s, list, extra, priceOf, validate, check, set, forCart, reset, showFirstError, upload, clearFile }
+  return { s, list, extra, priceOf, validate, check, set, forCart, reset, showFirstError, upload, clearFile, picksOf, canAdd, plus, minus, fillRest, clearPicks }
 }
 
 const readAsDataUrl = (blob) => new Promise((resolve, reject) => {

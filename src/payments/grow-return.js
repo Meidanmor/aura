@@ -24,12 +24,13 @@ export function takeGrowPayment() {
     }
 }
 
-/** Whether a payment method pays on another site and is checked this way (Grow, Cardcom). */
-export const paysElsewhere = (pm) => /^(grow|cardcom)_/.test(String(pm || ''))
+/** Whether a payment method pays on another site and is checked this way (Grow, Cardcom, PayPlus, PayPal). */
+export const paysElsewhere = (pm) => /^(grow_|cardcom_|payplus$|openly_paypal$)/.test(String(pm || ''))
 
 /** { paid, status } from the store (which asks Grow or Cardcom), or null when it can't say. */
 export async function checkGrowPayment(orderId, key, pm = '') {
-    const provider = String(pm).startsWith('cardcom_') ? 'qwoo-cardcom' : 'qwoo-grow'
+    const p = String(pm)
+    const provider = p.startsWith('cardcom_') ? 'qwoo-cardcom' : p === 'payplus' ? 'qwoo-payplus' : p === 'openly_paypal' ? 'qwoo-paypal' : 'qwoo-grow'
     try {
         const res = await fetch(`/wp-json/${provider}/v1/check?order=${encodeURIComponent(orderId)}&key=${encodeURIComponent(key)}`, { credentials: 'include' })
         return res.ok ? await res.json() : null

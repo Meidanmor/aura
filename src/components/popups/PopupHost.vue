@@ -56,6 +56,7 @@ import { asResponsive, toCssLength } from 'src/composables/useSectionStyle.js'
 import { resolveGlobalColor } from 'src/utils/resolve-global-color.js'
 import { countView, hostGone, hostReady, markShown, matchesInterestAudience, mayOpenBySelf, popupIdOf } from 'src/utils/popups.js'
 import { getInterestedCategoryIds } from 'src/utils/recently-viewed.js'
+import { overlayOpen } from 'src/utils/focus-trap.js'
 import { audienceReady, inAudience, sendPersonalizationEvent } from 'src/utils/personalization.js'
 import { useI18n } from 'src/i18n/index.js'
 
@@ -190,12 +191,26 @@ provide('qwooPopup', { close })
 /* ---- Opening by itself: one per page view ---- */
 let armed = []
 let openedBySelf = false
+let waiting = null
 function disarm() {
   for (const off of armed) off()
   armed = []
 }
 function fire(popup) {
   if (openedBySelf || shown.value) return
+  // A drawer, panel or dialog is open (the cart drawer, the menu, another popup): wait until it closes,
+  // then open after a short pause, so a popup never lands on top of something the shopper is using.
+  if (overlayOpen()) {
+    if (waiting) return
+    waiting = setInterval(() => {
+      if (overlayOpen()) return
+      clearInterval(waiting)
+      waiting = null
+      setTimeout(() => fire(popup), 1200)
+    }, 500)
+    armed.push(() => { if (waiting) { clearInterval(waiting); waiting = null } })
+    return
+  }
   openedBySelf = true
   disarm()
   open(popup)
