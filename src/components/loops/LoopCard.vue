@@ -185,7 +185,7 @@ const shape = computed(() => {
 @media (min-width: 768px) and (max-width: 1023px) { .lt-align { text-align: var(--lt-ta-t, var(--lt-ta, start)); } }
 @media (max-width: 767px) { .lt-align { text-align: var(--lt-ta-m, var(--lt-ta-t, var(--lt-ta, start))); } }
 
-.lt-price del { opacity: .6; margin-inline-start: 6px; font-family: var(--lt-old-font, inherit); font-size: var(--lt-old-size, .85em); color: var(--lt-old-color, inherit); }
+.lt-price del { opacity: .6; font-family: var(--lt-old-font, inherit); font-size: var(--lt-old-size, .85em); color: var(--lt-old-color, inherit); }
 .lt-price ins { text-decoration: none; }
 .lt-price--no-old del, .lt-price--no-old .screen-reader-text { display: none; }
 .lt-price .screen-reader-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

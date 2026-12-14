@@ -1,5 +1,5 @@
 <template>
-  <div v-if="p?.product" class="product-price" :class="priceText.class" :style="[{ textAlign: align }, priceText.style]">
+  <div v-if="p?.product" class="product-price" :class="priceText.class" :style="[{ textAlign: align }, priceText.style, oldVars]">
     <q-skeleton v-if="mounted && p.variationLoading" type="text" width="120px" />
     <div v-else-if="mounted && p.selectedVariation && !isCatalog(p.product)" v-html="p.safeVariationPrice"></div>
     <div v-else v-html="p.safePrice"></div>
@@ -22,6 +22,7 @@ import { useAccount } from 'src/composables/useAccount.js'
 import { t } from 'src/i18n/index.js'
 import { planLine, subPlan } from 'src/utils/subscription.js'
 import { dealBadge } from 'src/utils/deals.js'
+import { toCssLength } from 'src/composables/useSectionStyle.js'
 
 /**
  * "Product Price" (product page template): the chosen variant's price once one is chosen.
@@ -35,6 +36,15 @@ const mounted = ref(false)
 onMounted(() => { mounted.value = true })
 const d = computed(() => props.data.data || {})
 const priceText = computed(() => textStyle(d.value, tsKeys('price')))
+// Old price before / after the price and the space between them (app.css .price-sale).
+const oldVars = computed(() => {
+  const v = {}
+  if (d.value.old_place === 'before') v['--old-order'] = '-1'
+  else if (d.value.old_place === 'after') v['--old-order'] = '1'
+  const gap = toCssLength(d.value.old_gap && typeof d.value.old_gap === 'object' ? d.value.old_gap.desktop : d.value.old_gap)
+  if (gap) v['--old-gap'] = gap
+  return v
+})
 const cbText = computed(() => textStyle(d.value, tsKeys('cashback')))
 const loginLink = computed(() => signInLink(d.value.cashback_link))
 // Sold as a subscription: "7 days free trial, then ₪99 every month. Cancel any time." (the chosen variant's, once mounted).
@@ -72,7 +82,8 @@ const cashback = computed(() => {
 <style scoped>
 /* The sale price (WooCommerce <ins>) is not a link: no underline; the old price is struck and quieter. */
 .product-price :deep(ins) { text-decoration: none; }
-.product-price :deep(del) { opacity: .5; font-weight: 400; font-size: .75em; margin-inline-end: 8px; }
+.product-price :deep(del) { opacity: .5; font-weight: 400; font-size: .75em; }
+.product-price { --old-gap: 8px; }
 .product-price__sub { margin: 6px 0 0; font-size: 14px; opacity: .85; }
 .product-price__cashback { margin: 6px 0 0; font-size: 14px; opacity: .85; }
 .product-price__deal { margin: 8px 0 0; font-size: 13px; line-height: 1.3; }

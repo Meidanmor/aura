@@ -235,6 +235,9 @@ img.q-img__image {
   display: flex;
   column-gap: 15px;
 }
+/* Quasar's q-toolbar__title (+ .ellipsis) hides overflow: the menu widget's drop-down sub menus were cut away
+   (ByLee, 2026-12-14: hovering "more" showed nothing). The drop-downs must show outside the bar. */
+.hm-horizontal .nav-bar { overflow: visible; }
 .nav-bar a {
   font-size: 16px;
   color: var(--q-secondary);
@@ -1663,3 +1666,10 @@ html:is(.a11y-cl, .a11y-cd) #q-app :is(.tx-g, .tx-g *) { -webkit-background-clip
 
 /* A drawer / popup panel takes focus when it opens (focus-trap.js): the panel itself shows no ring. */
 [data-focus-panel]:focus { outline: none; }
+
+/* A sale price (src/utils/product-price.js): old + new price in a row. Old price "After" by default in right-to-left
+   stores and "Before" in left-to-right ones (how they looked before 2026-12-14); blocks set --old-order and --old-gap. */
+.price-sale { display: inline-flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--old-gap, 6px); row-gap: 0; }
+.price-sale > del, .price-sale > ins { unicode-bidi: isolate; }
+.price-sale > del { order: var(--old-order, -1); }
+[dir="rtl"] .price-sale > del { order: var(--old-order, 1); }

@@ -103,7 +103,7 @@ function decode(s) {
 .sr-thumb { width: 44px; height: 44px; flex: none; border-radius: 6px; object-fit: cover; background: color-mix(in srgb, currentColor 6%, transparent); }
 .sr-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
 .sr-sub { flex: none; font-size: 12.5px; opacity: .75; }
-.sr-price :deep(del) { opacity: .6; margin-inline-end: 4px; }
+.sr-price :deep(del) { opacity: .6; }
 .sr-price :deep(ins) { text-decoration: none; }
 .sr-all { margin: 6px 8px 2px; font-size: 13.5px; font-weight: 600; color: inherit; }
 </style>

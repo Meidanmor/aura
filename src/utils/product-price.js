@@ -47,7 +47,9 @@ function priceOnly(item, { mode = 'range', amountClass = '' } = {}) {
   const onSale = Number(p.regular_price) > Number(p.price) && formatStoreAmount(p, p.regular_price)
   // Screen readers hear which price is which (the store's hidden English text did that before).
   const sr = (text) => `<span class="screen-reader-text">${text}</span>`
-  return onSale ? `<del>${sr(t('Old price:'))}${amount(p.regular_price)}</del> <ins>${sr(t('Price now:'))}${now}</ins>` : now
+  // .price-sale (app.css): a row with a gap (--old-gap) and the old price before or after (--old-order); 2026-12-14,
+  // ByLee: in Hebrew the numbers reordered the two prices and a space + margin made a gap nobody could change.
+  return onSale ? `<span class="price-sale"><del>${sr(t('Old price:'))}${amount(p.regular_price)}</del><ins>${sr(t('Price now:'))}${now}</ins></span>` : now
 }
 
 // Only when the numbers are missing (older answers): the store's text without its hidden part.

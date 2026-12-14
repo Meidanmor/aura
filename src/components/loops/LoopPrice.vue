@@ -39,6 +39,10 @@ const vars = computed(() => {
   if (toCssLength(size)) v['--lt-old-size'] = toCssLength(size)
   const color = resolveGlobalColor(d.value.old_color)
   if (color) v['--lt-old-color'] = color
+  if (d.value.old_place === 'before') v['--old-order'] = '-1'
+  else if (d.value.old_place === 'after') v['--old-order'] = '1'
+  const gap = toCssLength(d.value.old_gap && typeof d.value.old_gap === 'object' ? d.value.old_gap.desktop : d.value.old_gap)
+  if (gap) v['--old-gap'] = gap
   return v
 })
 </script>

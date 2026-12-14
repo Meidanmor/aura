@@ -224,7 +224,7 @@ watch([buyable, position, showOn, () => d.value.bar_padding], () => nextTick(sch
 .sticky-cart__text { flex: 1 1 auto; min-width: 0; line-height: 1.3; }
 .sticky-cart__name { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sticky-cart__price { font-size: .9em; }
-.sticky-cart__price del { opacity: .6; margin-inline-end: 6px; }
+.sticky-cart__price del { opacity: .6; }
 .sticky-cart__btn { flex: none; margin-inline-start: auto; border-radius: var(--sc-btn-radius, 4px); }
 .sticky-cart__btn.has-pad { padding: var(--sc-bpad, 10px 20px); }
 @media (min-width: 768px) and (max-width: 1023px) { .sticky-cart__btn.has-pad { padding: var(--sc-bpad-t, var(--sc-bpad, 10px 20px)); } }
