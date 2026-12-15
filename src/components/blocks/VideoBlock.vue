@@ -85,6 +85,7 @@ import { setResponsiveVar, toCssLength, alignToFlex, asResponsive } from 'src/co
 import { youtubeId, vimeoId, youtubeThumbnail } from 'src/utils/video-embed.js'
 import { watchScroll } from 'src/utils/scroll-scene.js'
 import { alphaCanvas } from 'src/utils/alpha-video.js'
+import { uploadsHere } from 'src/utils/uploads-address.js'
 import { resolveGlobalColor } from 'src/utils/resolve-global-color.js'
 import { textStyle, tsKeys } from 'src/utils/text-style.js'
 
@@ -263,6 +264,8 @@ onBeforeUnmount(() => { end(); dropBlob() })
 // The whole clip in memory once it's near: seeking inside a blob is instant (over the network each seek may wait
 // for bytes). Clips over 60 MB stay streamed.
 const playSrc = ref('')
+// Read by script, so from this address: the previews carry the store's own (a transparent video stood still there).
+const scrubSrc = computed(() => uploadsHere(fileSrc.value))
 let blobUrl = ''
 function dropBlob() {
   if (blobUrl) URL.revokeObjectURL(blobUrl)
@@ -275,9 +278,9 @@ async function loadBlob(src) {
   try {
     const res = await fetch(src, { credentials: 'omit' })
     const size = Number(res.headers.get('content-length') || 0)
-    if (!res.ok || size > 60e6 || src !== fileSrc.value) return
+    if (!res.ok || size > 60e6 || src !== scrubSrc.value) return
     const blob = await res.blob()
-    if (src !== fileSrc.value || !scrub.value) return
+    if (src !== scrubSrc.value || !scrub.value) return
     const v = videoEl.value
     const at = v?.currentTime || 0
     blobUrl = URL.createObjectURL(blob)
@@ -293,8 +296,8 @@ async function loadBlob(src) {
     }
   } catch { /* stays streamed */ }
 }
-onMounted(() => { if (scrub.value) loadBlob(fileSrc.value) })
-watch([fileSrc, scrub], ([src, on]) => { if (on) loadBlob(src); else dropBlob() })
+onMounted(() => { if (scrub.value) loadBlob(scrubSrc.value) })
+watch([scrubSrc, scrub], ([src, on]) => { if (on) loadBlob(src); else dropBlob() })
 
 // "Fill the screen" per screen size: the video covers the whole stage (cropped), else it shows whole.
 const fillClasses = computed(() => {

@@ -200,6 +200,8 @@ const shape = computed(() => {
 .lt-cart-btn.lt-cart-btn--full { width: 100%; }
 .lt-cart-btn { border-radius: var(--lt-btn-radius, 4px); }
 .lt-cart-btn.lt-cart-btn--round { width: var(--lt-btn-round, 44px); height: var(--lt-btn-round, 44px); min-height: 0; padding: 0; border-radius: 50%; }
+/* Sold out: it can't be pressed, but its words must stay readable (Quasar fades a disabled button to .6). */
+.lt-cart-btn.lt-cart-btn--out.disabled { opacity: .9 !important; }
 .lt-cart-btn .q-icon { font-size: var(--lt-btn-icon, 20px); }
 .lt-cart-btn.q-btn--outline::before { border-color: var(--lt-btn-border, currentColor); border-width: 2px; }
 /* Space Between Icon and Text, per screen size (default 8px, the field's placeholder). The text is the

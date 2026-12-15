@@ -9,6 +9,7 @@
  * a script from meshoptDecoderLocation, so it points at a tiny file of our own (public/model-viewer-meshopt.js) and
  * never at a CDN (the storefront's CSP only allows our own scripts). The decoder is WebAssembly: CSP 'wasm-unsafe-eval'.
  */
+import { uploadsHere } from 'src/utils/uploads-address.js'
 
 let loading = null
 
@@ -37,15 +38,7 @@ export function loadModelViewer() {
  * sites/<id>/…): the part from /wp-content/uploads/ on is what this storefront serves (the AI change preview showed no
  * model on Noir Roast, 2026-12-09: the dashboard's media answer carries the backend address).
  */
-export function sameOrigin(url) {
-  if (typeof window === 'undefined' || !url) return url || ''
-  try {
-    const u = new URL(url, location.href)
-    const at = u.pathname.indexOf('/wp-content/uploads/')
-    if (u.origin !== location.origin && at >= 0 && /\.glb$/i.test(u.pathname)) return u.pathname.slice(at) + u.search
-  } catch { /* not an address */ }
-  return url
-}
+export const sameOrigin = (url) => uploadsHere(url, /\.glb$/i)
 
 /** Calls `fn` once `el` is within `margin` of the screen (at once without IntersectionObserver). Returns a stop function. */
 export function whenNear(el, fn, margin = '600px 0px') {

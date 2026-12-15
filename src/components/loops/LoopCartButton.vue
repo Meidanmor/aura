@@ -12,14 +12,13 @@
     ><span v-bind="labelBind">{{ zero.label }}</span></q-btn>
     <q-btn
         v-else-if="product.is_in_stock === false"
-        class="lt-cart-btn"
+        class="lt-cart-btn lt-cart-btn--out"
         :class="{ 'lt-cart-btn--full': !!d.full_width }"
         v-bind="look"
         :style="btnVars"
-        :label="t('Out of stock')"
         disable
         no-caps
-    />
+    ><span v-bind="labelBind">{{ t('Out of stock') }}</span></q-btn>
     <!-- Options chosen in a popup, without leaving the list (QuickOptions.vue). A plain button: the card may be a link. -->
     <q-btn
         v-else-if="quick"
