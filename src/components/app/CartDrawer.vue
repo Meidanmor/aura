@@ -8,19 +8,21 @@
   <div v-if="itemsCount && Number(itemsCount) !== 0">
     <div v-for="item in cart.state.items" :key="item.key" class="q-pa-sm row items-center" :class="[item.key.includes('offline') ? 'offline-item' : '']" :data-offline="item.key.includes('offline') ? t('Offline item - will be added automatically when back online') : null">
       <div class="q-ml-sm flex">
+        <router-link v-if="item.images" :to="{ path: `/product/${getSlugFromPermalink(item?.permalink)}`, query: getVariationQuery(item) }" tabindex="-1" aria-hidden="true" @click="opened">
         <img
             width="70"
             height="70"
-            v-if="item.images"
             :src="cart.state.offline === true ? item?.images[0]?.src || '/placeholder.svg' : item.images[0]?.thumbnail || '/placeholder.svg'"
             style="width: 70px; height: 70px; object-fit: cover"
-            :alt="t('Cart item - {name}', { name: item?.name })"
+            alt=""
         />
+        </router-link>
         <div class="product-meta text-text">
           <div>
             <router-link
                 :to="{ path: `/product/${getSlugFromPermalink(item?.permalink)}`, query: getVariationQuery(item) }"
-                class="no-decoration">
+                class="cart-item-link"
+                @click="opened">
               {{ item.name }}
             </router-link>
           </div>
@@ -135,6 +137,9 @@ const emit = defineEmits([
 ])
 
 const $q = useQuasar();
+// Opening a product always closes the drawer, also when its page is the one behind (no page change
+// then, so the layout doesn't close it). A click for a new tab leaves it open.
+const opened = (e) => { if (!(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) emit('toggle-cart') }
 // Wrap cart methods so template can call directly
 const increase = (item) => {
   if(item?.quantity_limits){

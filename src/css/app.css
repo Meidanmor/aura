@@ -227,6 +227,19 @@ img.q-img__image {
 .no-decoration {
   text-decoration: none;
 }
+/* A product's name in the cart (Cart Items block, the standard cart drawer): a soft line says it opens
+   the product; full strength under the mouse, on keyboard focus and while pressed. */
+.cart-item-link {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  text-decoration-color: currentColor;
+  text-decoration-color: color-mix(in srgb, var(--tx-c, currentColor) 45%, transparent);
+  transition: text-decoration-color .15s, opacity .15s;
+}
+.cart-item-link:focus-visible, .cart-item-link:active { text-decoration-color: var(--tx-c, currentColor); }
+.cart-item-link:active { opacity: .6; }
+@media (hover: hover) { .cart-item-link:hover { text-decoration-color: var(--tx-c, currentColor); } }
 .container {
   max-width: 1200px;
   margin: 0 auto;

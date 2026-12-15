@@ -7,10 +7,13 @@
     </div>
     <div v-else-if="c.cart.hasItems.value && ready" class="cart-items-wrap ci" :class="[`ci--qty-${qtyLook}`, { 'ci--lines': divider }]" :style="vars">
       <div v-for="item in c.cart.state.items" :key="item.key" class="ci__row" :class="[item.key.includes('offline') ? 'offline-item' : '']" :data-offline="item.key.includes('offline') ? t('Offline item - will be added automatically when back online') : null">
-        <img v-if="item.images" class="ci__img" :src="c.cart.state.offline === true ? item?.images[0]?.src || '/placeholder.svg' : item.images[0]?.thumbnail || '/placeholder.svg'" alt="" />
+        <!-- The picture opens the product too; the name next to it is the link keyboards and screen readers use. -->
+        <router-link v-if="item.images" :to="productLink(item)" class="ci__pic" tabindex="-1" aria-hidden="true" @click="opened">
+          <img class="ci__img" :src="c.cart.state.offline === true ? item?.images[0]?.src || '/placeholder.svg' : item.images[0]?.thumbnail || '/placeholder.svg'" alt="" />
+        </router-link>
         <div class="ci__main">
           <div class="ci__top">
-            <router-link :to="{ path: `/product/${c.getSlugFromPermalink(item?.permalink)}`, query: c.getVariationQuery(item) }" class="ci__name no-decoration" v-bind="nameLook">{{ item.name }}</router-link>
+            <router-link :to="productLink(item)" class="ci__name cart-item-link" v-bind="nameLook" @click="opened">{{ item.name }}</router-link>
             <span v-if="item.prices" class="ci__price" v-bind="priceLook">{{ formatCurrency(item.prices.price) }}</span>
           </div>
           <div class="ci__meta">
@@ -60,6 +63,12 @@ const props = defineProps({ data: { type: Object, required: true }, blockId: { t
 const c = inject('cartPage', null)
 const d = computed(() => props.data.data || {})
 
+const productLink = (item) => ({ path: `/product/${c.getSlugFromPermalink(item?.permalink)}`, query: c.getVariationQuery(item) })
+// In a drawer, opening a product always closes it, also when that product's page is the one
+// behind (no page change then, so the layout doesn't). A click for a new tab leaves it open.
+const closeDrawer = inject('closeDrawer', null)
+const opened = (e) => { if (!(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) closeDrawer?.() }
+
 // The look (2026-12-14, approved prototype): picture, name + price, details, then a rounded − n + and "Remove".
 const nameLook = computed(() => textStyle(d.value, tsKeys('item_name')))
 const priceLook = computed(() => textStyle(d.value, tsKeys('item_price')))
@@ -84,7 +93,10 @@ const vars = computed(() => {
 .ci { display: flex; flex-direction: column; }
 .ci__row { display: flex; gap: 14px; padding: 16px 0; align-items: flex-start; }
 .ci--lines .ci__row + .ci__row { border-top: 1px solid var(--ci-line, rgba(0, 0, 0, .1)); }
-.ci__img { width: var(--ci-img, 84px); height: var(--ci-img, 84px); object-fit: cover; border-radius: var(--ci-img-r, 12px); flex: none; background: rgba(0, 0, 0, .04); }
+.ci__img { width: var(--ci-img, 84px); height: var(--ci-img, 84px); object-fit: cover; border-radius: var(--ci-img-r, 12px); display: block; background: rgba(0, 0, 0, .04); transition: opacity .15s; }
+.ci__pic { flex: none; display: block; }
+.ci__pic:active .ci__img { opacity: .7; }
+@media (hover: hover) { .ci__pic:hover .ci__img { opacity: .88; } }
 .ci__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .ci__top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .ci__name { font-size: 16px; font-weight: 700; line-height: 1.3; color: inherit; min-width: 0; overflow-wrap: anywhere; }
