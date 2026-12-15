@@ -38,6 +38,12 @@
             <div class="quick-options__name">{{ product.name }}</div>
             <!-- eslint-disable-next-line vue/no-v-html -- the price, built from numbers (escaped) -->
             <div class="quick-options__price" v-html="o.selectedVariation.value && !o.variationLoading.value ? variationPrice : price" />
+            <!-- The short description: a few lines, the rest behind "More", so the options stay in view. -->
+            <template v-if="about">
+              <!-- eslint-disable-next-line vue/no-v-html -- sanitized, as on the product page -->
+              <div :id="aboutId" ref="aboutEl" class="quick-options__about" :class="{ 'is-open': aboutOpen, 'is-cut': aboutCut && !aboutOpen }" v-html="about" />
+              <button v-if="aboutCut" type="button" class="quick-options__more quick-options__more--about" :aria-expanded="aboutOpen ? 'true' : 'false'" :aria-controls="aboutId" @click="aboutOpen = !aboutOpen">{{ aboutOpen ? t('Less') : t('More') }}</button>
+            </template>
           </div>
 
           <div v-for="attribute in o.availableAttributes.value" :key="attribute.name" class="quick-options__group" :class="{ 'is-missing': tried && !o.selectedVariations.value[attribute.name] }" :data-option="attribute.name">
@@ -96,7 +102,7 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { useRouter } from 'vue-router'
 import { matClose } from '@quasar/extras/material-icons'
@@ -110,6 +116,7 @@ import { t } from 'src/i18n/index.js'
 import ProductFieldsForm from 'src/components/product/ProductFieldsForm.vue'
 import SwatchChoices from 'src/components/shop/SwatchChoices.vue'
 import { hasSwatches } from 'src/utils/swatch.js'
+import { useSanitizedDescription } from 'src/composables/useSanitizedHtml.js'
 
 /**
  * "Choose options" from a product card (the card's Add to Cart Button → Products With
@@ -129,6 +136,18 @@ const quantity = ref(1)
 const photoIndex = ref(0)
 const tried = ref(false)
 const adding = ref(false)
+
+// The short description, unless it has no words (an empty paragraph).
+const shortHtml = useSanitizedDescription(() => product.value?.short_description)
+const about = computed(() => (String(shortHtml.value || '').replace(/<[^>]*>|&nbsp;|\s/g, '') ? shortHtml.value : ''))
+const aboutId = 'quick-options-about'
+const aboutEl = ref(null)
+const aboutOpen = ref(false)
+const aboutCut = ref(false)
+watch([aboutEl, about, phone], () => {
+  aboutOpen.value = false
+  nextTick(() => { aboutCut.value = !!aboutEl.value && aboutEl.value.scrollHeight > aboutEl.value.clientHeight + 4 })
+}, { flush: 'post' })
 
 // A product opened: nothing chosen yet. Its variations' prices come once from the store.
 watch(product, (p) => {
@@ -247,6 +266,20 @@ function fullDetails() {
 .quick-options__side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .quick-options__name { font-size: 18px; font-weight: 600; line-height: 1.3; }
 .quick-options__price { margin-top: 2px; opacity: .85; }
+.quick-options__about { margin-top: 6px; max-height: calc(4 * 1.45em); overflow: hidden; font-size: 14px; line-height: 1.45; opacity: .85; overflow-wrap: anywhere; }
+.quick-options__about.is-cut { -webkit-mask-image: linear-gradient(#000 60%, transparent); mask-image: linear-gradient(#000 60%, transparent); }
+.quick-options__about.is-open { max-height: none; }
+.quick-options__about :deep(:is(p, ul, ol, li)) { margin: 0; }
+.quick-options__about :deep(:is(ul, ol)) { padding: 0; padding-inline-start: 1.2em; }
+.quick-options__about :deep(:is(h1, h2, h3, h4, h5, h6)) { margin: 0; font-size: inherit; line-height: inherit; font-weight: 700; }
+.quick-options__about :deep(img) { display: none; }
+.quick-options__more--about { font-size: 13px; }
+/* Phones: the closed list runs in one line ("6 pralines · a box · …"), the half-screen sheet has little room. */
+.quick-options--sheet .quick-options__about { margin-top: 4px; }
+.quick-options--sheet .quick-options__about:not(.is-open) { max-height: calc(2 * 1.45em); }
+.quick-options--sheet .quick-options__about:not(.is-open) :deep(:is(ul, ol)) { padding: 0; list-style: none; }
+.quick-options--sheet .quick-options__about:not(.is-open) :deep(li) { display: inline; }
+.quick-options--sheet .quick-options__about:not(.is-open) :deep(li:not(:last-child))::after { content: ' · '; }
 .quick-options__label { font-size: 13px; font-weight: 600; margin-bottom: 6px; }
 .quick-options__choices { display: flex; flex-wrap: wrap; gap: 8px; }
 .quick-options__group.is-missing .quick-options__label { color: var(--q-negative); }

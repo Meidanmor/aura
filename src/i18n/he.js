@@ -919,6 +919,7 @@ export default {
   "Tap Share": "הקישו על שיתוף",
   "Scroll down": "גללו למטה",
   "More": "עוד",
+  "Less": "פחות",
   "Open in browser": "פתיחה בדפדפן",
   "Tap the menu": "הקישו על התפריט",
   "Open the store in your browser first": "קודם פותחים את החנות בדפדפן",

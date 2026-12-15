@@ -1,7 +1,7 @@
 <template>
   <!-- Plays with the scroll (2026-12-14): a tall box, the video held under the header while it scrolls by;
        the scroll sets the video's time, scrolling up plays it back. -->
-  <div v-if="scrub" ref="rootEl" class="video-block video-block--scrub" :class="[fillClasses, { 'vb-alpha': alpha, 'vb-alpha--still': alpha && !captions.length }]" :style="cssVars">
+  <div v-if="scrub" ref="rootEl" class="video-block video-block--scrub" :class="[fillClasses, { 'vb-alpha': alpha, 'vb-lined': line }]" :style="cssVars">
     <div class="vb-stage">
       <div class="video-block__frame">
         <video
@@ -22,12 +22,14 @@
           <canvas :key="fileSrc" ref="canvasEl" class="vb-alpha__pic" aria-hidden="true" />
         </template>
       </div>
-      <div v-if="captions.length" class="vb-caps" :class="`vb-look-${capLook}`">
+      <div v-if="captions.length || line" class="vb-caps" :class="`vb-look-${capLook}`">
         <div v-for="(c, i) in captions" :key="i" class="vb-cap" :class="{ on: i === active }" :aria-hidden="i === active ? undefined : 'true'">
           <p v-if="c.kicker" class="vb-kicker" :class="kickerText.class" :style="kickerText.style">{{ c.kicker }}</p>
           <h3 v-if="c.title" class="vb-title" :class="titleText.class" :style="titleText.style">{{ c.title }}</h3>
           <p v-if="c.body" class="vb-body" :class="bodyText.class" :style="bodyText.style">{{ c.body }}</p>
         </div>
+        <!-- "Progress Line": how far the video is, in one place while the texts change. -->
+        <div v-if="line" class="vb-line" aria-hidden="true"><i ref="lineEl" /></div>
       </div>
     </div>
   </div>
@@ -143,6 +145,7 @@ const scrub = computed(() => !!d.value.scroll_play && !embedId.value && !!fileSr
 // "The Video Has A Transparent Background": a file with its mask under the picture (src/utils/alpha-video.js).
 const alpha = computed(() => scrub.value && !!d.value.video_alpha)
 const captions = computed(() => (Array.isArray(d.value.captions) ? d.value.captions : []).filter((c) => c && (c.title || c.body || c.kicker)))
+const line = computed(() => scrub.value && !!d.value.scroll_line)
 const capLook = computed(() => (['card', 'caption', 'big'].includes(d.value.caption_look) ? d.value.caption_look : 'card'))
 // Screens of scrolling the whole video takes (the stage itself is one of them).
 const LEN = { short: 2, normal: 3.5, long: 6 }
@@ -153,13 +156,15 @@ const bodyText = computed(() => textStyle(d.value, tsKeys('body')))
 const rootEl = ref(null)
 const videoEl = ref(null)
 const canvasEl = ref(null)
+const lineEl = ref(null)
 const drawn = ref(false)
 let painter = null
-let calm = false // the visitor asked for less motion: a transparent video stays on its first frame
 const active = ref(0)
 let header = 0
 let want = -1 // the time the scroll asks for; set when the last seek finished (no pile of seeks)
 let seeking = false
+let seekAt = 0
+let late = 0
 let primed = false
 let stop = null
 
@@ -177,10 +182,13 @@ function step() {
   if (cur < 0) cur = want
   const gap = want - cur
   cur = Math.abs(gap) < 0.0015 ? want : cur + gap * 0.3
+  // A phone may lose a "seeked" (the file swapped meanwhile, a busy decoder): don't wait for it forever.
+  if (seeking && performance.now() - seekAt > 600) onSeeked()
   if (!seeking) {
     const to = Math.min(v.duration - 0.04, cur * v.duration)
     if (Math.abs(v.currentTime - to) > 0.008) {
       seeking = true
+      seekAt = performance.now()
       v.currentTime = to
     }
   }
@@ -189,6 +197,9 @@ function step() {
 function onSeeked() {
   seeking = false
   paint()
+  if (!painter) return
+  clearTimeout(late) // some phones hand over the new frame only a moment later
+  late = setTimeout(paint, 150)
 }
 function paint() {
   const v = videoEl.value
@@ -212,7 +223,9 @@ function update() {
   const prog = run > 0 ? Math.min(1, Math.max(0, (header - root.getBoundingClientRect().top) / run)) : 0
   const n = captions.value.length
   if (n) active.value = Math.min(n - 1, Math.floor(prog * n))
-  want = calm && alpha.value ? 0 : prog
+  // Also for visitors who asked for less motion (owner, 2026-12-15): nothing moves by itself, their own scroll does it.
+  want = prog
+  if (lineEl.value) lineEl.value.style.width = `${(prog * 100).toFixed(2)}%`
   seek()
 }
 // iPhone Safari shows no frame for a seek until the video has played once: a muted play + pause at the start.
@@ -228,7 +241,6 @@ function prime() {
 }
 function start() {
   if (stop || !scrub.value || !rootEl.value) return
-  calm = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   if (alpha.value && canvasEl.value) {
     painter = alphaCanvas(canvasEl.value)
     const v = videoEl.value
@@ -243,6 +255,7 @@ function end() {
   stop?.()
   stop = null
   if (raf) cancelAnimationFrame(raf)
+  clearTimeout(late)
   raf = 0
   cur = -1
   const v = videoEl.value
@@ -258,6 +271,7 @@ function end() {
 }
 onMounted(() => { measure(); start() })
 // One watcher for all three: the canvas is drawn fresh each time (a used one can't start over).
+watch(line, (on) => { if (on) nextTick(update) })
 watch([scrub, alpha, fileSrc], ([on]) => { end(); if (on) nextTick(() => { measure(); start() }) })
 onBeforeUnmount(() => { end(); dropBlob() })
 
@@ -316,6 +330,10 @@ const cssVars = computed(() => {
   vars['--vb-len'] = String(LEN[d.value.scroll_length] || LEN.normal)
   const card = resolveGlobalColor(d.value.caption_bg || '')
   if (card) vars['--vb-card'] = card
+  const lineColor = resolveGlobalColor(d.value.scroll_line_color || '')
+  if (lineColor) vars['--vb-line'] = lineColor
+  const lineTrack = resolveGlobalColor(d.value.scroll_line_track || '')
+  if (lineTrack) vars['--vb-track'] = lineTrack
   setResponsiveVar(vars, '--vb-ratio', d.value.aspect_ratio || '16/9', (v) => (v ? String(v).replace('/', ' / ') : null))
   setResponsiveVar(vars, '--vb-maxw', d.value.max_width, toCssLength)
   setResponsiveVar(vars, '--vb-align', d.value.alignment || 'center', alignToFlex)
@@ -390,10 +408,10 @@ video.video-block__media { object-fit: contain; }
 }
 .video-block--scrub .video-block__frame { max-height: 100%; width: auto; max-width: min(100%, var(--vb-maxw, 100%)); height: 100%; background: transparent; }
 .video-block--scrub video.video-block__media { object-fit: contain; }
-/* A transparent video: the canvas in place of the file, which stays on the page (a hidden one wouldn't decode). */
-.vb-alpha video.video-block__media { opacity: 0; pointer-events: none; }
+/* A transparent video: the canvas in place of the file, which stays on the page. Not fully hidden: a phone may
+   skip such a video and give the canvas no new frames, so it is a nearly invisible 2px dot. */
+.vb-alpha video.video-block__media { inset: 50% auto auto 50%; width: 2px; height: 2px; opacity: .01; pointer-events: none; }
 .vb-alpha__pic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
-@media (prefers-reduced-motion: reduce) { .vb-alpha--still { height: calc(100svh - var(--qwoo-header-stuck, 0px)); } }
 /* Fill the screen: the frame is the whole stage and the video is cropped to it. */
 @media (min-width: 1024px) {
   .vb-fill-d .video-block__frame { width: 100%; height: 100%; max-width: 100%; aspect-ratio: auto; border-radius: 0; }
@@ -418,6 +436,13 @@ video.video-block__media { object-fit: contain; }
 .vb-look-big .vb-cap { inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 6%; color: #fff; text-shadow: 0 2px 18px rgba(0, 0, 0, .45); transform: scale(.97); }
 .vb-look-big .vb-title { font-size: clamp(30px, 6vw, 72px); }
 @media (prefers-reduced-motion: reduce) { .vb-cap { transition: none; } }
+/* Progress Line: at the bottom of the screen, the text moved up to make room for it. The fill grows from the side
+   the language starts on. Empty colours: the text's. */
+.vb-line { --vb-l: var(--vb-line, currentColor); position: absolute; inset-block-end: 6%; inset-inline: 0; margin-inline: auto; width: 120px; height: 3px; border-radius: 3px; overflow: hidden; background: rgba(128, 128, 128, .35); background: var(--vb-track, color-mix(in srgb, var(--vb-l) 22%, transparent)); }
+.vb-line i { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--vb-l); }
+.vb-lined .vb-look-card .vb-cap { inset-block-end: calc(6% + 25px); }
+.vb-lined .vb-look-caption .vb-cap { inset-block-end: calc(6% + 19px); }
+.vb-look-big .vb-line { color: #fff; }
 
 @media (max-width: 1023px) {
   .video-block { justify-content: var(--vb-align-t, var(--vb-align, center)); }
@@ -431,6 +456,7 @@ video.video-block__media { object-fit: contain; }
   .video-block--scrub:not(.vb-fill-m) .video-block__frame { flex: 0 1 auto; min-height: 0; }
   .video-block--scrub:not(.vb-fill-m) .vb-caps { position: relative; inset: auto; display: grid; }
   .video-block--scrub:not(.vb-fill-m) .vb-cap { position: relative; inset: auto; grid-area: 1 / 1; margin-inline: auto; max-width: 100%; }
+  .video-block--scrub:not(.vb-fill-m) .vb-line { position: relative; inset: auto; grid-area: 2 / 1; margin: 16px auto 0; color: inherit; }
   .video-block--scrub:not(.vb-fill-m) .vb-look-big .vb-cap { color: inherit; text-shadow: none; padding: 0; }
   .vb-fill-m .video-block__frame { width: 100%; height: 100%; max-width: 100%; aspect-ratio: auto; border-radius: 0; }
   .vb-fill-m :is(video.video-block__media, .vb-alpha__pic) { object-fit: cover; }
