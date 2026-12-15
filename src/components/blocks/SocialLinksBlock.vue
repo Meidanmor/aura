@@ -16,6 +16,7 @@
       >
         <span class="social-links__icon"><q-icon :name="link.icon" aria-hidden="true" /></span>
         <span v-if="d.display === 'icon_label'" class="social-links__label" v-bind="labelText">{{ link.label }}</span>
+        <span v-else class="sr-text">{{ link.label }}</span>
       </a>
     </li>
   </ul>

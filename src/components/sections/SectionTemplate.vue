@@ -30,7 +30,7 @@
         v-if="container.link"
         class="sb-cover-link"
         v-bind="coverLinkAttrs"
-    />
+    ><span v-if="container.link.label" class="sr-text">{{ container.link.label }}</span></component>
     <div
         class="sb-inner"
         :class="[innerWidthClass, container.innerClasses, layers ? 'sc-layers' : null]"

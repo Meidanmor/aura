@@ -190,12 +190,12 @@
 
     <!-- Custom position (Style → Previous Arrow / Next Arrow): each arrow on its own. -->
     <template v-if="showArrows && arrowsAt === 'custom'">
-      <button v-if="showPrev" type="button" class="cb-row__arrow cb-row__arrow--prev cb-pos" :style="prevPos" :aria-label="t('Previous')" @click="go(-1)">
+      <button v-if="showPrev" type="button" class="cb-row__arrow cb-row__arrow--prev cb-pos" :class="prevSide" :style="prevPos" :aria-label="t('Previous')" @click="goFrom($event, -1)">
         <svg viewBox="8.59 6 7.41 12" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <path fill="currentColor" d="M14.59 6L16 7.41 11.42 12l4.58 4.59L14.59 18 8.59 12z"/>
         </svg>
       </button>
-      <button v-if="showNext" type="button" class="cb-row__arrow cb-row__arrow--next cb-pos" :style="nextPos" :aria-label="t('Next')" @click="go(1)">
+      <button v-if="showNext" type="button" class="cb-row__arrow cb-row__arrow--next cb-pos" :class="nextSide" :style="nextPos" :aria-label="t('Next')" @click="goFrom($event, 1)">
         <svg viewBox="8.59 6 7.41 12" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <path fill="currentColor" d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/>
         </svg>
@@ -378,6 +378,19 @@ function customPos(prefix, defY, defX) {
   return vars
 }
 const prevPos = computed(() => customPos('prev', 'middle', 'left'))
+// A custom arrow points to its own side of the screen and moves the row that way (ByLee, 2026-12-15: in
+// Hebrew the arrows pointed the wrong way, since the icon followed the language and not the place).
+function sideClasses(prefix, defX) {
+  const fromX = asResponsive(d.value[`${prefix}_from_x`] || defX)
+  const cls = {}
+  for (const device of DEVICES) {
+    const x = POS_X.has(fromX[device]) ? fromX[device] : defX
+    if (x !== 'center') cls[`cbp-${x === 'left' ? 'l' : 'r'}-${SHORT[device]}`] = true
+  }
+  return cls
+}
+const prevSide = computed(() => sideClasses('prev', 'left'))
+const nextSide = computed(() => sideClasses('next', 'right'))
 const nextPos = computed(() => customPos('next', 'middle', 'right'))
 const dotsPos = computed(() => customPos('dots', 'bottom', 'center'))
 // A category card design with no picture (chips, text links) sizes to its name: at least the per-view width,
@@ -468,6 +481,19 @@ function goTo(p) {
   if (!el) return
   const left = Math.min(p * stepOf(el), el.scrollWidth - el.clientWidth)
   el.scrollTo({ left: (rtl(el) ? -1 : 1) * left, behavior: reducedMotion.value ? 'auto' : 'smooth' })
+}
+
+// A custom-placed arrow: left half of the block = toward the left of the screen, right half = toward the right.
+function goFrom(e, step) {
+  const btn = e.currentTarget, box = btn?.offsetParent
+  if (btn && box) {
+    const b = btn.getBoundingClientRect(), r = box.getBoundingClientRect()
+    const mid = b.left + b.width / 2, third = r.width / 3
+    const isRtl = trackRef.value ? rtl(trackRef.value) : false
+    if (mid < r.left + third) return go(isRtl ? 1 : -1)
+    if (mid > r.right - third) return go(isRtl ? -1 : 1)
+  }
+  go(step)
 }
 
 function go(step) {
@@ -826,6 +852,23 @@ const cssVars = computed(() => {
 }
 @media (max-width: 767px) {
   .cb-pos { top: var(--p-top-m, var(--p-top-t, var(--p-top))); bottom: var(--p-bottom-m, var(--p-bottom-t, var(--p-bottom))); left: var(--p-left-m, var(--p-left-t, var(--p-left))); right: var(--p-right-m, var(--p-right-t, var(--p-right))); transform: translate(var(--p-tx-m, var(--p-tx-t, var(--p-tx))), var(--p-ty-m, var(--p-ty-t, var(--p-ty)))); }
+}
+/* Custom arrows point to their side of the screen (prev path = "<", next path = ">"). */
+.cb-pos.cb-row__arrow svg { transform: none; }
+[dir="rtl"] .cb-pos.cb-row__arrow svg { transform: scaleX(-1); }
+[dir] .cbp-l-d.cb-row__arrow--prev svg, [dir] .cbp-r-d.cb-row__arrow--next svg { transform: none; }
+[dir] .cbp-r-d.cb-row__arrow--prev svg, [dir] .cbp-l-d.cb-row__arrow--next svg { transform: scaleX(-1); }
+@media (max-width: 1023px) {
+  [dir] .cb-pos.cb-row__arrow svg { transform: none; }
+  [dir="rtl"] .cb-pos.cb-row__arrow svg { transform: scaleX(-1); }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  [dir] .cbp-l-t.cb-row__arrow--prev svg, [dir] .cbp-r-t.cb-row__arrow--next svg { transform: none; }
+  [dir] .cbp-r-t.cb-row__arrow--prev svg, [dir] .cbp-l-t.cb-row__arrow--next svg { transform: scaleX(-1); }
+}
+@media (max-width: 767px) {
+  [dir] .cbp-l-m.cb-row__arrow--prev svg, [dir] .cbp-r-m.cb-row__arrow--next svg { transform: none; }
+  [dir] .cbp-r-m.cb-row__arrow--prev svg, [dir] .cbp-l-m.cb-row__arrow--next svg { transform: scaleX(-1); }
 }
 /* rtl:end:ignore */
 .cb-row__dot {
