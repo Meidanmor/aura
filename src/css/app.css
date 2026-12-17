@@ -1454,6 +1454,7 @@ html.qa-editor .sb-aud-customers { outline: 1px dashed rgba(127, 127, 127, .6); 
     .sb-scene--sideways.sc-ph-simple > .sb-scene-pin > .sb-inner {
         width: auto !important; max-width: 100% !important; overflow-x: auto; overscroll-behavior-x: contain;
         scroll-snap-type: x mandatory; scrollbar-width: none; transform: none !important; padding-bottom: 6px;
+        padding-top: 8px; margin-top: -8px; overflow-y: hidden; /* room for a card that lifts, or its top is cut */
     }
     .sb-scene--sideways.sc-ph-simple > .sb-scene-pin > .sb-inner::-webkit-scrollbar { display: none; }
     .sb-scene--sideways.sc-ph-simple > .sb-scene-pin > .sb-inner > .sb-block { scroll-snap-align: start; }

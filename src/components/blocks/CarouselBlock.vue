@@ -746,7 +746,11 @@ const cssVars = computed(() => {
   gap: var(--cb-gap-now);
   padding-inline: var(--cb-pad);
   scroll-padding-inline: var(--cb-pad);
+  /* A scrolling row cuts what leaves it: room for a card that lifts on hover / press, taking no space. */
+  padding-block: 8px;
+  margin-block: -8px;
   overflow-x: auto;
+  overflow-y: hidden; /* or a title a few px taller than its line lets the row scroll up and down */
   overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
