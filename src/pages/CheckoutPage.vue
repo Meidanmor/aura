@@ -428,7 +428,7 @@ const submitOrder = async (walletOverride = null) => {
     })
     return
   }
-  // "Pickup point (HFD)": a point must be chosen (the store checks it again).
+  // A pickup point method: a point must be chosen (the store checks it again).
   if (pointNeeded.value && !pickupPoint.value?.id) {
     $q.notify({ type: 'negative', message: t('Please choose a pickup point.'), icon: matError })
     walletOverride?.complete?.('fail')
@@ -804,9 +804,21 @@ function setDeliveryMode(mode) {
 }
 // The address is needed only when something is delivered (not picked up).
 const addressNeeded = computed(() => needsShipping.value && !isPickupRate(selectedShippingRateId.value) && !(modeOn.value && deliveryMode.value === 'pickup'))
-// "Pickup point (HFD)" (Settings → Shipping): the shopper picks one of HFD's points in their city.
+// "Pickup point (HFD / Israel Post)" (Settings → Shipping): the shopper picks one of that company's points in their city.
+const POINT_METHODS = ['qwoo_hfd_pickup', 'qwoo_post_pickup']
 const pickupPoint = ref(null)
-const pointNeeded = computed(() => needsShipping.value && shippingOptions.value.find((o) => o.value === selectedShippingRateId.value)?.method === 'qwoo_hfd_pickup')
+const pointMethod = computed(() => {
+  const method = needsShipping.value ? shippingOptions.value.find((o) => o.value === selectedShippingRateId.value)?.method : ''
+  return POINT_METHODS.includes(method) ? method : ''
+})
+const pointNeeded = computed(() => !!pointMethod.value)
+// A point belongs to its company: choosing the other one's method starts over.
+let pointOf = ''
+watch(pointMethod, (method) => {
+  if (!method) return
+  if (pointOf && pointOf !== method) pickupPoint.value = null
+  pointOf = method
+}, { immediate: true, flush: 'sync' })
 
 /* ---------- Checkout in steps (Settings → Checkout) ---------- */
 
@@ -950,7 +962,7 @@ provide('checkoutPage', reactive({
   submitOrder: previewSubmitOrder, placeOrder: previewPlaceOrder, registerForm,
   pickerAt, claimPicker, saveNewAddress, addressIsNew,
   needsShipping, addressNeeded, pickupOffered, deliveryMode, deliveryOptions, setDeliveryMode, registerModeBlock,
-  pickupPoint, pointNeeded,
+  pickupPoint, pointNeeded, pointMethod,
   stepsOn, stepList, stepIndex, currentStep, stepTitle, lastStep, goStep, nextStep, inPreview,
 }))
 </script>

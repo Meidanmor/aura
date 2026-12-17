@@ -45,12 +45,12 @@ import { useFieldIds } from 'src/utils/field-id.js'
 import { useI18n } from 'src/i18n/index.js'
 
 /**
- * HFD pickup points at checkout ("Pickup point (HFD)" shipping method): the
- * points in the shopper's city, searchable by name or street. The store checks
+ * A courier's pickup points at checkout ("Pickup point (HFD)" and "Pickup
+ * point (Israel Post)" shipping methods; `method` says which): the points in the shopper's city, searchable by name or street. The store checks
  * the chosen point again when the order is placed (Qwoo_Couriers).
  * v-model: { id, name, address } or null.
  */
-const props = defineProps({ city: { type: String, default: '' }, modelValue: { type: Object, default: null } })
+const props = defineProps({ city: { type: String, default: '' }, method: { type: String, default: 'qwoo_hfd_pickup' }, modelValue: { type: Object, default: null } })
 const emit = defineEmits(['update:modelValue'])
 const { t } = useI18n()
 const fid = useFieldIds()
@@ -60,6 +60,7 @@ const loading = ref(false)
 const error = ref('')
 const needle = ref('')
 let loadedFor = ''
+let loadedKey = ''
 let timer = null
 
 const asOption = (p) => ({ value: p.id, label: p.name, address: p.address || '', hours: Array.isArray(p.hours) ? p.hours : [], search: `${p.name} ${p.address} ${p.street || ''}`.toLowerCase() })
@@ -85,15 +86,18 @@ function pick(opt) {
 
 async function load() {
   const city = (props.city || '').trim()
-  if (city.length < 2 || city === loadedFor) return
+  const method = props.method
+  if (city.length < 2 || `${method}|${city}` === loadedKey) return
   loading.value = true
   error.value = ''
   try {
-    const res = await fetch(`/wp-json/qwoo/v1/pickup-points?city=${encodeURIComponent(city)}`, { credentials: 'include' })
+    const res = await fetch(`/wp-json/qwoo/v1/pickup-points?city=${encodeURIComponent(city)}&method=${encodeURIComponent(method)}`, { credentials: 'include' })
     const data = await res.json().catch(() => ({}))
     if (!res.ok) throw new Error(data?.message || 'failed')
+    if (method !== props.method) return // another method was chosen meanwhile
     points.value = Array.isArray(data.points) ? data.points : []
     loadedFor = city
+    loadedKey = `${method}|${city}`
     // A point from another city is no longer valid.
     if (props.modelValue && !points.value.some((p) => p.id === props.modelValue.id)) emit('update:modelValue', null)
   } catch {
@@ -106,6 +110,13 @@ async function load() {
 watch(() => props.city, () => {
   clearTimeout(timer)
   timer = setTimeout(load, 600)
+})
+// Another company's points: the chosen one no longer counts.
+watch(() => props.method, () => {
+  points.value = []
+  loadedKey = ''
+  emit('update:modelValue', null)
+  load()
 })
 onMounted(load)
 </script>

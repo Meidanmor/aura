@@ -28,6 +28,8 @@
       <q-card-section class="q-pa-md">
         <div class="text-h6">{{ t('Choose Shipping Method') }}</div>
         <q-option-group v-model="c.selectedShippingRateId" :options="c.deliveryOptions" type="radio" color="secondary" @update:model-value="c.onShippingMethodChange" />
+        <!-- A pickup point method: a point in the shopper's city, required before paying. -->
+        <PickupPointSelect v-if="mounted && c.pointNeeded" v-model="c.pickupPoint" :method="c.pointMethod" :city="c.form?.shipping?.city || ''" />
       </q-card-section>
     </q-card>
 
@@ -52,9 +54,13 @@
 
 <script setup>
 import { optionLabel } from 'src/utils/option-label'
-import { computed, inject, toRaw } from 'vue'
+import { computed, defineAsyncComponent, inject, onMounted, ref, toRaw } from 'vue'
 import { formatCurrency } from 'src/utils/formatters.js'
 import DealLineNote from 'src/components/shop/DealLineNote.vue'
+
+const PickupPointSelect = defineAsyncComponent(() => import('src/components/checkout/PickupPointSelect.vue'))
+const mounted = ref(false)
+onMounted(() => { mounted.value = true })
 
 /** "Order Summary" (checkout page template): the items, the shipping choice and the payment method. */
 const props = defineProps({ data: { type: Object, required: true }, blockId: { type: String, default: '' }, page: { type: String, default: '' } })

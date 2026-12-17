@@ -39,7 +39,7 @@ export const dock = reactive({
   pos: {}, // id → { side: 'left' | 'right', bottom, idx, count, moved }
   moved: {}, // id → { side, y }: the shopper's own place (y = px from the bottom)
   lift: { left: 0, right: 0 },
-  nudge: { left: 0, right: 0 }, // phones: a little higher while the stack would cover a small button of the page
+  nudge: { left: 0, right: 0 }, // phones: a little higher where the stack would cover a small button at the page's end
   phone: false,
   dragging: '',
   badge: '', // the button just moved: its "back to place" shows for a moment
@@ -111,33 +111,48 @@ function measure() {
 }
 
 /**
- * Phones: at rest, a stack that covers a small control of the page (the last share button, 2026-12-11) moves up to
- * the first free height, or stays when there is none near. Wide things (a card, a full-width button) don't count:
- * plenty of them stays free to press.
+ * Phones: a stack that would cover a small control at the very end of the page (the last share button, 2026-12-11)
+ * stands a little higher, on the whole page. Anywhere else the shopper scrolls the control out from under the button.
+ * The height is worked out ahead, from what lies near the page's bottom edge, so the buttons never move while the
+ * shopper scrolls or with a popup open (owner videos, 2026-12-14 and 12-15: they jumped). Wide things (a card, a
+ * full-width button) don't count: plenty of them stays free to press.
  */
-let scrolling = false
+let nudgeKey = ''
+const isFixed = (el) => {
+  for (let e = el; e && e !== document.body; e = e.parentElement) {
+    if (getComputedStyle(e).position === 'fixed') return true
+  }
+  return false
+}
 function clearControls() {
-  if (scrolling || dock.dragging) return
+  // A popup or drawer that holds the page still (Quasar) also changes its height: nothing to work out until it closes.
+  if (dock.dragging || document.qScrollPrevented) return
   const { size, edge, gap, buttons } = dock.cfg
+  const pageHeight = document.documentElement.scrollHeight
+  const count = (side) => Object.keys(buttons).filter((id) => dock.present[id] && buttons[id].phone && buttons[id].place !== 'own' && !dock.moved[id] && physical(buttons[id].place) === side).length
+  const n = { left: count('left'), right: count('right') }
+  const key = [dock.phone, location.pathname, pageHeight, window.innerWidth, n.left, n.right, dock.lift.left, dock.lift.right].join()
+  if (key === nudgeKey) return
+  nudgeKey = key
   const nudge = { left: 0, right: 0 }
-  // Only at the very end of the page (owner video, 2026-12-14: the stacks jumped up and down over footer links and
-  // + buttons each time scrolling stopped). Anywhere else the shopper scrolls the control out from under the button.
-  const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4
-  if (dock.phone && atEnd) {
+  if (dock.phone && (n.left || n.right)) {
+    // The small controls near the bottom edge, measured up from it.
+    const reach = edge + Math.max(dock.lift.left, dock.lift.right) + 144 + Math.max(n.left, n.right) * (size + gap)
+    const low = []
+    for (const el of document.querySelectorAll('a[href], button, input, select, textarea, [role="button"]')) {
+      const r = el.getBoundingClientRect()
+      if (!r.width || !r.height || r.width >= size * 2.5) continue
+      const from = pageHeight - (r.bottom + window.scrollY)
+      const to = pageHeight - (r.top + window.scrollY)
+      if (to < 0 || from > reach || el.closest('[data-dock]') || getComputedStyle(el).visibility === 'hidden' || isFixed(el)) continue
+      low.push({ left: r.left, right: r.right, from, to })
+    }
     for (const side of ['left', 'right']) {
-      const n = Object.keys(buttons).filter((id) => dock.present[id] && buttons[id].phone && buttons[id].place !== 'own' && !dock.moved[id] && physical(buttons[id].place) === side).length
-      if (!n) continue
       const x = side === 'left' ? edge : window.innerWidth - edge - size
       const covers = (up) => {
-        for (let i = 0; i < n; i++) {
-          const bottom = window.innerHeight - (edge + dock.lift[side] + up + i * (size + gap))
-          for (const px of [2, size / 2, size - 2]) {
-            for (const py of [2, size / 2, size - 2]) {
-              const hit = document.elementsFromPoint(x + px, bottom - py).find((el) => !el.closest('[data-dock]'))
-              const c = hit?.closest('a[href], button, input, select, textarea, [role="button"]')
-              if (c && c.getBoundingClientRect().width < size * 2.5) return true
-            }
-          }
+        for (let i = 0; i < n[side]; i++) {
+          const y = edge + dock.lift[side] + up + i * (size + gap)
+          if (low.some((c) => c.left < x + size - 2 && c.right > x + 2 && c.from < y + size - 2 && c.to > y + 2)) return true
         }
         return false
       }
@@ -184,6 +199,7 @@ export function initDock() {
   dock.cfg = readCfg()
   load()
   measure()
+  clearControls()
   layoutDock()
   // The cookie banner, Add to home screen and a floating Add To Cart bar come and go.
   setInterval(() => { measure(); clearControls(); layoutDock() }, 1000)
@@ -191,9 +207,8 @@ export function initDock() {
   // (Phones: the accessibility button no longer steps aside while scrolling down: owner, 2026-12-13.)
   let restTimer = 0
   window.addEventListener('scroll', () => {
-    scrolling = true
     clearTimeout(restTimer)
-    restTimer = setTimeout(() => { scrolling = false; measure(); clearControls(); layoutDock() }, 200)
+    restTimer = setTimeout(() => { measure(); clearControls(); layoutDock() }, 200)
   }, { passive: true })
 }
 

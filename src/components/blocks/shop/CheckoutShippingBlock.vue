@@ -13,8 +13,8 @@
       <!-- No way to send it here (2026-11-26): say so, instead of an empty list. -->
       <p v-if="!c.deliveryOptions?.length && (c.form?.shipping?.city || c.form?.shipping?.postcode)" class="co-no-rates" role="status">{{ t('We don\'t deliver to this address yet. Check the address, or contact us.') }}</p>
       <p v-if="pickupAddress" class="co-pickup"><b>{{ t('Pickup address') }}:</b> <span>{{ pickupAddress }}</span></p>
-      <!-- "Pickup point (HFD)": a point in the shopper's city, required before paying. Drawn after this block mounts. -->
-      <PickupPointSelect v-if="mounted && c.pointNeeded" v-model="c.pickupPoint" :city="c.form?.shipping?.city || ''" />
+      <!-- "Pickup point (HFD / Israel Post)": a point in the shopper's city, required before paying. Drawn after this block mounts. -->
+      <PickupPointSelect v-if="mounted && c.pointNeeded" v-model="c.pickupPoint" :method="c.pointMethod" :city="c.form?.shipping?.city || ''" />
     </CheckoutPart>
   </div>
 </template>
