@@ -386,19 +386,19 @@ onMounted(() => { setTimeout(checkInk, 0) })
 .ts-fi-color :deep(:is(.q-field__native, .q-field__input)) { color: var(--ts-fi-color); }
 @media (min-width: 1024px) {
   .ts-fl-sz-d :deep(:is(.q-field__label, .q-checkbox__label, .q-radio__label)) { font-size: var(--ts-fl-size); }
-  .ts-fi-sz-d :deep(:is(.q-field__native, .q-field__input)) { font-size: var(--ts-fi-size); }
+  .ts-fi-sz-d :deep(:is(.q-field__native, .q-field__input)) { --field-fs: var(--ts-fi-size); font-size: var(--ts-fi-size); }
   .ts-fl-lh-d :deep(:is(.q-field__label, .q-checkbox__label, .q-radio__label)) { line-height: var(--ts-fl-lh); }
   .ts-fi-lh-d :deep(:is(.q-field__native, .q-field__input)) { line-height: var(--ts-fi-lh); }
 }
 @media (min-width: 768px) and (max-width: 1023px) {
   .ts-fl-sz-t :deep(:is(.q-field__label, .q-checkbox__label, .q-radio__label)) { font-size: var(--ts-fl-size-t, var(--ts-fl-size)); }
-  .ts-fi-sz-t :deep(:is(.q-field__native, .q-field__input)) { font-size: var(--ts-fi-size-t, var(--ts-fi-size)); }
+  .ts-fi-sz-t :deep(:is(.q-field__native, .q-field__input)) { --field-fs: var(--ts-fi-size-t, var(--ts-fi-size)); font-size: var(--ts-fi-size-t, var(--ts-fi-size)); }
   .ts-fl-lh-t :deep(:is(.q-field__label, .q-checkbox__label, .q-radio__label)) { line-height: var(--ts-fl-lh-t, var(--ts-fl-lh)); }
   .ts-fi-lh-t :deep(:is(.q-field__native, .q-field__input)) { line-height: var(--ts-fi-lh-t, var(--ts-fi-lh)); }
 }
 @media (max-width: 767px) {
   .ts-fl-sz-m :deep(:is(.q-field__label, .q-checkbox__label, .q-radio__label)) { font-size: var(--ts-fl-size-m, var(--ts-fl-size-t, var(--ts-fl-size))); }
-  .ts-fi-sz-m :deep(:is(.q-field__native, .q-field__input)) { font-size: var(--ts-fi-size-m, var(--ts-fi-size-t, var(--ts-fi-size))); }
+  .ts-fi-sz-m :deep(:is(.q-field__native, .q-field__input)) { --field-fs: var(--ts-fi-size-m, var(--ts-fi-size-t, var(--ts-fi-size))); font-size: var(--ts-fi-size-m, var(--ts-fi-size-t, var(--ts-fi-size))); }
   .ts-fl-lh-m :deep(:is(.q-field__label, .q-checkbox__label, .q-radio__label)) { line-height: var(--ts-fl-lh-m, var(--ts-fl-lh-t, var(--ts-fl-lh))); }
   .ts-fi-lh-m :deep(:is(.q-field__native, .q-field__input)) { line-height: var(--ts-fi-lh-m, var(--ts-fi-lh-t, var(--ts-fi-lh))); }
 }

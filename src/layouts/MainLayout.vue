@@ -118,6 +118,7 @@
 
 <script setup>
 import {ref, computed, watch, onMounted, onUnmounted, useSSRContext, provide, nextTick} from 'vue'
+import { isPageZoomed } from 'src/boot/page-zoom'
 import { trapFocus, installRadioKeys } from 'src/utils/focus-trap.js'
 import { playDrawer } from 'src/utils/entrance.js'
 import { isEditorMode, isRevealPreview, loadPageConfig, subscribeToLiveConfig } from 'src/utils/config-loader'
@@ -466,6 +467,11 @@ const inSidewaysScroller = (target) => {
 }
 
 const handlePointerDown = (e) => {
+  // A second finger (a pinch), or a zoomed page: the browser zooms and moves the page, no drawer.
+  if (!e.isPrimary || isPageZoomed()) {
+    handlePointerCancel({ pointerId: activePointerId })
+    return
+  }
   // Only left mouse button, ignore right-click/middle-click
   if (e.pointerType === 'mouse' && e.button !== 0) return
   if (drawers.state.open) return

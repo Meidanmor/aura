@@ -144,7 +144,6 @@ const imgStyle = computed(() => ({
   transform: `scale(${zoom.value.scale}) translate(${zoom.value.x}px, ${zoom.value.y}px)`,
   transition: zoom.value.dragging ? 'none' : 'transform 0.25s cubic-bezier(0.25, 0.46, 0.45, 0.94)',
   cursor: zoom.value.scale > 1 ? (zoom.value.dragging ? 'grabbing' : 'grab') : 'zoom-in',
-  touchAction: 'none',
   userSelect: 'none',
 }))
 
@@ -321,6 +320,9 @@ function onTouchEnd(e) {
   overflow: hidden;
   pointer-events: all !important;
 }
+/* Two fingers zoom the picture here, not the page; on a page that is already zoomed they zoom it back out. */
+.lightbox-stage { touch-action: none; }
+html.is-page-zoomed .lightbox-stage { touch-action: auto; }
 /* ─── Header ───────────────────────────────────────────────────────────────── */
 .lightbox-header {
   display: flex;

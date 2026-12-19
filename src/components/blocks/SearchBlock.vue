@@ -283,7 +283,7 @@ onBeforeUnmount(() => {
   text-align: start;
 }
 .search-box .search-form { padding: 14px 16px; border-bottom: 1px solid color-mix(in srgb, currentColor 12%, transparent); }
-.search-box .search-form__input { font-size: 17px; }
+.search-box .search-form__input { --field-fs: 17px; font-size: 17px; }
 .search-box .search-form__close { border: 0; background: none; color: inherit; font-size: 16px; cursor: pointer; opacity: .6; padding: 4px 6px; }
 .search-box .search-form__close:hover { opacity: 1; }
 @media (max-width: 767px) {

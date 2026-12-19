@@ -102,7 +102,7 @@ const vars = computed(() => {
 .ci__name { font-size: 16px; font-weight: 700; line-height: 1.3; color: inherit; min-width: 0; overflow-wrap: anywhere; }
 .ci__price { font-size: 16px; font-weight: 700; white-space: nowrap; }
 .ci__meta { font-size: 13px; opacity: .8; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.ci__actions { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 6px; }
+.ci__actions { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 10px; margin-top: 6px; }
 .ci__qty { display: inline-flex; align-items: center; height: 40px; border: 1.5px solid var(--ci-qty, rgba(0, 0, 0, .18)); border-radius: 999px; }
 .ci--qty-square .ci__qty { border-radius: 8px; }
 .ci--qty-filled .ci__qty { border-color: transparent; background: var(--ci-qty, rgba(0, 0, 0, .06)); }

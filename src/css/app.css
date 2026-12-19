@@ -23,8 +23,16 @@
   --card-shadow: 0 8px 28px rgba(0,0,0,0.06);*/
 }
 
-html, body {
-    touch-action: pan-y;
+/* Two fingers always zoom the page (accessibility). One finger moves it up and down, so a sideways swipe stays ours
+   (drawers, slides); on a zoomed page it moves in every direction (src/boot/page-zoom.js sets the class). */
+html, body { touch-action: pan-y pinch-zoom; }
+html.is-page-zoomed, html.is-page-zoomed body { touch-action: manipulation; }
+/* Touch screens: text in a field is 16px or more, or an iPhone zooms the page when the field is tapped. A bigger size
+   stays: the text around the field (1em), or the field's own in --field-fs. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), textarea, select {
+    font-size: max(16px, var(--field-fs, 1em)) !important;
+  }
 }
 /* Nothing makes the page wider than the screen (an Image block waiting for its slide-in sat 56px past the
    edge: 375 → 415px on phones, 2026-11-30). clip, not hidden: no scroll box, so sticky pins keep working. */
