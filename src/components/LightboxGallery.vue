@@ -22,6 +22,7 @@
           text-color="white"
           size="md"
           class="lightbox-close"
+          :aria-label="t('Close')"
           @click="close"
         />
       </div>

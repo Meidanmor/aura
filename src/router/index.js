@@ -7,6 +7,7 @@ import { currentLang, isExtraLang, langFromPath, withLang } from 'src/i18n/lang.
 import { shopGate } from 'src/utils/shop-mode.js'
 import { scrollPositionFor } from 'src/composables/useAnchorSpy.js'
 import { installPageMotion, pageGap, pageMoving, pageScrollTarget } from 'src/utils/page-motion.js'
+import { installRouteFocus } from 'src/utils/route-focus.js'
 
 /**
  * On a page of an extra language, every link and navigation stays in it:
@@ -107,6 +108,9 @@ export default defineRouter(function (/* { store, ssrContext } */) {
 
   // Branding → Moving between pages: the page animation around each move to another page.
   if (process.env.CLIENT) installPageMotion(Router)
+
+  // Screen readers: after a move to another page, focus goes to its heading and its title is said.
+  if (process.env.CLIENT) installRouteFocus(Router, { skip: isEditorMode })
 
   // --- Start Preview Lock Logic ---
   Router.beforeEach((to, from, next) => {

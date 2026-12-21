@@ -12,6 +12,7 @@
             class="sr-item"
             :class="{ active: active === offsets.categories + i }"
             :data-sr-index="offsets.categories + i"
+            :id="listId ? `${listId}-o${offsets.categories + i}` : undefined"
             @click="emit('pick')"
         >
           <span class="sr-name">{{ c.name }}</span>
@@ -27,6 +28,7 @@
             class="sr-item"
             :class="{ active: active === offsets.products + i }"
             :data-sr-index="offsets.products + i"
+            :id="listId ? `${listId}-o${offsets.products + i}` : undefined"
             @click="emit('pick')"
         >
           <img v-if="p.images?.[0]?.thumbnail || p.images?.[0]?.src" :src="p.images[0].thumbnail || p.images[0].src" alt="" class="sr-thumb" loading="lazy" decoding="async" width="44" height="44" />
@@ -45,6 +47,7 @@
             class="sr-item"
             :class="{ active: active === offsets.posts + i }"
             :data-sr-index="offsets.posts + i"
+            :id="listId ? `${listId}-o${offsets.posts + i}` : undefined"
             @click="emit('pick')"
         >
           <span class="sr-name">{{ post.title }}</span>

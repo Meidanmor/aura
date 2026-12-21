@@ -320,14 +320,15 @@ const css = computed(() => {
 
     <!-- Horizontal Navbar Layout (Dropdowns, Top Bars, Header) -->
     <div v-if="showsHorizontal && Array.isArray(menuItems)" class="hm-horizontal">
-      <q-toolbar class="hm-desktop flex justify-between">
+      <!-- Quasar's q-toolbar classes on a plain div: its role="toolbar" made NVDA stop its reading keys inside the menu. -->
+      <div class="q-toolbar row no-wrap items-center hm-desktop flex justify-between">
         <div class="flex nav-items-el">
           <!-- Desktop Navigation -->
           <q-toolbar-title class="nav-bar">
             <NavMenu v-if="menuItems.length" :items="menuItems" />
           </q-toolbar-title>
         </div>
-      </q-toolbar>
+      </div>
       <div v-if="mobileMenuEnabled" ref="toggleEl" class="hm-toggle">
         <WidgetButton :d="d" :icons="menuIcons" :default-icon="menuIcons.menu" :aria-label="t('Open menu')" :expanded="drawer.isOpen()" action="menu" @click="drawer.toggle()" />
       </div>

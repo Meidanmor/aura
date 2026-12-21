@@ -4,7 +4,7 @@
       <!-- Personal Info -->
       <q-card class="q-mb-md">
         <q-card-section class="q-pa-md">
-          <div class="text-h6">{{ t('Personal Details') }}</div>
+          <div class="text-h6" role="heading" aria-level="2">{{ t('Personal Details') }}</div>
           <q-input autocomplete="given-name" aria-required="true" :for="fid('f1')" v-model="c.form.first_name" :label="t('First Name *')" filled class="q-mb-sm" :rules="[val => !!val || t('First Name is required')]" @blur="c.handleInputBlur" />
           <q-input autocomplete="family-name" aria-required="true" :for="fid('f2')" v-model="c.form.last_name" :label="t('Last Name *')" filled class="q-mb-sm" :rules="[val => !!val || t('Last Name is required')]" @blur="c.handleInputBlur" />
           <q-input autocomplete="email" aria-required="true" :for="fid('f3')"
@@ -23,7 +23,7 @@
       <!-- Shipping Address -->
       <q-card class="q-mb-md">
         <q-card-section class="q-pa-md">
-          <div class="text-h6">{{ t('Shipping Address') }}</div>
+          <div class="text-h6" role="heading" aria-level="2">{{ t('Shipping Address') }}</div>
           <q-input autocomplete="shipping address-line1" aria-required="true" :for="fid('f5')" v-model="c.form.shipping.address_1" :label="t('Address *')" filled class="q-mb-sm" :rules="[val => !!val || t('Address is required')]" @blur="c.handleInputBlur" />
           <q-input autocomplete="shipping address-level2" aria-required="true" :for="fid('f6')" v-model="c.form.shipping.city" :label="t('City *')" filled class="q-mb-sm" :rules="[val => !!val || t('City is required')]" @blur="c.handleInputBlur" />
           <q-input autocomplete="shipping postal-code" aria-required="true" :for="fid('f7')" v-model="c.form.shipping.postcode" :label="t('Postcode')" filled class="q-mb-sm" :rules="[val => !!val || t('Postcode is required')]" @blur="c.handleInputBlur" />
@@ -37,7 +37,7 @@
       <!-- Billing Address (conditional) -->
       <q-card v-if="c.differentBillingAddress" class="q-mb-md">
         <q-card-section class="q-pa-md">
-          <div class="text-h6">{{ t('Billing Address') }}</div>
+          <div class="text-h6" role="heading" aria-level="2">{{ t('Billing Address') }}</div>
           <q-input autocomplete="billing address-line1" aria-required="true" :for="fid('f9')" v-model="c.form.billing.address_1" :label="t('Billing Address *')" filled class="q-mb-sm" @blur="c.handleInputBlur" />
           <q-input autocomplete="billing address-level2" aria-required="true" :for="fid('f10')" v-model="c.form.billing.city" :label="t('City *')" filled class="q-mb-sm" @blur="c.handleInputBlur" />
           <q-input autocomplete="billing postal-code" :for="fid('f11')" v-model="c.form.billing.postcode" :label="t('Postcode')" filled class="q-mb-sm" @blur="c.handleInputBlur" />
@@ -48,7 +48,7 @@
       <!-- Coupon Section -->
       <q-card v-if="d.show_coupon !== false" class="q-mb-md">
         <q-card-section class="q-pa-md">
-          <div class="text-h6">{{ t('Coupon') }}</div>
+          <div class="text-h6" role="heading" aria-level="2">{{ t('Coupon') }}</div>
           <div class="row items-center q-col-gutter-md">
             <div class="col">
               <q-input :for="fid('f13')" v-model="c.couponCode" :label="t('Coupon code')" filled @keydown.enter.stop.prevent="c.applyCoupon(c.couponCode)" />

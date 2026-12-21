@@ -527,6 +527,7 @@ export default {
   "No results for “{q}”": "אין תוצאות עבור „{q}”",
   "Blog posts": "פוסטים בבלוג",
   "See all results": "לכל התוצאות",
+  "{n} result": ["תוצאה אחת","{n} תוצאות"],
   "{n} product": ["מוצר אחד","{n} מוצרים"],
   "Search": "חיפוש",
   "Search…": "חיפוש…",
@@ -1294,4 +1295,12 @@ export default {
   "{name}: sold out": "{name}: אזל",
   "Add {name} ({n} chosen)": "הוספת {name} (נבחרו {n})",
   "One less {name}": "אחד פחות {name}",
+  // Screen reader fixes (NVDA test 2026-12-17)
+  "Decrease quantity: {name}": "הפחתת כמות: {name}",
+  "Increase quantity: {name}": "הגדלת כמות: {name}",
+  "Remove: {name}": "הסרה: {name}",
+  "Quantity: {n}": "כמות: {n}",
+  "Press Enter to see the photo large.": "אפשר ללחוץ Enter כדי לראות את התמונה בגדול.",
+  "Add to wishlist: {name}": "הוספה למועדפים: {name}",
+  "Remove from wishlist: {name}": "הסרה מהמועדפים: {name}",
 }

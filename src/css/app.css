@@ -146,6 +146,8 @@ a {
     outline-offset: 1px;
 }
 main#main-content:focus { outline: none; }
+/* A page's heading focused after a move to another page (src/utils/route-focus.js). */
+[data-route-focus]:focus { outline: none; }
 /* "Skip to content": hidden until a keyboard reaches it (MainLayout). */
 .skip-link {
     position: fixed;

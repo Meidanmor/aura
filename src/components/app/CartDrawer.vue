@@ -1,7 +1,7 @@
 <template>
-<q-scroll-area :visible="false" class="fit">
+<q-scroll-area ref="scrollEl" :visible="false" class="fit">
   <div class="sticky cart-drawer-header flex justify-between q-mb-md">
-    <div v-if="title !== ''" class="text-h6">{{ title ?? t('Cart') }}</div><span v-else />
+    <div v-if="title !== ''" class="text-h6" data-cart-heading>{{ title ?? t('Cart') }}</div><span v-else />
     <q-btn flat dense :aria-label="t('Close cart drawer')" padding="none" :icon="matClose" @click="emit('toggle-cart')"/>
   </div>
 
@@ -47,23 +47,23 @@
         <!-- A deal's gift: the store sets how many (it can be removed, not changed). -->
         <div v-if="item.deal?.gift" class="qty-wrap qty-wrap--fixed"><span class="q-mx-sm">× {{ item.quantity }}</span></div>
         <div v-else class="qty-wrap">
-          <q-btn size="xs" padding="xs" :flat="true" :icon="matRemove" :aria-label="t('Decrease quantity')" @click="decrease(item.key)" :disable="item.quantity === 1" />
-          <span class="q-mx-sm">{{ item.quantity }}</span>
-          <q-btn size="xs" padding="xs" :flat="true" :icon="matAdd" :aria-label="t('Increase quantity')" @click="increase(item)" />
+          <q-btn size="xs" padding="xs" :flat="true" :icon="matRemove" :aria-label="t('Decrease quantity: {name}', { name: decodeEntities(item.name) })" @click="decrease(item.key)" :disable="item.quantity === 1" />
+          <span class="q-mx-sm" aria-live="polite">{{ item.quantity }}</span>
+          <q-btn size="xs" padding="xs" :flat="true" :icon="matAdd" :aria-label="t('Increase quantity: {name}', { name: decodeEntities(item.name) })" @click="increase(item)" />
         </div>
-        <q-btn :outline="true" size="xs" padding="xs" :icon="matClose" :aria-label="t('Remove')" @click="remove(item.key, item.remote_key)" class="q-ml-sm" />
+        <q-btn :outline="true" size="xs" padding="xs" :icon="matClose" :aria-label="t('Remove: {name}', { name: decodeEntities(item.name) })" data-cart-remove @click="remove(item.key, item.remote_key)" class="q-ml-sm" />
       </div>
     </div>
 
   </div>
   <div v-else class="q-pa-sm column items-start">
-    <h2 class="text-h5 q-mb-sm">{{ t('seems like your cart is empty') }}</h2>
-    <router-link to="/products/">
-      <q-btn
-          color="secondary"
-          :label="t('Shop now!')"
-      />
-    </router-link>
+    <h2 class="text-h5 q-mb-sm" data-cart-empty>{{ t('seems like your cart is empty') }}</h2>
+    <!-- The button is the link (a button inside a link was read as both). -->
+    <q-btn
+        to="/products/"
+        color="secondary"
+        :label="t('Shop now!')"
+    />
   </div>
 
   <div class="cart-details sticky" v-if="Number(itemsCount) > 0">
@@ -72,10 +72,11 @@
         <div class="col"><q-input v-model="couponCode" :label="t('Coupon code')" dense filled @keydown.enter.stop.prevent="applyCoupon(couponCode)"/></div>
         <div class="col-auto"><q-btn :label="t('Apply')" color="secondary" :loading="loadingCoupon" @click="applyCoupon(couponCode)" /></div>
       </div>
-      <div v-if="couponError" class="text-negative">{{ couponError }}</div>
-      <div v-if="couponApplied" class="text-positive q-mt-sm">
+      <!-- Live regions (always there, so screen readers hear the message when it appears). -->
+      <div role="alert" aria-atomic="true"><div v-if="couponError" class="text-negative">{{ couponError }}</div></div>
+      <div aria-live="polite" aria-atomic="true"><div v-if="couponApplied" class="text-positive q-mt-sm">
         {{ t('Coupon applied successfully!') }}
-      </div>
+      </div></div>
       <div v-if="couponApplied">
         <div v-for="coupon in displayCart.coupons" :key="coupon.code" class="row items-center q-mb-sm">
           <q-chip color="secondary" text-color="white" style="line-height:1">{{ coupon.code }}</q-chip>
@@ -90,19 +91,18 @@
     </div>
     <DealHints :hints="dealHints" :notes="dealNotes" />
     <div class="buttons-wrap">
-      <router-link to="/checkout/">
-        <q-btn
-            color="secondary"
-            :label="t('Checkout')"
-        />
-      </router-link>
-      <router-link to="/cart/">
-        <q-btn
-            :outline="true"
-            color="transparent"
-            :label="t('View Cart')"
-        />
-      </router-link>
+      <!-- The buttons are the links (a button inside a link was read as both). -->
+      <q-btn
+          to="/checkout/"
+          color="secondary"
+          :label="t('Checkout')"
+      />
+      <q-btn
+          to="/cart/"
+          :outline="true"
+          color="transparent"
+          :label="t('View Cart')"
+      />
     </div>
   </div>
 </q-scroll-area>
@@ -110,6 +110,9 @@
 <script setup>
 import { optionLabel } from 'src/utils/option-label'
 import {useQuasar} from "quasar"
+import { nextTick, ref } from 'vue'
+import { announce } from 'src/utils/announce.js'
+import { decodeEntities } from 'src/utils/entities.js'
 import {formatCurrency} from 'src/utils/formatters.js'
 import GiftLineDetails from 'src/components/shop/GiftLineDetails.vue'
 import FieldLineDetails from 'src/components/shop/FieldLineDetails.vue'
@@ -151,7 +154,26 @@ const increase = (item) => {
   cart.increase(item.id)
 }
 const decrease = (id) => cart.decrease(id)
-const remove = (itemKey=null, itemAPIkey=null) => cart.remove(itemKey,itemAPIkey)
+// After removing a line, focus goes to the next line's Remove button (else the one before, else the
+// drawer's heading or the empty-cart text), so a keyboard or screen reader keeps its place.
+const scrollEl = ref(null)
+const remove = async (itemKey=null, itemAPIkey=null) => {
+  const root = scrollEl.value?.$el
+  const buttons = root ? [...root.querySelectorAll('[data-cart-remove]')] : []
+  const at = Math.max(0, buttons.indexOf(document.activeElement))
+  await cart.remove(itemKey,itemAPIkey)
+  await nextTick()
+  if (!root) return
+  const left = [...root.querySelectorAll('[data-cart-remove]')]
+  const target = left[Math.min(at, left.length - 1)] || root.querySelector('[data-cart-empty]') || root.querySelector('[data-cart-heading]')
+  if (target && !target.matches('button, a[href]')) {
+    target.setAttribute('tabindex', '-1')
+    target.setAttribute('data-route-focus', '') // app.css: no outline
+  }
+  target?.focus({ preventScroll: false })
+  // Said after the focus moved, so the message lands inside the open drawer (aria-modal).
+  announce(t('Removed from cart'))
+}
 const getSlugFromPermalink = (permalink) => {
   if (!permalink) return ''
   const cleanUrl = permalink.split('?')[0]

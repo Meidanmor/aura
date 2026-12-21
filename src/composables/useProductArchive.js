@@ -11,6 +11,8 @@ import {getApiOrigin} from "src/utils/server/get-api-origin.js";
 import {loadPageConfig, subscribeToLiveConfig} from "src/utils/config-loader.js";
 import { archiveGrid, archiveFilterLists, shopSections } from 'src/utils/shop-templates.js'
 import { categoryMatch } from 'src/utils/layouts.js'
+import { announce } from 'src/utils/announce.js'
+import { tn } from 'src/i18n/index.js'
 
 const { setVerticalScrollPosition } = scroll
 let unsubscribeLiveConfig = () => {}
@@ -475,6 +477,12 @@ export function useProductArchive(mode) {
                 priceMin.value = pendingPriceRange.value.min
                 priceMax.value = pendingPriceRange.value.max
                 priceRange.value = fromAddress ? priceFromAddress() : { ...pendingPriceRange.value }
+            }
+            // Screen readers: a filter, sort or page change says how many products there are now
+            // (the list changes without a sound otherwise). Not for "Load more" (its own message).
+            if (prev && !nextOnly && process.env.CLIENT) {
+                const n = Number(productsStore.totalProducts.value) || 0
+                announce(tn('Found {n} product', 'Found {n} products', n))
             }
         }
     )

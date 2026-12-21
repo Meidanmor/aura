@@ -17,6 +17,7 @@
           role="region"
           aria-roledescription="carousel"
           :aria-label="t('Product photos')"
+          :aria-describedby="zoom ? hintId : undefined"
           @scroll.passive="onScroll"
           @touchstart.passive="stopAiming"
           @pointerdown="stopAiming"
@@ -59,6 +60,8 @@
         </div>
       </div>
 
+      <!-- Keyboard: Enter or Space on the photos opens the current one large (onKeydown). -->
+      <span v-if="zoom" :id="hintId" class="sr-text">{{ t('Press Enter to see the photo large.') }}</span>
       <template v-if="d.show_arrows !== false">
         <q-btn flat dense class="pg-arrow pg-arrow--prev" :aria-label="t('Previous slide')" @click="step(-1)">
           <svg viewBox="8.59 6 7.41 12" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -111,7 +114,11 @@
           :class="zoom ? 'can-zoom' : ''"
           height="400"
           width="400"
+          :tabindex="zoom ? 0 : undefined"
+          :role="zoom ? 'button' : undefined"
+          :aria-haspopup="zoom ? 'dialog' : undefined"
           @click="zoom && p.openLightbox(0)"
+          @keydown.enter.space.prevent="zoom && p.openLightbox(0)"
       />
       </picture>
     </div>
@@ -138,6 +145,7 @@ const zoom = computed(() => d.value.zoom !== false)
 const gift = computed(() => !!giftSettings(p?.product))
 const giftPreview = computed(() => (giftSettings(p?.product)?.preview === 'below' ? 'below' : 'replace'))
 const trackEl = ref(null)
+const hintId = `pg-hint-${props.blockId || 'main'}`
 useDragScroll(trackEl)
 // The product's 3D model (Store API extensions.qwoo.model_3d { url, poster }): a View in 3D button, on by default.
 const model3d = computed(() => {
@@ -229,6 +237,14 @@ watch(() => p?.product?.id, () => nextTick(() => {
 }))
 
 function onKeydown(e) {
+  // Enter / Space on the photos themselves: the current photo large (a keyboard had no way to open it).
+  if ((e.key === 'Enter' || e.key === ' ') && e.target === trackEl.value) {
+    if (zoom.value && p.gallery[slide.value]?.kind === 'image') {
+      e.preventDefault()
+      p.openLightbox(slide.value)
+    }
+    return
+  }
   if (e.target.tagName === 'VIDEO' || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
   e.preventDefault() // the keys pick a slide instead of scrolling a little
   p.imagesCarousel.onKeydown(e)

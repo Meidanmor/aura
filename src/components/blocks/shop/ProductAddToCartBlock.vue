@@ -92,7 +92,7 @@
       <ProductFieldsForm v-if="p.fields" :pf="p.fields" :prices="p.product.prices" :base-price="(p.selectedVariation?.prices || p.product.prices)?.price ?? null" />
       <!-- Same box as the cart rows (2026-12-14): rounded − n + by default; Style → Quantity Box. -->
       <div v-if="d.show_quantity !== false" class="pq q-mb-md" :class="`pq--${qtyLook}`" :style="qtyVars">
-        <button type="button" class="pq__step" :aria-label="t('Decrease quantity')" :disabled="Number(p.quantity) <= Number(p.product?.add_to_cart?.minimum || 1)" @click="p.decreaseQty">−</button>
+        <button type="button" class="pq__step" :aria-label="t('Decrease quantity: {name}', { name: p.product.name })" :disabled="Number(p.quantity) <= Number(p.product?.add_to_cart?.minimum || 1)" @click="p.decreaseQty(); sayQty()">−</button>
         <input :id="fid('f2')"
             v-model.number="p.quantity"
             class="pq__n"
@@ -102,7 +102,9 @@
             :max="p.product?.add_to_cart?.maximum"
             :aria-label="t('Quantity for {name}', { name: p.product.name })"
         />
-        <button type="button" class="pq__step" :aria-label="t('Increase quantity')" @click="p.increaseQty(p.product.add_to_cart?.maximum)">+</button>
+        <button type="button" class="pq__step" :aria-label="t('Increase quantity: {name}', { name: p.product.name })" @click="p.increaseQty(p.product.add_to_cart?.maximum); sayQty()">+</button>
+        <!-- Screen readers: the new quantity after − / + (empty until a press, so the server's HTML matches). -->
+        <span class="sr-text" aria-live="polite">{{ qtySaid }}</span>
       </div>
 
       <div class="product-buy__buttons">
@@ -155,7 +157,7 @@ import { useFieldIds } from 'src/utils/field-id.js'
 import SwatchChoices from 'src/components/shop/SwatchChoices.vue'
 import { hasSwatches } from 'src/utils/swatch.js'
 import ProductFieldsForm from 'src/components/product/ProductFieldsForm.vue'
-import { computed, inject, onMounted, ref, watch } from 'vue'
+import { computed, inject, nextTick, onMounted, ref, watch } from 'vue'
 import { matAdd, matArrowDropDown, matCancel, matShoppingBag, matShoppingCart } from '@quasar/extras/material-icons'
 import { iconAlign } from 'src/utils/icon-align.js'
 import BackInStockForm from 'src/components/product/BackInStockForm.vue'
@@ -191,6 +193,9 @@ const p = inject('productPage', null)
 // The page picks its starting choices before this block hydrates: draw them only once it is mounted.
 const mounted = ref(false)
 onMounted(() => { mounted.value = true })
+// The quantity after − / +, said by screen readers (the field's own number isn't re-read).
+const qtySaid = ref('')
+const sayQty = () => nextTick(() => { qtySaid.value = t('Quantity: {n}', { n: p?.quantity }) })
 const chosen = (name) => (mounted.value ? p.selectedVariations[name] : undefined)
 const d = computed(() => props.data.data || {})
 // Options still to choose: the buttons keep their full colour (a faded one read as a broken colour, 2026-12-11) and a

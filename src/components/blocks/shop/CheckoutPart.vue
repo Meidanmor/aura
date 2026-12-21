@@ -1,6 +1,6 @@
 <template>
   <div class="checkout-part">
-    <div v-if="showTitle" class="text-h6 checkout-part__title" :class="titleText.class" :style="titleText.style">{{ title }}</div>
+    <div v-if="showTitle" class="text-h6 checkout-part__title" role="heading" aria-level="2" :class="titleText.class" :style="titleText.style">{{ title }}</div>
     <slot />
   </div>
 </template>

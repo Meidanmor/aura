@@ -47,7 +47,7 @@
             round
             dense
             :icon="wished ? matFavorite : matFavoriteBorder"
-            :aria-label="wished ? t('Remove from wishlist') : t('Add to wishlist')"
+            :aria-label="wished ? t('Remove from wishlist: {name}', { name: itemName }) : t('Add to wishlist: {name}', { name: itemName })"
             :loading="wishlist.isLoading(ctx.item.id)"
             @click.prevent.stop="toggleWish"
         />
@@ -81,6 +81,7 @@ import { gradientOf } from 'src/utils/gradient.js'
 import { isSampleProduct } from 'src/utils/sample-product.js'
 import { dealBadge } from 'src/utils/deals.js'
 import { useI18n } from 'src/i18n/index.js'
+import { decodeEntities } from 'src/utils/entities.js'
 import wishlist from 'src/stores/wishlist.js'
 import { useLoopItem, loopImage } from './loop-item.js'
 import { asResponsive, toCssLength, DEVICES } from 'src/composables/useSectionStyle.js'
@@ -99,6 +100,8 @@ const loop = useLoopItem()
 const ctx = computed(() => loop?.value || null)
 const d = computed(() => props.data.data || {})
 const isProduct = computed(() => ctx.value?.type === 'product')
+// The favourites button names its product (the same words on every card told a screen reader nothing).
+const itemName = computed(() => decodeEntities(ctx.value?.item?.name || ''))
 const image = computed(() => (ctx.value ? loopImage(ctx.value.type, ctx.value.item) : null))
 
 const RATIOS = new Set(['1/1', '4/5', '3/4', '2/3', '4/3', '3/2', '16/9'])

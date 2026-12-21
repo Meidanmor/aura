@@ -11,8 +11,9 @@
             <q-btn :label="d.button_label || t('Apply')" :color="buttonBg ? undefined : 'secondary'" :style="buttonColors" :loading="c.loadingCoupon" @click="c.applyCoupon(c.couponCode)" />
           </div>
         </div>
-        <div v-if="c.couponApplied" class="text-positive q-mt-sm">{{ t('Coupon applied successfully!') }}</div>
-        <div v-if="c.couponError" class="text-negative q-mt-sm">{{ c.couponError }}</div>
+        <!-- Live regions (always there, so screen readers hear the message when it appears). -->
+        <div aria-live="polite" aria-atomic="true"><div v-if="c.couponApplied" class="text-positive q-mt-sm">{{ t('Coupon applied successfully!') }}</div></div>
+        <div role="alert" aria-atomic="true"><div v-if="c.couponError" class="text-negative q-mt-sm">{{ c.couponError }}</div></div>
         <GiftCardsApplied mode="chips" />
         <div v-for="coupon in codes" :key="coupon.code" class="q-mt-xs row items-center">
           <q-chip color="secondary" text-color="white" class="q-mr-sm">{{ coupon.code }}</q-chip>

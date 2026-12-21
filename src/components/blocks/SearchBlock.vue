@@ -40,6 +40,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import WidgetButton from './WidgetButton.vue'
 import { trapFocus } from 'src/utils/focus-trap.js'
+import { announce } from 'src/utils/announce.js'
 import SearchResults from './SearchResults.vue'
 import { search, productPath } from 'src/api/search.js'
 import { searchIcons } from 'src/utils/builder-icons.js'
@@ -53,7 +54,7 @@ const props = defineProps({
   page: { type: String, default: '' },
 })
 
-const { t } = useI18n()
+const { t, tn } = useI18n()
 const router = useRouter()
 const route = useRoute()
 const d = computed(() => props.data?.data || {})
@@ -88,6 +89,9 @@ const inputAttrs = computed(() => ({
   role: 'combobox',
   'aria-expanded': open.value && q.value.trim().length >= 2 ? 'true' : 'false',
   'aria-controls': listId,
+  'aria-autocomplete': 'list',
+  // The result marked with the arrow keys (SearchResults gives each one this id).
+  'aria-activedescendant': active.value >= 0 && flat.value[active.value] ? `${listId}-o${active.value}` : undefined,
   maxlength: 100,
 }))
 
@@ -135,6 +139,9 @@ watch(q, (value) => {
     if (mine !== controller) return
     results.value = found
     loading.value = false
+    // Screen readers: how many results, or none (the list itself isn't read while typing).
+    const n = found.categories.length + found.products.length + found.posts.length
+    announce(n ? tn('{n} result', '{n} results', n) : t('No results for “{q}”', { q: term }))
   }, 250)
 })
 

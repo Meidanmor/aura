@@ -4,7 +4,7 @@
     <!-- Cart Items -->
     <q-card v-if="d.show_items !== false" class="q-mb-md">
       <q-card-section class="q-pa-md">
-        <div class="text-h6">{{ t('Your Cart') }}</div>
+        <div class="text-h6" role="heading" aria-level="2">{{ t('Your Cart') }}</div>
         <div v-for="item in c.cartItems" :key="item.key" class="checkout-items q-my-sm flex items-center no-wrap">
           <div>
             <q-img v-if="item?.images?.length" :src="item.images[0].src" :alt="item.name" height="100px" width="100px" class="rounded-borders" />
@@ -26,7 +26,7 @@
     <!-- Shipping Method -->
     <q-card v-if="c.needsShipping" class="q-mb-md">
       <q-card-section class="q-pa-md">
-        <div class="text-h6">{{ t('Choose Shipping Method') }}</div>
+        <div class="text-h6" role="heading" aria-level="2">{{ t('Choose Shipping Method') }}</div>
         <q-option-group v-model="c.selectedShippingRateId" :options="c.deliveryOptions" type="radio" color="secondary" @update:model-value="c.onShippingMethodChange" />
         <!-- A pickup point method: a point in the shopper's city, required before paying. -->
         <PickupPointSelect v-if="mounted && c.pointNeeded" v-model="c.pickupPoint" :method="c.pointMethod" :city="c.form?.shipping?.city || ''" />
@@ -36,7 +36,7 @@
     <!-- Payment -->
     <q-card class="q-mb-md">
       <q-card-section class="q-pa-md">
-        <div class="text-h6">{{ t('Payment Method') }}</div>
+        <div class="text-h6" role="heading" aria-level="2">{{ t('Payment Method') }}</div>
         <q-option-group v-model="c.paymentMethod" :options="c.paymentMethods" type="radio" color="secondary" />
         <div v-if="c.paymentNote" class="text-caption ink-soft q-my-sm" style="white-space: pre-line">{{ c.paymentNote }}</div>
         <component
