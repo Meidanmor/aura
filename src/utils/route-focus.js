@@ -62,7 +62,11 @@ export function installRouteFocus(router, { skip = () => false } = {}) {
       if (!visible(target)) target = null
     }
     if (!target && main) target = [...main.querySelectorAll('h1, [aria-level="1"]')].find(visible) || main
-    if (target) focusQuietly(target)
-    announce(pageTitle(main))
+    const focused = target ? focusQuietly(target) : false
+    // Said once (NVDA retest 2026-12-21: the h1 and then the title read the same name twice): a focused
+    // heading is read by the screen reader itself, so the title is said only when it adds something.
+    const title = pageTitle(main)
+    const heading = focused && target.matches('h1, [aria-level="1"]') ? (target.textContent || '').replace(/\s+/g, ' ').trim() : ''
+    if (!heading || !title.includes(heading)) announce(title)
   })
 }

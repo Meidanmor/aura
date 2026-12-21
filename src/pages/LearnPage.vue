@@ -220,7 +220,7 @@ onBeforeUnmount(savePos)
 </script>
 
 <style scoped>
-.learn { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; padding-block: 28px 64px; box-sizing: border-box; width: 100%; }
+.learn { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; padding: 28px 16px 64px; box-sizing: border-box; width: 100%; }
 .learn__wait, .learn__gone { width: 100%; padding: 48px 0; display: grid; gap: 14px; justify-items: start; }
 .learn__main { flex: 999 1 560px; min-width: 0; display: grid; gap: 16px; }
 .learn__side { flex: 1 1 260px; max-width: 360px; border: 1px solid color-mix(in srgb, currentColor 14%, transparent); border-radius: 16px; padding: 16px; display: grid; gap: 12px; box-sizing: border-box; position: sticky; top: 90px; max-height: calc(100vh - 110px); overflow: auto; }
@@ -232,7 +232,7 @@ onBeforeUnmount(savePos)
 .learn__locked { border: 1px dashed color-mix(in srgb, currentColor 30%, transparent); border-radius: 14px; padding: 28px; display: grid; gap: 12px; justify-items: start; }
 .learn__buy { display: flex; flex-wrap: wrap; gap: 8px; }
 .learn__head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
-.learn__h { margin: 0; font-size: clamp(22px, 3.4vw, 30px); line-height: 1.25; overflow-wrap: anywhere; }
+.learn__h { margin: 0; font-size: clamp(22px, 3.4vw, 30px); font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
 .learn__h2 { margin: 0 0 8px; font-size: 17px; }
 .learn__actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .learn__btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; border: 0; border-radius: 10px; padding: 10px 18px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; background: var(--q-secondary, #2f5bd8); color: var(--q-on-secondary, #fff); }
@@ -240,6 +240,12 @@ onBeforeUnmount(savePos)
 .learn__btn:disabled { opacity: .7; cursor: default; }
 .learn__body { line-height: 1.7; overflow-wrap: anywhere; }
 .learn__body :deep(img) { max-width: 100%; height: auto; }
+/* Headings the owner writes in a lesson sit under the lesson title (.learn__h): smaller, same weight, not the store's page-heading sizes. */
+.learn__body :deep(:is(h1, h2, h3, h4, h5, h6)) { font-weight: 700; line-height: 1.3; margin: 1.4em 0 .5em; overflow-wrap: anywhere; }
+.learn__body :deep(:is(h1, h2)) { font-size: clamp(20px, 2.6vw, 24px); }
+.learn__body :deep(h3) { font-size: 19px; }
+.learn__body :deep(:is(h4, h5, h6)) { font-size: 17px; }
+.learn__body > :deep(:first-child) { margin-top: 0; }
 .learn__files { display: grid; gap: 6px; justify-items: start; }
 .learn__bad { padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, #d92d20 12%, transparent); margin: 0; }
 .learn__side-title { font-size: 16px; }

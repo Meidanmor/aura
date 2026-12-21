@@ -187,11 +187,14 @@ async function openBox() {
   release = boxEl.value ? trapFocus(boxEl.value, { returnTo: opener, onEscape: close }) : null
 }
 function close() {
-  release?.()
+  // Focus goes back to the icon only after it says "collapsed" (NVDA retest 2026-12-21: it said
+  // "expanded" while the box closed).
+  const free = release
   release = null
   open.value = false
   active.value = -1
   if (display.value === 'field') input.value?.blur()
+  if (free) nextTick(() => free())
 }
 // The results open toward the side of the screen with more room (a field near the right edge opens leftward).
 const dropSide = ref({ left: 0 })

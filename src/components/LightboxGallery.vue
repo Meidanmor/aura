@@ -104,6 +104,7 @@
 <script setup>
 import { ref, computed, watch, nextTick } from 'vue'
 import { matClose } from '@quasar/extras/material-icons'
+import { focusables } from 'src/utils/focus-trap.js'
 
 // ─── State ────────────────────────────────────────────────────────────────────
 const isOpen       = ref(false)
@@ -213,6 +214,21 @@ function onKeyDown(e) {
   if (e.key === 'Escape')     { e.preventDefault(); close() }
   if (e.key === 'ArrowUp')    { e.preventDefault(); adjustZoom(0.3) }
   if (e.key === 'ArrowDown')  { e.preventDefault(); adjustZoom(-0.3) }
+  if (e.key === 'Tab') keepTabInside(e)
+}
+
+// Tab stays inside the large photo while it's open: past the last button it goes back to the first
+// (NVDA retest 2026-12-21: Tab left the page for the browser's own toolbar).
+function keepTabInside(e) {
+  const root = rootRef.value
+  if (!root) return
+  const list = focusables(root)
+  const now = document.activeElement
+  if (!list.length) { e.preventDefault(); root.focus(); return }
+  const first = list[0]
+  const last = list[list.length - 1]
+  if (e.shiftKey && (now === first || now === root || !root.contains(now))) { e.preventDefault(); last.focus() }
+  else if (!e.shiftKey && (now === last || !root.contains(now))) { e.preventDefault(); first.focus() }
 }
 
 function adjustZoom(delta) {

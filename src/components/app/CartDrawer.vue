@@ -47,11 +47,11 @@
         <!-- A deal's gift: the store sets how many (it can be removed, not changed). -->
         <div v-if="item.deal?.gift" class="qty-wrap qty-wrap--fixed"><span class="q-mx-sm">× {{ item.quantity }}</span></div>
         <div v-else class="qty-wrap">
-          <q-btn size="xs" padding="xs" :flat="true" :icon="matRemove" :aria-label="t('Decrease quantity: {name}', { name: decodeEntities(item.name) })" @click="decrease(item.key)" :disable="item.quantity === 1" />
-          <span class="q-mx-sm" aria-live="polite">{{ item.quantity }}</span>
-          <q-btn size="xs" padding="xs" :flat="true" :icon="matAdd" :aria-label="t('Increase quantity: {name}', { name: decodeEntities(item.name) })" @click="increase(item)" />
+          <q-btn size="xs" padding="xs" :flat="true" :icon="matRemove" :aria-label="t('Decrease quantity: {name}', { name: lineName(item) })" @click="decrease(item.key)" :disable="item.quantity === 1" />
+          <span class="q-mx-sm">{{ item.quantity }}</span>
+          <q-btn size="xs" padding="xs" :flat="true" :icon="matAdd" :aria-label="t('Increase quantity: {name}', { name: lineName(item) })" @click="increase(item)" />
         </div>
-        <q-btn :outline="true" size="xs" padding="xs" :icon="matClose" :aria-label="t('Remove: {name}', { name: decodeEntities(item.name) })" data-cart-remove @click="remove(item.key, item.remote_key)" class="q-ml-sm" />
+        <q-btn :outline="true" size="xs" padding="xs" :icon="matClose" :aria-label="t('Remove: {name}', { name: lineName(item) })" data-cart-remove @click="remove(item.key, item.remote_key)" class="q-ml-sm" />
       </div>
     </div>
 
@@ -144,16 +144,32 @@ const $q = useQuasar();
 // then, so the layout doesn't close it). A click for a new tab leaves it open.
 const opened = (e) => { if (!(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) emit('toggle-cart') }
 // Wrap cart methods so template can call directly
-const increase = (item) => {
+// A line's name for its buttons: the product and its options ("Remove: Dukkah, 250 g bag"), so sizes of
+// one product don't sound the same (NVDA retest 2026-12-21).
+const lineName = (item) => [decodeEntities(item.name), ...(item.variation || []).map((v) => decodeEntities(String(optionLabel(v) ?? '')))]
+  .filter(Boolean).join(', ')
+// After − / +, screen readers hear "Quantity: N" (the number itself isn't a live region: it was read bare).
+const sayQty = async (key, before) => {
+  await nextTick()
+  const line = cart.state.items.find((i) => i.key === key)
+  if (line && line.quantity !== before) announce(t('Quantity: {n}', { n: line.quantity }))
+}
+const increase = async (item) => {
   if(item?.quantity_limits){
     if(item.quantity === item.quantity_limits.maximum){
       cart.notifyUser($q, 'negative', t('There are only {n} in stock', { n: 9 }))
       return;
     }
   }
-  cart.increase(item.id)
+  const before = item.quantity
+  await cart.increase(item.id)
+  sayQty(item.key, before)
 }
-const decrease = (id) => cart.decrease(id)
+const decrease = async (id) => {
+  const before = cart.state.items.find((i) => i.key === id)?.quantity
+  await cart.decrease(id)
+  sayQty(id, before)
+}
 // After removing a line, focus goes to the next line's Remove button (else the one before, else the
 // drawer's heading or the empty-cart text), so a keyboard or screen reader keeps its place.
 const scrollEl = ref(null)
