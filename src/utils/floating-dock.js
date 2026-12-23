@@ -94,9 +94,13 @@ function measure() {
   if (bar) lift.left = lift.right = bar
   for (const el of document.querySelectorAll(OBSTACLES)) {
     if (el.closest('[data-dock]')) continue
-    const r = el.getBoundingClientRect()
+    let r = el.getBoundingClientRect()
     const cs = getComputedStyle(el)
     if (!r.width || !r.height || cs.visibility === 'hidden' || cs.display === 'none') continue
+    // A fixed bar still sliding in (a transform) counts where it ends up, so the buttons move with it, not after it.
+    if (cs.position === 'fixed' && cs.transform !== 'none') {
+      r = { left: r.left, width: r.width, top: el.offsetTop, bottom: el.offsetTop + el.offsetHeight }
+    }
     if (r.bottom < window.innerHeight - 160) continue
     const up = window.innerHeight - r.top + 14
     if (r.width > window.innerWidth * 0.6) {

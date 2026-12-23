@@ -18,6 +18,7 @@ import { A11Y_HEAD_SCRIPT } from '../../src/utils/a11y-prefs.js'
 // The store's backend, read per request (one store per deployment; each request's demo in the demos build).
 import { backendUrl, proxySecret, fallbackName } from '../backend.js'
 import { iconHref } from '../icon-tag.js'
+import { businessLd, normBusiness } from '../../api/_business.js'
 
 /*
  * The language of each page being rendered (an extra language lives under
@@ -197,7 +198,12 @@ function structuredData(ssrContext, req) {
         out.push({ '@context': 'https://schema.org', '@type': 'WebSite', name: seo.site_name || seo.title, url: home })
         // logo: the store's own logo (Qwoo_Seo::brand_image), not the share picture (a wide photo isn't a logo).
         const logo = seo.logo || seo.og_image
-        out.push({ '@context': 'https://schema.org', '@type': 'Organization', name: seo.site_name || seo.title, url: home, ...(logo ? { logo } : {}) })
+        // The business (address, phone, opening hours and services while bookings are on: api/_business.js): from the
+        // store's answer, or the Openly Bookings server's (src-ssr/book/business.js). A store not updated yet: the name only.
+        const raw = seo.business || globalThis.__QWOO_BUSINESS || null
+        out.push(raw
+            ? businessLd(normBusiness(raw, { name: seo.site_name || seo.title, description: seo.description, url: home, logo: seo.logo || '' }))
+            : { '@context': 'https://schema.org', '@type': 'Organization', name: seo.site_name || seo.title, url: home, ...(logo ? { logo } : {}) })
     }
 
     const product = ssrContext.productData
@@ -213,13 +219,20 @@ function structuredData(ssrContext, req) {
         const zeroPrice = product.extensions?.qwoo?.zero_price
         // Nor does a sample product (the AI's prompt setup).
         const hasOffer = (!zeroPrice || zeroPrice.action === 'buy') && product.extensions?.qwoo?.sample !== true
+        // A service shown in the shop (booked here, not shipped): a Service given by the business, never "in stock".
+        const service = !!product.extensions?.qwoo_booking?.service_id
+        if (service) {
+            delete offers.availability
+            if (offers.offerCount === undefined) delete offers.offerCount
+        }
         out.push({
             '@context': 'https://schema.org',
-            '@type': 'Product',
+            '@type': service ? 'Service' : 'Product',
+            ...(service ? { provider: { '@type': 'LocalBusiness', name: seo.site_name || '', url: home } } : {}),
             name: plainText(product.name),
             description: seo.description || plainText(product.short_description || product.description).slice(0, 5000),
             image: (product.images || []).map((image) => image.src).filter(Boolean),
-            ...(product.sku ? { sku: product.sku } : {}),
+            ...(product.sku && !service ? { sku: product.sku } : {}),
             url,
             ...(hasOffer ? { offers } : {}),
             // Approved reviews' average, when the store shows reviews.
@@ -230,7 +243,8 @@ function structuredData(ssrContext, req) {
         const category = product.categories?.[0] || product.extensions?.qwoo?.default_category
         out.push(crumb([
             { name: seo.site_name || 'Home', url: home },
-            ...(category?.slug ? [{ name: plainText(category.name), url: `${origin}/product-category/${category.slug}` }] : []),
+            // "Uncategorized" says nothing: no step for it.
+            ...(category?.slug && category.slug !== 'uncategorized' ? [{ name: plainText(category.name), url: `${origin}/product-category/${category.slug}` }] : []),
             { name: plainText(product.name), url },
         ]))
     }
@@ -521,7 +535,8 @@ export default defineSsrMiddleware(({ app, resolve, render, /*folders*/ }) => {
                     attributeOptionsData: ssrContext.attributeOptionsData || null,
                     // window.__FILTER_COUNTS_DATA__: the Filters block's numbers (hidden empty choices).
                     filterCountsData: ssrContext.filterCountsData || null,
-                    seoData: ssrContext.seoData || null,
+                    // The business details are for the page's schema.org data only (structuredData): not sent again.
+                    seoData: ssrContext.seoData ? { ...ssrContext.seoData, business: undefined } : null,
                     blogData: ssrContext.blogData || null,
                     // window.__QWOO_SITE__: the languages and the store's name, as published.
                     qwooSite: clientSite(site),

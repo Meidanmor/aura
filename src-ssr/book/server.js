@@ -15,7 +15,8 @@
 import express from 'express'
 import compression from 'compression'
 import { createHash } from 'node:crypto'
-import { siteContentMiddleware, serveMedia } from './site-content.js'
+import { siteContentMiddleware, serveMedia, currentSite } from './site-content.js'
+import { bookBusiness, bookLlms } from './business.js'
 import { bkStore, tenantFor } from './tenant.js'
 import { bkFetch, hostOf } from './platform.js'
 import { langOf, sendPage } from './pages.js'
@@ -150,6 +151,31 @@ function hiddenMiddleware() {
   }
 }
 
+/**
+ * /llms.txt for AI tools (api/llms.js asks for /__llms on this address): the business's details, opening hours and
+ * services (business.js). Nothing for a business that isn't open yet or is kept out of search engines.
+ */
+function llmsRoute() {
+  return async (req, res) => {
+    const ctx = bkStore.getStore()
+    const t = ctx?.tenant
+    res.setHeader('Cache-Control', 'no-store')
+    if (!t || t.hidden || t.noindex) return res.status(404).type('text/plain').send('Not found.\n')
+    if (!ctx.site) ctx.site = await currentSite().catch(() => null)
+    if (!ctx.site) return res.status(503).type('text/plain').send('Please try again in a minute.\n')
+    res.type('text/markdown; charset=utf-8').status(200).send(await bookLlms(req))
+  }
+}
+
+/** The homepage: its business details for the page's schema.org data (opening hours, services, address). */
+function homeBusinessMiddleware() {
+  return async (req, res, next) => {
+    const ctx = bkStore.getStore()
+    if (ctx?.site && req.method === 'GET' && /^\/([a-z]{2}\/?)?$/.test(req.path)) ctx.business = await bookBusiness().catch(() => null)
+    next()
+  }
+}
+
 /** Pages need a published site: a business whose first version isn't there yet gets "Coming soon". */
 function siteReadyMiddleware() {
   return (req, res, next) => {
@@ -165,6 +191,7 @@ export const create = defineSsrCreate(({ folders }) => {
   if (process.env.PROD) app.use(compression())
 
   app.use(tenantMiddleware())
+  app.get('/__llms', llmsRoute())
   app.use('/api/bk', apiProxy())
   app.use('/__media', (req, res, next) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return next()
@@ -173,6 +200,7 @@ export const create = defineSsrCreate(({ folders }) => {
   app.use(hiddenMiddleware())
   app.use(siteContentMiddleware({ publicDir: folders?.public || '' }))
   app.use(siteReadyMiddleware())
+  app.use(homeBusinessMiddleware())
   return app
 })
 

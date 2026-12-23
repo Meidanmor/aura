@@ -31,3 +31,19 @@ if (source === 'store' || source === 'repo') {
   console.log('[content] The server serves the store\'s files: removed them from public/.')
 }
 fs.rmSync(MARKER, { force: true })
+
+/**
+ * On Vercel: put the build's hashed files (/assets/*.js, .css, fonts) in public/
+ * so Vercel serves them as plain files. Without this every /assets file went
+ * through the server function: a page's first load after a deploy, in a new
+ * region or after the CDN dropped it, started the server dozens of times
+ * (nhnails, 2026-12-22: 73% of calls and 82% of server CPU were these files).
+ * The names carry a hash, so vercel.json keeps them for a year.
+ */
+if (process.env.VERCEL) {
+  const from = path.resolve('dist/ssr/client/assets')
+  if (fs.existsSync(from)) {
+    fs.cpSync(from, path.resolve('public/assets'), { recursive: true })
+    console.log('[assets] Copied the build files to public/assets (served without the server).')
+  }
+}

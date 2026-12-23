@@ -28,6 +28,8 @@ const GLOBALS = {
   __QWOO_PRODUCT_START: () => null,
   __QWOO_WEBP: () => false,
   __QWOO_SUBS: () => false,
+  // The homepage's business details for its schema.org data (business.js; render.js structuredData).
+  __QWOO_BUSINESS: () => here()?.business || null,
 }
 for (const [name, get] of Object.entries(GLOBALS)) {
   // A setter that does nothing: code that still assigns one can't overwrite another request's value.

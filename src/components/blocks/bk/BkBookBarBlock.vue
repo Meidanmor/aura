@@ -12,7 +12,8 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { dockRefresh } from 'src/utils/floating-dock.js'
 import { useI18n, currentLocale } from 'src/i18n/index.js'
 import { useBkPage, goBook, waOf, telOf, whenText } from './useBkPage.js'
 
@@ -53,6 +54,9 @@ onMounted(() => {
   watcher.observe(form)
 })
 onBeforeUnmount(() => watcher?.disconnect())
+// The floating buttons sit above the bar: they go down and up with it at once, not when the scrolling stops
+// (owner video, 2026-12-22: they hung in mid-air while the bar was away).
+watch(away, () => nextTick(dockRefresh))
 </script>
 
 <style>
