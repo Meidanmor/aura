@@ -50,6 +50,48 @@ export function whenNear(el, fn, margin = '600px 0px') {
   return () => io.disconnect()
 }
 
+/**
+ * A model with a still picture waits for the visitor's first move (a touch, a scroll, the mouse, a key): until then the
+ * picture shows the same thing, and the viewer (a big script, then the drawing itself) kept phones busy for seconds while
+ * the page was still opening (PageSpeed 41 on the first 3D page, 2026-12-24). `own`: it moves by itself, so it starts
+ * alone after a while too. The model's file is fetched quietly meanwhile, so it is there when it is wanted.
+ */
+export function whenWanted(fn, { poster = false, own = false, src = '' } = {}) {
+  if (!poster || navigator.userActivation?.hasBeenActive || window.scrollY > 0) { fn(); return () => {} }
+  const on = ['scroll', 'pointerdown', 'pointermove', 'touchstart', 'wheel', 'keydown']
+  let timer = 0
+  let quiet = 0
+  const stop = () => {
+    for (const e of on) window.removeEventListener(e, go, true)
+    window.removeEventListener('load', later)
+    clearTimeout(timer)
+    clearTimeout(quiet)
+  }
+  function go() { stop(); fn() }
+  function later() {
+    if (src && !navigator.connection?.saveData) quiet = setTimeout(() => { fetch(sameOrigin(src), { priority: 'low' }).then((r) => r.blob()).catch(() => {}) }, 1500)
+    if (own) timer = setTimeout(go, 8000)
+  }
+  for (const e of on) window.addEventListener(e, go, { passive: true, capture: true })
+  if (document.readyState === 'complete') later()
+  else window.addEventListener('load', later, { once: true })
+  return stop
+}
+
+/**
+ * Phones draw a model that the scroll moves at 1.5 times the CSS size, not at the screen's own 3 times: a quarter of the
+ * pixels, or it can't keep up with the finger. The element is made smaller and scaled back up (model-viewer has no setting).
+ */
+export function easeSharpness(mv, on) {
+  const k = on ? Math.min(1, 1.5 / (window.devicePixelRatio || 1)) : 1
+  mv.style.width = mv.style.height = k < 1 ? `${(k * 100).toFixed(2)}%` : ''
+  mv.style.transform = k < 1 ? `scale(${(1 / k).toFixed(4)})` : ''
+  mv.style.transformOrigin = k < 1 ? '0 0' : ''
+  // From the left on Hebrew pages too: a narrower box would start at the right edge there.
+  mv.style.position = k < 1 ? 'absolute' : ''
+  mv.style.left = mv.style.top = k < 1 ? '0' : ''
+}
+
 const n = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d)
 
 /** A saved angle (model_view: theta / phi radians, radius metres, target, fov degrees), or null. */

@@ -47,6 +47,9 @@ export const LAZY_SIZES = '(max-width: 767px) 100vw, 50vw'
 /** A hero slide (as wide as the screen): its first picture's sizes, in the <img> and its <head> preload alike. */
 export const HERO_SIZES = '100vw'
 
+/** A 3D model's still picture: as wide as a phone, as tall as a bigger screen (Model3dBlock.vue, priority-image.js). */
+export const POSTER_SIZES = '(max-width: 767px) 100vw, 100vh'
+
 export const AUTO_SIZES = `auto, ${LAZY_SIZES}`
 
 /** width / height from a WordPress file name in a srcset ("…-600x327.jpg 600w"), else 0. */

@@ -10,7 +10,10 @@
       <!-- Spinning the model must not pull in a drawer (MainLayout listens for swipes on window), as AppCarousel. -->
       <div ref="viewEl" class="m3d-view" :class="`m3d-lt-${lightNow}`" @pointerdown.stop>
         <!-- The still picture: the server's HTML, the right size from the start; the model takes its place once drawn. -->
-        <img v-if="poster" class="m3d-poster" :src="poster" alt="" aria-hidden="true" loading="lazy" decoding="async" draggable="false" />
+        <picture v-if="poster" class="pic">
+          <source v-if="posterWebp" type="image/webp" :srcset="posterWebp" :sizes="/\s\d+w/.test(posterWebp) ? POSTER_SIZES : undefined" />
+          <img class="m3d-poster" :src="poster" :srcset="posterSet" :sizes="posterSet ? POSTER_SIZES : undefined" alt="" aria-hidden="true" :loading="first ? 'eager' : 'lazy'" :fetchpriority="first ? 'high' : undefined" decoding="async" draggable="false" />
+        </picture>
         <div v-if="!src && editor" class="m3d-empty">{{ emptyNote }}</div>
       </div>
       <svg class="m3d-line" aria-hidden="true" focusable="false"><line ref="lineEl" x1="0" y1="0" x2="0" y2="0" /></svg>
@@ -44,8 +47,10 @@ import { resolveGlobalColor } from 'src/utils/resolve-global-color.js'
 import { textStyle, tsKeys } from 'src/utils/text-style.js'
 import { isEditorMode, isEditorMessage, getTrustedAdminOrigin } from 'src/utils/config-loader.js'
 import { redrawScroll, watchScroll } from 'src/utils/scroll-scene.js'
+import { srcsetOf, POSTER_SIZES } from 'src/utils/responsive-image.js'
+import { webpSrcsetOf } from 'src/utils/webp.js'
 import {
-  loadModelViewer, reflectOf, whenNear, createModelViewer, sameOrigin, viewOf, spotOf, viewAtSpot, mixViews, setView, readView, setLight, ZOOM,
+  loadModelViewer, reflectOf, whenNear, whenWanted, easeSharpness, createModelViewer, sameOrigin, viewOf, spotOf, viewAtSpot, mixViews, setView, readView, setLight, ZOOM,
 } from 'src/utils/model-viewer.js'
 
 /**
@@ -72,6 +77,12 @@ const productModel = computed(() => {
 const urlOf = (v) => (typeof v === 'string' ? v : v && typeof v === 'object' ? String(v.url || '') : '')
 const src = computed(() => (d.value.source === 'file' ? urlOf(d.value.model_file) : urlOf(productModel.value)))
 const poster = computed(() => urlOf(d.value.poster) || (d.value.source === 'file' ? '' : urlOf(productModel.value?.poster)))
+// Its smaller sizes and WebP copies; the page's first picture when the block opens the page (src/utils/priority-image.js).
+const posterPayload = computed(() => { const v = d.value.poster; return urlOf(v) && typeof v === 'object' ? v : null })
+const posterSet = computed(() => srcsetOf(posterPayload.value))
+const posterWebp = computed(() => webpSrcsetOf(posterPayload.value))
+const priority = inject('sbPriority', null)
+const first = computed(() => !!props.blockId && !!priority?.value?.blocks?.has(props.blockId))
 const LOOKS = ['arrow', 'card', 'big', 'steps', 'caption']
 const look = computed(() => (LOOKS.includes(d.value.text_look) ? d.value.text_look : 'arrow'))
 // Turn and look shows one point's text at a time: the arrow, or else a card.
@@ -109,6 +120,15 @@ const vars = computed(() => {
   if (r) out['--m3-r'] = r
   // Travelling: the canvas is only as wide as the model can need (a screen-wide one cost most of every frame).
   if (mode.value === 'travel') out['--m3-cw'] = `${Math.round(118 * Math.max(1, ...angles.value.map((a) => a.size)))}svh`
+  // Where the first angle stands, before any script runs (the same numbers as standAt below).
+  if (mode.value === 'travel') {
+    const a = angles.value[0]
+    const mid = a.side === 'center'
+    out['--m3-x0'] = mid ? '0' : a.side === 'start' ? '-21' : '21'
+    out['--m3-y0'] = `${-a.raise}%`
+    out['--m3-y0m'] = `${-a.raise - (mid ? 9 : 17)}%`
+    out['--m3-k0m'] = String(a.size * (mid ? 0.9 : 0.74))
+  }
   out['--m3-len'] = String(1 + Math.max(0, angles.value.length - 1) * (PACE[d.value.pace] || PACE.normal))
   return out
 })
@@ -137,7 +157,8 @@ let mv = null
 let baseView = null
 let gone = false
 const stops = []
-const reduced = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+let calm = null
+const reduced = () => { calm = calm || window.matchMedia?.('(prefers-reduced-motion: reduce)') || { matches: false }; return calm.matches }
 const phone = () => window.innerWidth < 768
 
 /* ---------------- the model ---------------- */
@@ -153,11 +174,12 @@ async function start() {
     autoRotate: mode.value === 'turn' && !!d.value.auto_rotate && !reduced(),
     ar: !!d.value.ar,
     arLabel: t('See it in your room'),
-    decay: moves.value ? '160' : '90',
+    // Phones: with the finger, no glide (it looked like lag, and it drew the model on after the scroll had stopped).
+    decay: moves.value ? (phone() ? '1' : '140') : '90',
     scrub: scrub.value,
   })
   // A story is turned by the scroll: in the Store builder the owner may turn it, but the wheel keeps scrolling.
-  if (moves.value) mv.setAttribute('disable-zoom', '')
+  if (moves.value) { mv.setAttribute('disable-zoom', ''); easeSharpness(mv, phone() && !editor.value) }
   mv.addEventListener('load', onLoad)
   mv.addEventListener('camera-change', onCamera)
   setLight(mv, lightNow.value, d.value.shadow !== false)
@@ -167,7 +189,7 @@ function onLoad() {
   if (!mv) return
   ready.value = true
   baseView = readView(mv)
-  buildBounds()
+  if (needBounds()) buildBounds()
   // The movement only applies once it has started: start it and hold it; the scroll sets its time.
   if (scrub.value) { mv.removeAttribute('autoplay'); mv.play?.(); mv.pause?.() }
   if (moves.value) { lastF = -1; update() } else { followOption(); if (openPoint.value >= 0) turnToPoint(openPoint.value) }
@@ -206,6 +228,8 @@ function buildHotspots() {
     mv.appendChild(b)
   }
 }
+// Only for what uses them (the arrow look, the reflection): each one is placed again on every frame.
+const needBounds = () => mode.value !== 'travel' || !!d.value.reflection
 /** Eight hidden points on the corners of the model's box: where the model is on the screen, so the arrow's text sits beside it. */
 function buildBounds() {
   if (!mv) return
@@ -301,12 +325,12 @@ function standAt(a) {
 function moveStand(x, y) {
   stand.tx = x
   stand.ty = y
-  if (!stand.at) { stand.x = x; stand.y = y; stand.at = performance.now(); drawStand(); return }
+  if (!stand.at || phone()) { stand.x = x; stand.y = y; stand.at = performance.now(); drawStand(); return }
   if (!stand.raf) { stand.at = performance.now(); stand.raf = requestAnimationFrame(stepStand) }
 }
 function stepStand(now) {
   stand.raf = 0
-  const k = reduced() ? 1 : 1 - Math.exp(-Math.max(1, now - stand.at) / 130)
+  const k = reduced() ? 1 : 1 - Math.exp(-Math.max(1, now - stand.at) / 120)
   stand.at = now
   stand.x += (stand.tx - stand.x) * k
   stand.y += (stand.ty - stand.y) * k
@@ -340,7 +364,8 @@ function reflect() {
   const mid = mv.queryHotspot('hotspot-bbf')?.canvasPosition.y
   const th = mv.getCameraOrbit().theta
   if (mid) low = mid + ((low - mid) * 0.72) / (Math.abs(Math.cos(th)) + Math.abs(Math.sin(th)))
-  const y = Math.round(Math.min(H, low))
+  // The points are measured in the element's own size, which phones draw smaller (easeSharpness).
+  const y = Math.round(Math.min(H, (low * H) / (mv.offsetHeight || H)))
   if (!y || Math.abs(y - reflectAt) < 3) return
   reflectAt = y
   viewEl.value.style.webkitBoxReflect = reflectOf(y, H)
@@ -367,6 +392,7 @@ function followOption() {
 watch(chosenNames, followOption)
 
 function measure() {
+  if (mv && moves.value) easeSharpness(mv, phone() && !editor.value)
   if (mode.value === 'travel') { header = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--qwoo-header-stuck')) || 0; measureTravel() }
   header = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--qwoo-header-stuck')) || 0
   lastF = -1
@@ -401,26 +427,29 @@ function update() {
   if (Math.abs(f - lastF) < 0.0005 && !(scrub.value && n < 2)) return
   lastF = f
   setActive(Math.min(n - 1, Math.round(f)))
-  if (!mv || !ready.value) return
-  if (scrub.value && mv.duration > 0) mv.currentTime = Math.min(mv.duration - 0.001, prog * mv.duration)
+  const live = !!mv && ready.value
+  // Until the model is there its still picture takes the same way.
+  if (!live && !travel) return
+  if (live && scrub.value && mv.duration > 0) mv.currentTime = Math.min(mv.duration - 0.001, prog * mv.duration)
   const i = Math.min(n - 1, Math.floor(f))
   // Each angle rests a moment before the camera moves on.
   let k = Math.min(1, Math.max(0, (f - i - 0.18) / 0.64))
   k = reduced() ? Math.round(f - i) : k * k * (3 - 2 * k)
+  const A = angles.value[i]
+  const B = angles.value[Math.min(n - 1, i + 1)]
+  const sa = travel ? standAt(A) : null
+  const sb = travel ? standAt(B) : null
+  if (travel) moveStand(sa.x + (sb.x - sa.x) * k, sa.y + (sb.y - sa.y) * k)
+  if (!live) return
   const a = viewAt(i)
   const b = viewAt(Math.min(n - 1, i + 1))
   if (!a || !b) return
   if (!travel) { setView(mv, mixViews(a, b, k)); return }
-  const A = angles.value[i]
-  const B = angles.value[Math.min(n - 1, i + 1)]
-  const sa = standAt(A)
-  const sb = standAt(B)
   const v = mixViews(a, b, k)
   // Size is a wider or narrower lens, so the model stays sharp.
   v.fov = Math.min(60, v.fov / ((A.size * sa.z) * (1 - k) + (B.size * sb.z) * k))
   if (d.value.lean !== false) { v.theta -= lean.x * 0.3; v.phi -= lean.y * 0.12 }
   setView(mv, v)
-  moveStand(sa.x + (sb.x - sa.x) * k, sa.y + (sb.y - sa.y) * k)
 }
 let lightApplied = false
 function setActive(i) {
@@ -501,7 +530,14 @@ function placeSoon(fresh = false) {
     place(f)
   })
 }
-function onCamera() { placeSoon(false); reflect() }
+let reflectRaf = 0
+function onCamera() {
+  if (mode.value !== 'travel') placeSoon(false)
+  if (!d.value.reflection) return
+  // The points move with the drawing, a frame after the camera: once more then (without a glide this is the last event).
+  reflect()
+  if (!reflectRaf) reflectRaf = requestAnimationFrame(() => { reflectRaf = requestAnimationFrame(() => { reflectRaf = 0; if (!gone) reflect() }) })
+}
 
 function hideLine() {
   if (lineEl.value) lineEl.value.style.opacity = '0'
@@ -624,7 +660,11 @@ function onEditorMessage(e) {
 onMounted(() => {
   editor.value = isEditorMode()
   if (!rootEl.value) return
-  stops.push(whenNear(rootEl.value, start))
+  stops.push(whenNear(rootEl.value, () => {
+    if (gone || !src.value) return
+    if (editor.value) { start(); return }
+    stops.push(whenWanted(start, { poster: !!poster.value, own: !scrub.value, src: src.value }))
+  }))
   if (moves.value) stops.push(watchScroll(rootEl.value, { update, measure }))
   if (mode.value === 'travel') {
     measureTravel()
@@ -682,6 +722,7 @@ onBeforeUnmount(() => {
   for (const stop of stops) stop()
   cancelAnimationFrame(placeFrame)
   cancelAnimationFrame(stand.raf)
+  cancelAnimationFrame(reflectRaf)
   mv?.remove()
   mv = null
 })
@@ -716,10 +757,15 @@ onBeforeUnmount(() => {
 .m3d--travel.m3d--edit .m3d-view { pointer-events: auto; }
 .m3d--travel { height: 100%; max-width: none; }
 .m3d--travel .m3d-stage { position: sticky; top: var(--qwoo-header-stuck, 0px); height: calc(100svh - var(--qwoo-header-stuck, 0px)); overflow: clip; border-radius: 0; }
-.m3d--travel .m3d-view { inset-inline: max(0px, calc((100% - var(--m3-cw, 118svh)) / 2)); will-change: transform; transition: none; }
+.m3d--travel .m3d-view { inset-inline: max(0px, calc((100% - var(--m3-cw, 118svh)) / 2)); will-change: transform; transition: none; transform: translate3d(calc(var(--m3-x0, 0) * var(--m3-flip, 1) * 1vw), var(--m3-y0, 0%), 0); }
+:is([dir="rtl"], .q-body--rtl) .m3d--travel { --m3-flip: -1; }
 .m3d--travel .m3d-line, .m3d--travel .m3d-texts { display: none; }
 
 @media (max-width: 767px) {
+  .m3d--travel .m3d-view { transform: translate3d(0, var(--m3-y0m, 0%), 0); }
+  .m3d--travel .m3d-poster { transform: scale(var(--m3-k0m, 1)); }
+  /* The look's own filter is one more pass over the whole picture on every frame. */
+  :is(.m3d--travel, .m3d--story) .m3d-lt-studio model-viewer { filter: none; }
   /* Every stop after the first: its words wait under the model while the stop goes by. */
   .sb-inner:has(> .sb-block > .m3d--travel:not(.m3d-ly-front)) > .sb-block--section ~ .sb-block--section > .sb-container > .sb-inner:has(> .sb-block:only-child) { justify-content: flex-start !important; padding-top: 10svh; }
   .sb-inner:has(> .sb-block > .m3d--travel:not(.m3d-ly-front)) > .sb-block--section ~ .sb-block--section > .sb-container > .sb-inner > .sb-block:only-child { position: sticky; top: 63svh; }

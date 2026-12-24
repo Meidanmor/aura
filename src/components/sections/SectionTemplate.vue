@@ -19,9 +19,10 @@
       :is="nested ? 'div' : 'section'"
       v-section-move="moveKind === 'grow' ? 'grow' : ''"
       :id="nested ? undefined : container.anchorId"
+      ref="boxEl"
       v-bg-depth="bgDepth"
       class="sb-container"
-      :class="[nested ? 'sb-nested' : 'sb-section', container.outerClasses, nested ? null : container.stickyClasses, scenePin ? 'sb-scene-pin' : null, unwrapped ? 'sb-under-pin' : null, firstIn ? 'sb-first-in' : null]"
+      :class="[nested ? 'sb-nested' : 'sb-section', container.outerClasses, nested ? null : container.stickyClasses, scenePin ? 'sb-scene-pin' : null, unwrapped ? 'sb-under-pin' : null, firstIn ? 'sb-first-in' : null, bgWaits && style.bg_type === 'image' ? 'sb-bg-wait' : null]"
       :style="outerStyle"
       v-entrance="nested || scenePin ? '' : entranceOf(data.style)"
       :data-section-id="data.id"
@@ -89,7 +90,7 @@
  *
  * To add a block type: register its component in block-registry.js.
  */
-import { computed, inject, onMounted, provide } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, provide, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { vEntrance } from 'src/utils/entrance.js'
 import { installTilt, vBgDepth, vScene, vSectionMove } from 'src/utils/scroll-scene.js'
@@ -99,6 +100,7 @@ import ProductTags from './ProductTags.vue'
 import { buildContainerStyle, buildBlockWrapperStyle, entranceOf } from 'src/composables/useSectionStyle.js'
 import { blockComponents } from './block-registry.js'
 import { blockOffNow } from 'src/utils/shop-mode.js'
+import { whenNear } from 'src/utils/model-viewer.js'
 
 defineOptions({ name: 'SectionTemplate' })
 
@@ -120,6 +122,18 @@ const layoutActions = inject('layoutActions', null)
 const firstSection = inject('sbFirstSection', null)
 const firstIn = computed(() => !props.nested && !props.scenePin && firstSection?.value != null
     && firstSection.value === props.data.id && !!entranceOf(props.data.style))
+
+/* ---------- Background pictures of sections further down (SectionRenderer sbLateSections) ---------- */
+const boxEl = ref(null)
+const lateIds = inject('sbLateSections', null)
+const bgWaits = props.nested ? inject('sbBgWaits', ref(false)) : ref(!!lateIds?.value?.has(props.data.id))
+if (!props.nested) provide('sbBgWaits', bgWaits)
+let stopWait = null
+onMounted(() => {
+  // The section itself waits for the screen, and everything inside it with it (the cards of a sideways row are cut off by it).
+  if (!props.nested && bgWaits.value && boxEl.value) stopWait = whenNear(boxEl.value, () => { bgWaits.value = false }, '1200px 0px')
+})
+onBeforeUnmount(() => stopWait?.())
 
 /* ---------- Scroll scenes (Layout → When scrolling; src/utils/scroll-scene.js) ---------- */
 const SCENE_MODES = new Set(['sideways', 'story'])

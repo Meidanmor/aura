@@ -1,5 +1,5 @@
 import { bgImageUrls } from 'src/composables/useSectionStyle.js'
-import { srcsetOf, blockImageSizes, HERO_SIZES } from 'src/utils/responsive-image.js'
+import { srcsetOf, blockImageSizes, HERO_SIZES, POSTER_SIZES } from 'src/utils/responsive-image.js'
 import { webpSrcsetOf, webpUrl } from 'src/utils/webp.js'
 
 /**
@@ -92,6 +92,10 @@ function pickIn(node, device) {
         }
         break
       }
+      case 'model_3d':
+        // The model's still picture (Model3dBlock.vue draws the same); a product's own one comes with the product.
+        if (urlOf(d.poster)) return { kind: 'img', block: b.id, url: urlOf(d.poster), image: typeof d.poster === 'object' ? d.poster : null, sizes: POSTER_SIZES }
+        break
       case 'product_grid':
       case 'featured_products':
         return { kind: 'products', block: b.id }

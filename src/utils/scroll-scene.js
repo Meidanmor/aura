@@ -581,6 +581,8 @@ export function lightUp(el, off = false) {
   const words = [...el.querySelectorAll('.sb-w')]
   if (!words.length) return
   const last = new Array(words.length).fill(-1)
+  // Phones: light only. A soft edge on every changing word is painted again on every frame.
+  const soft = window.innerWidth >= 768
   const update = () => {
     const r = el.getBoundingClientRect()
     const vh = window.innerHeight
@@ -595,7 +597,7 @@ export function lightUp(el, off = false) {
       if (k === last[i]) continue
       last[i] = k
       words[i].style.opacity = k >= 1 ? '' : (0.14 + 0.86 * k).toFixed(3)
-      words[i].style.filter = k >= 1 || k <= 0 ? '' : `blur(${(5 * (1 - k)).toFixed(1)}px)`
+      if (soft) words[i].style.filter = k >= 1 || k <= 0 ? '' : `blur(${(5 * (1 - k)).toFixed(1)}px)`
     }
   }
   const stop = watchScroll(el, { update })

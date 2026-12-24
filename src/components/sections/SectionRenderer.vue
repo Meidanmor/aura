@@ -42,6 +42,17 @@ const firstId = computed(() => {
 })
 provide('sbFirstSection', firstId)
 
+// Sections further down the page get their background pictures as they come near the screen (SectionTemplate .sb-bg-wait):
+// a CSS background is fetched at once otherwise, however far down it is. Not for the first two (the second one too when the
+// first is many screens tall: a scroll scene, a travelling 3D model), nor pages built around slots.
+const isTall = (s) => ['sideways', 'story'].includes(s?.style?.scene_mode) || (s?.blocks || []).some((b) => b?.type === 'model_3d' && b.enabled !== false && ['story', 'travel'].includes(b.data?.mode))
+const lateIds = computed(() => {
+  if (NO_FIRST.has(props.page) || props.location != null) return null
+  const list = (props.sections || []).filter((s) => s && s.enabled !== false)
+  return new Set(list.slice(isTall(list[0]) ? 1 : 2).map((s) => s.id))
+})
+provide('sbLateSections', lateIds)
+
 // The server preloads it from the page's <head> (render.js), and the header
 // logo stops competing with it.
 if (process.env.SERVER && priority.value?.any) {

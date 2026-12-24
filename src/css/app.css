@@ -1528,6 +1528,9 @@ html.qa-editor .sb-aud-customers { outline: 1px dashed rgba(127, 127, 127, .6); 
     .sb-scene-line, .sb-scene-dots { display: none; }
 }
 
+/* A section further down: its picture is fetched as it comes near the screen (SectionTemplate bgWaits). */
+.sb-bg-wait, .sb-bg-wait::after { background-image: none !important; }
+
 /* --- Moving backgrounds: a scene's "Background while scrolling", any section's depth and slow zoom.
    The picture moves to its own layer (like the hover zoom), so only it moves, under the overlay. --- */
 :is(.sc-bgm > .sb-scene-pin, .sb-bg-depth, .sb-bg-zoom-in, .sb-bg-zoom-out).sb-has-bg-img { background-image: none !important; isolation: isolate; overflow: clip; }
