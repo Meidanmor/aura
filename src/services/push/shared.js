@@ -1,4 +1,6 @@
 // shared
+import { siteEnv } from 'src/utils/site-env.js'
+
 function generateUUID() {
     return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
         const r = Math.random() * 16 | 0
@@ -63,7 +65,7 @@ export function getPushConfig() {
             .catch(() => null)
             .then((cfg) => ({
                 // push false: the Free plan, no push at all (not even the build's key).
-                key: cfg?.push === false ? '' : (cfg?.key || import.meta.env.VITE_VAPID_APP_PUBLIC_KEY || ''),
+                key: cfg?.push === false ? '' : (cfg?.key || siteEnv('push', import.meta.env.VITE_VAPID_APP_PUBLIC_KEY)),
                 ask: cfg?.ask || { when: 'views', views: 3, seconds: 20, texts: null },
                 notifyMe: !!cfg?.notify_me,
                 // The sold-out form (BackInStockForm): shown at all, and whether push can be offered.
@@ -266,4 +268,4 @@ export async function requestBackInStock(productId) {
         localStorage.setItem(WANTS_KEY, JSON.stringify([...list, Number(productId)].slice(-50)))
     } catch { /* private mode */ }
     return true
-}
+}

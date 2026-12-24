@@ -24,6 +24,10 @@ const SERVER_SWAPS = [
 
 export const demosSwapEsbuild = (root) => swapEsbuild(root, SERVER_SWAPS, 'openly-demos-swap')
 
+/** One build for every store (src-ssr/shared-build.js): only the built-in store colours go. */
+export const isShared = () => process.env.QWOO_SHARED === '1' && !process.env.QWOO_APP
+export const sharedSwapEsbuild = (root) => swapEsbuild(root, SERVER_SWAPS.slice(2), 'openly-shared-swap')
+
 /**
  * After a build of the demos or the booking app ON VERCEL: the sample store's files leave public/.
  *

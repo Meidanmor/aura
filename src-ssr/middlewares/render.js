@@ -16,7 +16,7 @@ import { brandFontPreloads, brandFontsCss } from '../../src/utils/brand-fonts.js
 import { contentSecurityPolicy, pageCode } from '../custom-code.js'
 import { A11Y_HEAD_SCRIPT } from '../../src/utils/a11y-prefs.js'
 // The store's backend, read per request (one store per deployment; each request's demo in the demos build).
-import { backendUrl, proxySecret, fallbackName } from '../backend.js'
+import { PER_REQUEST, backendUrl, proxySecret, fallbackName } from '../backend.js'
 import { iconHref } from '../icon-tag.js'
 import { businessLd, normBusiness } from '../../api/_business.js'
 
@@ -105,6 +105,13 @@ const backendOrigin = () => {
     if (!backendOrigins.has(backend)) backendOrigins.set(backend, originOfUrl(backend))
     return backendOrigins.get(backend)
 }
+/** The store's public settings, sent with each page (src/utils/site-env.js): one build can serve every store. */
+globalThis.__QWOO_ENV = {
+    google: process.env.VITE_GOOGLE_WEB_CLIENT_ID || '',
+    push: process.env.VITE_VAPID_APP_PUBLIC_KEY || '',
+    stripe: process.env.VITE_STRIPE_PUBLISHABLE_KEY || '',
+}
+const pageEnv = () => ({ ...globalThis.__QWOO_ENV, backend: PER_REQUEST ? '' : backendOrigin(), editor: EDITOR_ORIGIN })
 const editorOrigins = () => [backendOrigin(), EDITOR_ORIGIN].filter(Boolean)
 
 // A template's demo store (Vercel env QWOO_GALLERY=1, platform 0.197.0): the owner dashboard (QWOO_EDITOR_ORIGIN,
@@ -488,6 +495,11 @@ export default defineSsrMiddleware(({ app, resolve, render, /*folders*/ }) => {
         const pageLang = langFromPath(req.path || req.url)
         // A shopper's own pages are never kept by a browser or a shared cache.
         if (PERSONAL_PAGE_RE.test(stripLang(req.path || '/'))) res.setHeader('Cache-Control', 'private, no-store')
+        // Drawn from the backup (the store can't be reached right now): never kept.
+        if (site?.backup) {
+            res.setHeader('Cache-Control', 'no-store')
+            res.setHeader('Vercel-CDN-Cache-Control', 'no-store')
+        }
 
         const ua = String(req.headers['user-agent'] || '').slice(0, 512)
         langStore.run({ lang: pageLang, ua, ip: clientIp(req), origin: originOf(req) }, () => render(ssrContext))
@@ -540,6 +552,8 @@ export default defineSsrMiddleware(({ app, resolve, render, /*folders*/ }) => {
                     blogData: ssrContext.blogData || null,
                     // window.__QWOO_SITE__: the languages and the store's name, as published.
                     qwooSite: clientSite(site),
+                    // window.__QWOO_ENV__ (src/utils/site-env.js).
+                    qwooEnv: pageEnv(),
                     // window.__QWOO_CODE__: the snippets this browser may run, and the consent banner.
                     qwooCode: code?.state || null
                 }
@@ -638,6 +652,8 @@ export default defineSsrMiddleware(({ app, resolve, render, /*folders*/ }) => {
                 if (bodyEnd >= 0) output = output.slice(0, bodyEnd) + bodyBottom + (code?.bodyEnd || '') + output.slice(bodyEnd)
                 if (code?.bodyStart) output = output.replace(/<body\b[^>]*>/, (tag) => tag + code.bodyStart)
                 output = output.replace('</head>', () => `${criticalHeadExtra}</head>`)
+                // The store's SEO texts couldn't be read: its name, not the bare address, in the browser's tab.
+                if (site?.backup && !/<title\b[^>]*>\s*[^<\s]/i.test(output)) output = output.replace(/<title\b[^>]*>\s*<\/title>/gi, '').replace('</head>', () => `<title>${attr(appTitle(site))}</title></head>`)
                 if (imagePreloads) output = output.replace(/<head\b[^>]*>/, (tag) => tag + imagePreloads)
 
                 res.send(output)

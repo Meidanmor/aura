@@ -1,4 +1,5 @@
 import { ref, nextTick } from 'vue'
+import { siteEnv } from 'src/utils/site-env.js'
 
 // By default the soft-ask shows on the 3rd page view within this browser session
 // (initial load counts as view #1). The store's settings can change when (see below).
@@ -11,7 +12,7 @@ export const showNotificationSoftAsk = ref(false)
 
 // Whether the store can send notifications (it has a push key; the store's answer, else the build's),
 // and the owner's texts for the ask (null: the built-in ones). Set by MainLayout from getPushConfig().
-export const pushKeyReady = ref(!!import.meta.env.VITE_VAPID_APP_PUBLIC_KEY)
+export const pushKeyReady = ref(!!siteEnv('push', import.meta.env.VITE_VAPID_APP_PUBLIC_KEY))
 export const softAskTexts = ref(null)
 
 let initialized = false

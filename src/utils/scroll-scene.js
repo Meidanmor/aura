@@ -567,6 +567,110 @@ export function watchScroll(el, { update, measure } = {}) {
   }
 }
 
+/**
+ * "Words light up as you scroll" (entrance animation light_up, 2026-12-23): each word goes from faint and soft to clear as
+ * the text crosses the screen, and back. Follows the visitor's own scroll and never holds the page. Texts keep their
+ * place and are always readable by screen readers (only opacity / blur change). `off` puts the text back.
+ */
+export function lightUp(el, off = false) {
+  if (typeof window === 'undefined' || !el) return
+  el.__scLight?.()
+  delete el.__scLight
+  if (off || reduced()) return
+  splitWords(el)
+  const words = [...el.querySelectorAll('.sb-w')]
+  if (!words.length) return
+  const last = new Array(words.length).fill(-1)
+  const update = () => {
+    const r = el.getBoundingClientRect()
+    const vh = window.innerHeight
+    // Starts when its top is 88% down the screen, all lit when its bottom is 56% down (long texts: a little more scroll).
+    const from = vh * 0.88
+    const p = clamp((from - r.top) / (r.height + vh * 0.32))
+    const reach = 5 // words that are changing at the same time
+    const head = p * (words.length + reach)
+    for (let i = 0; i < words.length; i++) {
+      const k = clamp((head - i) / reach)
+      if (Math.abs(k - last[i]) < 0.02 && k !== 0 && k !== 1) continue
+      if (k === last[i]) continue
+      last[i] = k
+      words[i].style.opacity = k >= 1 ? '' : (0.14 + 0.86 * k).toFixed(3)
+      words[i].style.filter = k >= 1 || k <= 0 ? '' : `blur(${(5 * (1 - k)).toFixed(1)}px)`
+    }
+  }
+  const stop = watchScroll(el, { update })
+  el.__scLight = () => { stop(); for (const w of words) { w.style.opacity = ''; w.style.filter = '' } }
+}
+/** Words of a text block in their own spans (a heading's come from the server already: HeadingBlock.vue). */
+function splitWords(el) {
+  if (el.querySelector('.sb-w')) return
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.nodeValue.trim() && !n.parentElement.closest('button, svg, style, script, .q-btn') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT) })
+  const nodes = []
+  while (walker.nextNode() && nodes.length < 60) nodes.push(walker.currentNode)
+  for (const n of nodes) {
+    const f = document.createDocumentFragment()
+    for (const part of n.nodeValue.split(/(\s+)/)) {
+      if (!part) continue
+      if (/^\s+$/.test(part)) { f.append(part); continue }
+      const s = document.createElement('span')
+      s.className = 'sb-w'
+      s.textContent = part
+      f.append(s)
+    }
+    n.replaceWith(f)
+  }
+}
+
+/**
+ * Section effects that don't hold the page (Layout → When scrolling, 2026-12-23):
+ *  grow   "Opens to the full screen": comes in as a rounded card and grows to the edges by the time it reaches the header.
+ *  under  "The next section slides over it": CSS sticky does it (app.css .sb-under); here only how far up a section taller than
+ *         the screen has to be before it stays, and the shade that falls on it as it's covered.
+ */
+export const vSectionMove = {
+  mounted(el, binding) {
+    el.__scMove = sectionMove(el, binding.value)
+  },
+  updated(el, binding) {
+    if (binding.value === binding.oldValue) return
+    el.__scMove?.()
+    el.__scMove = sectionMove(el, binding.value)
+  },
+  unmounted(el) { el.__scMove?.() },
+}
+function sectionMove(el, kind) {
+  if (!['grow', 'under'].includes(kind) || typeof window === 'undefined') return () => {}
+  const target = kind === 'under' ? el.firstElementChild : el
+  if (!target) return () => {}
+  let header = 0
+  let h = 0
+  const clean = () => { target.style.clipPath = ''; target.style.removeProperty('--un-top'); target.style.removeProperty('--un-dim') }
+  const measure = () => {
+    header = headerOffset()
+    h = target.offsetHeight
+    if (kind === 'under') target.style.setProperty('--un-top', `${Math.min(header, window.innerHeight - h).toFixed(0)}px`)
+  }
+  const update = () => {
+    if (reduced()) { clean(); return }
+    const vh = window.innerHeight
+    if (kind === 'grow') {
+      const top = target.getBoundingClientRect().top
+      const k = EASE.soft(clamp((vh * 0.95 - top) / (vh * 0.95 - header)))
+      const a = 1 - k
+      target.style.clipPath = a < 0.002 ? '' : `inset(${(a * 7).toFixed(2)}% ${(a * 9).toFixed(2)}% ${(a * 4).toFixed(2)}% round ${(a * 48).toFixed(1)}px)`
+    } else {
+      // The wrapper's bottom edge is where the next section has come to.
+      const covered = clamp((vh - (el.getBoundingClientRect().bottom - vh)) / vh)
+      target.style.setProperty('--un-dim', (covered * 0.55).toFixed(3))
+    }
+  }
+  measure()
+  const stop = watchScroll(el, { update, measure })
+  const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { if (Math.abs(target.offsetHeight - h) > 2) { measure(); schedule() } }) : null
+  ro?.observe(target)
+  return () => { stop(); ro?.disconnect(); clean() }
+}
+
 /** Asks for one more frame (a part whose state changed without a scroll). */
 export const redrawScroll = () => { if (typeof window !== 'undefined') schedule() }
 

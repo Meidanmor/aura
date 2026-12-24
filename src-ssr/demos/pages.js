@@ -22,7 +22,7 @@ export function langOf(req) {
   return first.startsWith('he') || first.startsWith('iw') ? 'he' : 'en'
 }
 
-function html(kind, { name = '', lang = 'en' } = {}) {
+function html(kind, { name = '', lang = 'en', by = true } = {}) {
   const text = TEXTS[kind][lang] || TEXTS[kind].en
   const title = name ? `${escapeHtml(name)} · ${text.title}` : text.title
   return `<!doctype html>
@@ -50,8 +50,7 @@ function html(kind, { name = '', lang = 'en' } = {}) {
 <main>
 ${name ? `  <p class="name">${escapeHtml(name)}</p>\n` : ''}  <h1>${text.title}</h1>
   <p>${text.line}</p>
-  <p class="by">Openly</p>
-</main>
+${by ? '  <p class="by">Openly</p>\n' : ''}</main>
 </body>
 </html>`
 }

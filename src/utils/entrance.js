@@ -15,6 +15,7 @@
  * plays it again at once, so the owner sees what they picked.
  */
 import { isEditorMode, whenRevealShown } from './config-loader.js'
+import { lightUp } from './scroll-scene.js'
 
 const NAMES = new Set(['fade_up', 'fade', 'zoom_in', 'reveal', 'slide_start', 'slide_end', 'blur_in', 'flip', 'words'])
 const observers = {}
@@ -93,6 +94,8 @@ function skip(el) {
 }
 
 function start(el, name) {
+  // Lit by the scroll, both ways: its own rules (also in the first section it stays as it is).
+  if (name === 'light_up') { if (!skip(el) && !el.closest('.q-drawer')) lightUp(el); return }
   if (!NAMES.has(name) || skip(el)) return
   // Inside a drawer: waits hidden and plays each time the drawer opens (playDrawer, MainLayout).
   if (el.closest('.q-drawer')) {
@@ -129,6 +132,7 @@ function clear(el) {
 /** The live preview: play it now, wherever it is (the same rules as the store otherwise). */
 function replay(el, name) {
   clear(el)
+  lightUp(el, name !== 'light_up')
   if (!NAMES.has(name) || skip(el)) return
   el.dataset.animName = name
   el.dataset.anim = 'wait'
@@ -162,5 +166,6 @@ export const vEntrance = {
   },
   unmounted(el) {
     unobserve(el)
+    lightUp(el, true)
   },
 }

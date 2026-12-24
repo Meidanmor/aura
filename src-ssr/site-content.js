@@ -17,6 +17,9 @@
  * A store that hasn't published here yet (an older store plugin) answers
  * { version: null }: then nothing changes, and the files built into the
  * deployment are served as before.
+ *
+ * The store can't be reached and this server has no version yet: the backup the platform put in the store's copy of
+ * the build (qwoo-backup.json, see backupSite), else the files built in.
  */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -26,7 +29,7 @@ import { BACKEND_USER_AGENT } from './uploads.js'
 import { sharedState } from './shared-state.js'
 import { allLangs } from '../src/i18n/lang.js'
 // The backend and its secret, read when needed (one store per deployment; per request in the demos build).
-import { backendUrl, proxySecret, tenantKey, fallbackName } from './backend.js'
+import { PER_REQUEST, backendUrl, proxySecret, tenantKey, fallbackName } from './backend.js'
 import { iconHref, iconTagMatches } from './icon-tag.js'
 
 /** Tells the store this storefront reads its published files (it switches publishing over). */
@@ -88,6 +91,7 @@ const fresh = () => ({
   fileOff: false, // the pointer file came through a CDN cache: never trusted again by this instance
   site: null, // the live version (see build())
   code: null, // tracking & custom code (custom-code.js): { stamp, … } from qwoo/v1/site/code
+  backup: undefined, // { site, pointer } from the copy of the build, or null (see backupOf())
   uploads: undefined, // the backend's uploads address as a pattern (see uploadsRe())
 })
 const stores = new Map()
@@ -305,6 +309,31 @@ async function loadVersion(t, p, origin, race) {
   t.site = build(t, data, p)
 }
 
+/**
+ * The version that was live when this copy of the build was made (QP_Storefront_Build::backup on the platform):
+ * { backend, pointer: the answer of qwoo/v1/site, manifest: that version }. Only this store's own (its backend must
+ * match). A store that was hidden or suspended then has none: "try again" shows instead of its pages.
+ */
+function backupOf(t) {
+  if (t.backup !== undefined) return t.backup
+  t.backup = null
+  if (PER_REQUEST) return null
+  try {
+    const data = JSON.parse(readFileSync(join(process.cwd(), 'qwoo-backup.json'), 'utf-8'))
+    const pointer = asPointer(data.pointer)
+    if (String(data.backend || '').replace(/\/+$/, '') !== backendUrl()) throw new Error('it belongs to another store')
+    if (pointer.version && data.manifest?.version === pointer.version && !pointer.hidden && !pointer.suspended) {
+      t.backup = { site: { ...build(t, data.manifest, pointer), backup: true }, pointer }
+    }
+  } catch (err) {
+    if (err?.code !== 'ENOENT') console.error('[site] the backup can\'t be used:', err?.message || err)
+  }
+  return t.backup
+}
+
+/** What pages are drawn with: the live pointer, else the backup's. */
+const pointerOf = (t) => t.pointer || t.backup?.pointer || null
+
 /** Makes a pointer the live one (its version and custom code loaded first). */
 async function apply(t, p, origin, race) {
   if (p.version && p.version !== t.site?.version) await loadVersion(t, p, origin, race)
@@ -355,8 +384,9 @@ function refresh(t, origin) {
       if (!p.version) wait = NOT_YET_MS
     })()
       .catch((err) => {
-        // An older store plugin (no such route), or the store is down: ask again in a minute.
-        wait = FAILED_MS
+        // An older store plugin (no such route), or the store is down: ask again in a minute; sooner while this
+        // server has nothing of the store yet (its pages come from the backup, or say "try again").
+        wait = t.site ? FAILED_MS : NOT_YET_MS
         console.error('[site] checking the published version failed:', err?.message || err)
       })
       .finally(() => {
@@ -386,7 +416,9 @@ export async function currentSite(origin = '') {
     const ms = unsure ? STALE_WAIT_MS : CHECK_WAIT_MS
     await Promise.race([refresh(t, origin), new Promise((resolve) => setTimeout(resolve, ms))])
   }
-  return t.pointer?.version && t.site ? t.site : null
+  if (t.pointer?.version && t.site) return t.site
+  // It answered "nothing published": no backup either.
+  return t.pointer ? null : backupOf(t)?.site || null
 }
 
 /**
@@ -453,7 +485,7 @@ export function siteVisibility() {
 
 /** The page's view of the live version, for the browser (window.__QWOO_SITE__). */
 export function clientSite(s) {
-  const pointer = T().pointer
+  const pointer = pointerOf(T())
   return s ? { version: s.version, languages: s.languages, name: s.name || fallbackName(), description: s.description, badge: !!pointer?.free, shop: pointer?.shop || null, product_start: pointer?.product_start || null, cashback: pointer?.cashback || null, subs: !!pointer?.subs, webp: !!pointer?.webp, a11y: pointer?.a11y || { on: true }, floating: pointer?.floating || null, app_icon: hasAppIcon(s), ...(pointer?.demo ? { demo: pointer.demo } : {}) } : null
 }
 
@@ -635,7 +667,12 @@ export function siteContentMiddleware({ publicDir }) {
     }
 
     const s = await currentSite(originOf(req))
-    const pointer = t.pointer
+    const pointer = pointerOf(t)
+    // From the backup: nothing of it is ever kept (a later header here, for files that never change, still wins).
+    if (s?.backup) {
+      res.setHeader('Cache-Control', 'no-store')
+      res.setHeader('Vercel-CDN-Cache-Control', 'no-store')
+    }
     // One store per deployment: the render reads it from here. (The demos build makes these globals
     // per request: src-ssr/demos/tenant.js.)
     globalThis.__QWOO_SITE = s

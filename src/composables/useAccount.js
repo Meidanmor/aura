@@ -9,6 +9,7 @@
 // (app.css), without changing what the server rendered.
 
 import { computed, inject, reactive, watch } from 'vue'
+import { siteEnv } from 'src/utils/site-env.js'
 import { fetchWithToken, getWasLoggedIn, setLoggedIn } from 'src/composables/useApiFetch.js'
 import { clearSessionState } from 'src/composables/useSessionCleanup.js'
 import { setUser, userState } from 'src/stores/user.js'
@@ -95,7 +96,7 @@ export function useSiteAccount() {
     const a = brand?.value?.account
     return {
       signup: a ? a.signup !== false : true,
-      google: (a ? a.google : import.meta.env.VITE_GOOGLE_WEB_CLIENT_ID) || '',
+      google: (a ? a.google : siteEnv('google', import.meta.env.VITE_GOOGLE_WEB_CLIENT_ID)) || '',
     }
   })
 }

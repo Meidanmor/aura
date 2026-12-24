@@ -1,6 +1,7 @@
 import { JSON_UPDATED_EVENT } from 'src/services/sw-updates'
 import { currentLang, isExtraLang } from 'src/i18n/lang.js'
 import { slimConfig } from 'src/utils/slim-config.js'
+import { siteEnv } from 'src/utils/site-env.js'
 
 // Files each extra language has its own copy of (in /config/{lang}/); the
 // rest (branding, app, icons…) are shared by every language.
@@ -17,11 +18,11 @@ const EDITOR_ORIGIN_PARAM = 'admin_origin'
 
 // The only origins allowed to drive the Live Preview: the WordPress backend
 // (wp-admin) and, optionally, the store platform's owner dashboard — both
-// baked in at build time (quasar.config.js build.env: WP_BACKEND_URL,
-// QWOO_EDITOR_ORIGIN). The admin_origin URL param is only ever CHECKED
+// from the server's own settings (sent with the page: site-env.js; else built
+// in, quasar.config.js build.env: WP_BACKEND_URL, QWOO_EDITOR_ORIGIN). The admin_origin URL param is only ever CHECKED
 // against them — trusting the param itself would let any site open the
 // storefront (e.g. in a popup) and push its own content into the page.
-const TRUSTED_ADMIN_ORIGINS = [process.env.WP_BACKEND_ORIGIN, process.env.QWOO_EDITOR_ORIGIN]
+const TRUSTED_ADMIN_ORIGINS = [siteEnv('backend', process.env.WP_BACKEND_ORIGIN), siteEnv('editor', process.env.QWOO_EDITOR_BUILT)]
   .map((value) => {
     try {
       return value ? new URL(value).origin : ''

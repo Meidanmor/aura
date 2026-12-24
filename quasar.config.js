@@ -10,7 +10,8 @@ import { dirname, resolve } from 'node:path'
 // Openly Bookings (QWOO_APP=book): the shared booking app. Unset: the store build, unchanged.
 import { isBookings, bookingsSwapVite, bookingsSwapEsbuild } from './src-book/build-config.js'
 // Openly's demo stores (QWOO_APP=demos): one storefront for every demo (src-ssr/demos/). Unset: the store build.
-import { isDemos, demosSwapEsbuild, dropSampleContent } from './src-ssr/demos/build-config.js'
+// One build for every store (QWOO_SHARED=1, scripts/pack-build.mjs): no store's name, colours or addresses in it.
+import { isDemos, demosSwapEsbuild, dropSampleContent, isShared, sharedSwapEsbuild } from './src-ssr/demos/build-config.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const appConfigPath = resolve(__dirname, 'public/config/pwa.json')
@@ -66,7 +67,7 @@ function loadAppBranding() {
 // without its own icon shows none, so the browser isn't sent to look for one.
 function faviconLinks() {
   // The demos build: each demo's own icons come with its page (render.js siteHead), never the build's.
-  if (isDemos()) return '<link rel="icon" href="data:,">'
+  if (isDemos() || isShared()) return '<link rel="icon" href="data:,">'
   const has = (file) => existsSync(resolve(__dirname, 'public', file))
   const links = [
     has('icons/favicon-32x32.png') && '<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32x32.png">',
@@ -79,10 +80,11 @@ function faviconLinks() {
 export default defineConfig((ctx) => {
   const BOOK = isBookings()
   const DEMOS = isDemos()
+  const SHARED = isShared()
   // The demos build: nothing of the sample store in public/ (name, languages, colours); each demo's own come live.
-  const appConfig = DEMOS ? {} : loadAppConfig()
+  const appConfig = DEMOS || SHARED ? {} : loadAppConfig()
   // Openly Bookings: no build-time store colours (each business's come with its page: render.js siteHead).
-  const appBranding = BOOK || DEMOS ? { global_colors: {} } : loadAppBranding()
+  const appBranding = BOOK || DEMOS || SHARED ? { global_colors: {} } : loadAppBranding()
   return {
     // https://v2.quasar.dev/quasar-cli-vite/prefetch-feature
      preFetch: true,
@@ -165,16 +167,18 @@ export default defineConfig((ctx) => {
         STORE_NAME: String(appConfig.name || ''),
         STORE_DESCRIPTION: String(appConfig.description || ''),
         // The store's languages (src/i18n): the main one and any extra ones.
-        QWOO_LANGUAGES: DEMOS ? '{}' : JSON.stringify(loadLanguages()),
+        QWOO_LANGUAGES: DEMOS || SHARED ? '{}' : JSON.stringify(loadLanguages()),
         // Origin of the WordPress backend (wp-admin). The Live Preview
         // bridge only accepts messages from this origin (config-loader.js).
         WP_BACKEND_ORIGIN: (() => {
-          try { return process.env.WP_BACKEND_URL ? new URL(process.env.WP_BACKEND_URL).origin : '' } catch { return '' }
+          try { return process.env.WP_BACKEND_URL && !SHARED ? new URL(process.env.WP_BACKEND_URL).origin : '' } catch { return '' }
         })(),
         // Optional second editor: the store platform's owner dashboard
         // (Design → live preview). Same rules as the WP backend origin.
-        QWOO_EDITOR_ORIGIN: (() => {
-          try { return process.env.QWOO_EDITOR_ORIGIN ? new URL(process.env.QWOO_EDITOR_ORIGIN).origin : '' } catch { return '' }
+        // Another name than the setting itself: a value named here is written into the server's code too, and the
+        // server must read QWOO_EDITOR_ORIGIN while it runs (one build for every store).
+        QWOO_EDITOR_BUILT: (() => {
+          try { return process.env.QWOO_EDITOR_ORIGIN && !SHARED ? new URL(process.env.QWOO_EDITOR_ORIGIN).origin : '' } catch { return '' }
         })(),
         // Native app (Capacitor) only: the live storefront whose /wp-json
         // proxy the app calls (the proxy adds the WP secret server-side).
@@ -185,6 +189,8 @@ export default defineConfig((ctx) => {
         ...(BOOK ? { QWOO_APP: 'book' } : {}),
         // Openly's demo stores (src-ssr/demos/): which app this is.
         ...(DEMOS ? { QWOO_APP: 'demos' } : {}),
+        // One build for every store (src-ssr/shared-build.js).
+        ...(SHARED ? { QWOO_SHARED: '1' } : {}),
       },
       // rawDefine: {}
       // ignorePublicFolder: true,
@@ -443,6 +449,11 @@ devServer: {
       ...(DEMOS ? {
         extendSSRWebserverConf (esbuildConf) {
           esbuildConf.plugins = [demosSwapEsbuild(__dirname), ...(esbuildConf.plugins || [])]
+        }
+      } : {}),
+      ...(SHARED ? {
+        extendSSRWebserverConf (esbuildConf) {
+          esbuildConf.plugins = [sharedSwapEsbuild(__dirname), ...(esbuildConf.plugins || [])]
         }
       } : {}),
       // extendPackageJson (json) {},

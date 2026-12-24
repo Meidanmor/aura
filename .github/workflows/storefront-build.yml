@@ -1,0 +1,73 @@
+# One storefront build for every store. The platform downloads it from this repo's releases and copies it to each
+# store's own Vercel project (qwoo-platform, QP_Storefront_Build). Nothing here can reach Vercel or a store: no keys.
+#
+# Two jobs on purpose: the first runs the project's packages and can only read; the second, which may write a
+# release, runs none of them.
+name: Storefront build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: storefront-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      QWOO_SHARED: '1'
+      VERCEL_TELEMETRY_DISABLED: '1'
+      BUILD_SHA: ${{ github.sha }}
+      BUILD_MESSAGE: ${{ github.event.head_commit.message }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      # A made-up project: a build needs its settings only, never an account.
+      - run: |
+          mkdir -p .vercel
+          echo '{"projectId":"prj_shared","orgId":"team_shared","settings":{"framework":null,"nodeVersion":"24.x"}}' > .vercel/project.json
+      - run: npx --yes vercel@48.12.1 build --prod --yes --token none
+      - run: node scripts/pack-build.mjs openly-build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: openly-build
+          path: openly-build
+          retention-days: 3
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: build-${{ github.sha }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: openly-build
+          path: openly-build
+      # The list goes up last: the platform takes a build only once its list is there.
+      - run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "$GITHUB_SHA" --title "Storefront build ${GITHUB_SHA:0:7}" --notes "The ready storefront, copied to the stores by the platform." --latest=false
+          gh release upload "$TAG" openly-build/openly-build.pack --clobber
+          gh release upload "$TAG" openly-build/openly-build.json --clobber
+      # The last 15 are kept (going back needs none of them: Vercel still has each store's earlier copy).
+      - run: |
+          gh release list --limit 100 --json tagName,createdAt --jq '[.[] | select(.tagName | startswith("build-"))] | sort_by(.createdAt) | reverse | .[15:] | .[].tagName' |
+            while read -r old; do gh release delete "$old" --yes --cleanup-tag; done

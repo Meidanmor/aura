@@ -86,7 +86,7 @@ import { useCartSummary } from 'src/composables/useCartSummary'
 import { usePreviewCart } from 'src/utils/sample-cart.js'
 import {useSeoMeta} from "src/composables/useSeo.js";
 import {getApiOrigin} from "src/utils/server/get-api-origin.js";
-import { signedIn } from 'src/composables/useAccount.js'
+import { signedIn, useSiteAccount } from 'src/composables/useAccount.js'
 import { isSaved, saveAddress as keepAddress } from 'src/composables/useSavedAddresses.js'
 import { ecommerceOf, eventItem, track } from 'src/utils/custom-code.js'
 import { t as i18nT, useI18n } from 'src/i18n/index.js'
@@ -144,7 +144,9 @@ function onLogin(user) {
   isLoggedIn.value = true
 }
 
-const googleLoginEnabled = !!import.meta.env.VITE_GOOGLE_WEB_CLIENT_ID
+// The same answer as the button itself (GoogleLoginButton.vue): the store's own Client ID.
+const siteAccount = useSiteAccount()
+const googleLoginEnabled = computed(() => !!siteAccount.value.google)
 
 const isProcessingOrder = ref(false)
 const { honeypotField, isLikelyBot } = useHoneypot()

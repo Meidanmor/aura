@@ -45,7 +45,8 @@ const tag = computed(() => (TAGS.has(d.value.tag) ? d.value.tag : 'h2'))
  */
 const titleHtml = computed(() => {
   const html = keepHyphenHtml(sanitizeSectionText(d.value.title))
-  if (props.data.style?.animation !== 'words') return html
+  // 'light_up' (entrance.js): the same spans, lit by the scroll.
+  if (!['words', 'light_up'].includes(props.data.style?.animation)) return html
   let i = 0
   return String(html).split(/(<[^>]+>)/).map((part) => (part.startsWith('<') ? part : part.replace(/[^\s<>]+/g, (w) => `<span class="sb-w" style="--wi:${i++}">${w}</span>`))).join('')
 })

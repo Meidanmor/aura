@@ -1500,6 +1500,22 @@ html.qa-editor .sb-aud-customers { outline: 1px dashed rgba(127, 127, 127, .6); 
     .sb-scene--story.sc-ph-off .sc-later { opacity: 1 !important; }
 }
 
+/* --- The next section slides over it (vSectionMove 'under') ---
+   A box one screen taller than the section, pulled back by that screen: the section is sticky inside it, so the browser holds
+   it with no script while the next sections come over it. They need a color of their own: the page's, unless they have one. */
+.sb-under { margin-bottom: -100svh; padding-bottom: 100svh; position: relative; }
+.sb-under > .sb-under-pin { position: sticky; top: var(--un-top, var(--qwoo-header-stuck, 0px)); z-index: 0; }
+.sb-under > .sb-under-pin::before { content: ''; position: absolute; inset: 0; z-index: 7; pointer-events: none; background: #000; opacity: var(--un-dim, 0); }
+.sb-under ~ :is(.sb-section, .sb-scene, .sb-under) { z-index: 1; }
+.sb-under ~ :is(.sb-section:not(.sb-sticky-d, .sb-sticky-t, .sb-sticky-m), .sb-scene) { position: relative; }
+.sb-under ~ .sb-section:not([style*="--sb-bg:"]) { background-color: var(--q-primary); }
+/* Opens to the full screen: only its shape changes (clip-path, set by the script). */
+.sb-section[style*="clip-path"] { will-change: clip-path; }
+@media (prefers-reduced-motion: reduce) {
+    .sb-under { margin-bottom: 0; padding-bottom: 0; }
+    .sb-under > .sb-under-pin { position: relative; top: auto; }
+}
+
 /* Less motion: every scene is a normal section (a sideways row: a swipe row). */
 @media (prefers-reduced-motion: reduce) {
     .sb-scene { height: auto !important; }

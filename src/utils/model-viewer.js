@@ -121,6 +121,13 @@ export function setLight(mv, name, shadowOn = true) {
   mv.shadowIntensity = shadowOn ? l.shadow : 0
 }
 
+/** "Reflection on the floor": the drawing mirrored from its lowest point `y` (of `H` pixels), fading out within a third of it. */
+export const reflectOf = (y, H) => {
+  // The mask turns over together with the drawing: strongest at the model's base.
+  const at = Math.round((y / H) * 100)
+  return `below ${-2 * (H - y)}px linear-gradient(to bottom, transparent ${Math.max(0, at - 22)}%, rgba(0, 0, 0, .34) ${at}%)`
+}
+
 /** Zoom choices on an angle: a narrower or wider lens on top of the saved one. */
 export const ZOOM = { closer: 0.82, close: 0.62, further: 1.22 }
 

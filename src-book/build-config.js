@@ -81,8 +81,10 @@ export function swapEsbuild(root, pairs, name) {
       build.onResolve({ filter }, async (args) => {
         if (args.pluginData?.bookingsSwap || targets.has(norm(args.importer))) return undefined
         const found = await build.resolve(args.path, { resolveDir: args.resolveDir, kind: args.kind, importer: args.importer, pluginData: { bookingsSwap: true } })
-        if (found.errors?.length || !found.path) return undefined
-        const to = map.get(norm(found.path))
+        // A file that isn't there (the shared build has no public/config) is swapped by its address.
+        const missing = found.errors?.length || !found.path
+        if (missing && !args.path.startsWith('.')) return undefined
+        const to = map.get(norm(missing ? resolve(args.resolveDir, args.path) : found.path))
         return to ? { path: to } : undefined
       })
     },

@@ -1274,6 +1274,10 @@ async function _addNewItem(productId, quantity, variationArr, variationId, produ
   if (variationData?.prices) {
     sourceProduct = { ...sourceProduct, prices: variationData?.prices }
   }
+  // The chosen option's own photo (a colour), not the product's first one.
+  if (variationData?.images?.length) {
+    sourceProduct = { ...sourceProduct, images: variationData.images }
+  }
 
   const localItemNew = buildLocalItemFromProduct(sourceProduct, variationArr, quantity, variationId)
   if (fields) {

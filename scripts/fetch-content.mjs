@@ -213,6 +213,14 @@ async function fromRepo() {
 
 async function main() {
   fs.rmSync(MARKER, { force: true })
+  // One build for every store: none of this repo's sample store in it. Only on a build machine (or when asked):
+  // here these files belong to the repo.
+  if (process.env.QWOO_SHARED === '1') {
+    if (!process.env.CI && process.env.QWOO_DROP_SAMPLE !== '1') fail('QWOO_SHARED=1 removes the sample store from public/: run it in a copy, with QWOO_DROP_SAMPLE=1.')
+    clearContent(path.resolve('public'))
+    console.log('[content] One build for every store: no store files in it.')
+    return
+  }
   // Only a platform store's build (never a local one: public/ is this repo's own content).
   if (!CONTENT_REPO) {
     console.log('[content] CONTENT_REPO not set — using public/ from this repo.')

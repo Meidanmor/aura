@@ -10,13 +10,18 @@
   >
     <SectionTemplate :data="data" :page="page" scene-pin />
   </div>
+  <!-- "The next section slides over it": a box one screen taller, with the section sticky inside (app.css .sb-under). -->
+  <div v-else-if="moveKind === 'under' && !unwrapped" v-section-move="'under'" class="sb-under">
+    <SectionTemplate :data="data" :page="page" unwrapped />
+  </div>
   <component
       v-else
       :is="nested ? 'div' : 'section'"
+      v-section-move="moveKind === 'grow' ? 'grow' : ''"
       :id="nested ? undefined : container.anchorId"
       v-bg-depth="bgDepth"
       class="sb-container"
-      :class="[nested ? 'sb-nested' : 'sb-section', container.outerClasses, nested ? null : container.stickyClasses, scenePin ? 'sb-scene-pin' : null, firstIn ? 'sb-first-in' : null]"
+      :class="[nested ? 'sb-nested' : 'sb-section', container.outerClasses, nested ? null : container.stickyClasses, scenePin ? 'sb-scene-pin' : null, unwrapped ? 'sb-under-pin' : null, firstIn ? 'sb-first-in' : null]"
       :style="outerStyle"
       v-entrance="nested || scenePin ? '' : entranceOf(data.style)"
       :data-section-id="data.id"
@@ -87,7 +92,7 @@
 import { computed, inject, onMounted, provide } from 'vue'
 import { RouterLink } from 'vue-router'
 import { vEntrance } from 'src/utils/entrance.js'
-import { installTilt, vBgDepth, vScene } from 'src/utils/scroll-scene.js'
+import { installTilt, vBgDepth, vScene, vSectionMove } from 'src/utils/scroll-scene.js'
 import SectionBgVideo from './SectionBgVideo.vue'
 import SectionBgSlides from './SectionBgSlides.vue'
 import ProductTags from './ProductTags.vue'
@@ -105,6 +110,8 @@ const props = defineProps({
   page: { type: String, default: 'home' },
   // Inside a scroll scene's tall box: this is the pinned section (the scene's own wrapper drew the box).
   scenePin: { type: Boolean, default: false },
+  // Inside "the next section slides over it": the section itself (its box was drawn already).
+  unwrapped: { type: Boolean, default: false },
 })
 
 const layoutActions = inject('layoutActions', null)
@@ -116,6 +123,8 @@ const firstIn = computed(() => !props.nested && !props.scenePin && firstSection?
 
 /* ---------- Scroll scenes (Layout → When scrolling; src/utils/scroll-scene.js) ---------- */
 const SCENE_MODES = new Set(['sideways', 'story'])
+// Effects that never hold the page (scroll-scene.js vSectionMove).
+const moveKind = computed(() => (!props.nested && ['under', 'grow'].includes(style.value.scene_mode) ? style.value.scene_mode : ''))
 const GRID_BLOCKS = new Set(['product_grid', 'category_grid', 'blog_posts', 'latest_posts', 'testimonials', 'featured_products'])
 const style = computed(() => props.data.style || {})
 const ownScene = computed(() => (!props.nested && SCENE_MODES.has(style.value.scene_mode) ? style.value.scene_mode : ''))

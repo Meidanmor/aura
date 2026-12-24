@@ -40,7 +40,7 @@ fs.rmSync(MARKER, { force: true })
  * (nhnails, 2026-12-22: 73% of calls and 82% of server CPU were these files).
  * The names carry a hash, so vercel.json keeps them for a year.
  */
-if (process.env.VERCEL) {
+if (process.env.VERCEL || process.env.QWOO_SHARED === '1') {
   const from = path.resolve('dist/ssr/client/assets')
   if (fs.existsSync(from)) {
     fs.cpSync(from, path.resolve('public/assets'), { recursive: true })

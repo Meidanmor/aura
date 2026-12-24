@@ -1,5 +1,6 @@
 import { loadPaymentConfig } from '../config'
 import cart from 'src/stores/cart'
+import { siteEnv } from 'src/utils/site-env.js'
 
 let stripePromise = null
 
@@ -9,7 +10,7 @@ export async function getStripe() {
     if (!stripePromise) {
         stripePromise = (async () => {
             const config = await loadPaymentConfig()
-            const key = config ? config.stripe?.publishable_key : import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY
+            const key = config ? config.stripe?.publishable_key : siteEnv('stripe', import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY)
             if (!key) throw new Error('Card payments aren\'t available right now.')
             const { loadStripe } = await import('@stripe/stripe-js/pure')
             return loadStripe(key)

@@ -20,6 +20,7 @@ import { uploadsHandler, BACKEND_USER_AGENT, SPOOFABLE_IP_HEADERS, clientIp } fr
 import { apiCacheMiddleware } from './api-cache.js'
 // The backend: one per deployment, or each request's demo in the demos build (src-ssr/backend.js).
 import { PER_REQUEST, backendUrl, proxySecret } from './backend.js'
+import { siteReadyMiddleware } from './shared-build.js'
 import {
   defineSsrCreate,
   defineSsrListen,
@@ -48,6 +49,8 @@ export const create = defineSsrCreate(({ folders }) => {
   }
 
   storeMiddlewares(app, { folders })
+  // One build for every store: no store files of its own to fall back to (shared-build.js).
+  if (process.env.QWOO_SHARED) app.use(siteReadyMiddleware())
   return app
 })
 
