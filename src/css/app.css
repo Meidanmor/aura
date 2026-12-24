@@ -614,6 +614,9 @@ html.qwoo-reveal-wait main *, html.qwoo-reveal-wait main *::before, html.qwoo-re
 
 /* Advanced > Position "Sticky" (setStickyVars()): per screen size. In a row the
    item keeps its own height, else it would fill the row and have nowhere to move. */
+/* Until AppHeader has measured itself (it then sets the real height on <html>): about a header, so nothing under it jumps. */
+:root:has(.q-header.sticky) { --qwoo-header-stuck: 72px; }
+@media (max-width: 767px) { :root:has(.q-header.sticky) { --qwoo-header-stuck: 60px; } }
 .sb-container.sb-sticky-d, .sb-block.sb-sticky-d,
 .sb-container.sb-sticky-t, .sb-block.sb-sticky-t,
 .sb-container.sb-sticky-m, .sb-block.sb-sticky-m { z-index: 5; }

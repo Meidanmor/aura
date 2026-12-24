@@ -3,7 +3,7 @@
       v-if="src || editor"
       ref="rootEl"
       class="m3d"
-      :class="[`m3d--${mode}`, `m3d-look-${lookClass}`, mode === 'travel' ? `m3d-ly-${layer}` : null, editor ? 'm3d--edit' : null, { 'm3d--ready': ready, 'm3d--picking': picking, 'm3d--open': openPoint >= 0 }]"
+      :class="[`m3d--${mode}`, `m3d-look-${lookClass}`, mode === 'travel' ? `m3d-ly-${layer}` : null, editor ? 'm3d--edit' : null, { 'm3d--ready': shown, 'm3d--picking': picking, 'm3d--open': openPoint >= 0 }]"
       :style="vars"
   >
     <div ref="stageEl" class="m3d-stage" :style="{ backgroundColor: (mode !== 'travel' && bgNow) || undefined }">
@@ -50,7 +50,7 @@ import { redrawScroll, watchScroll } from 'src/utils/scroll-scene.js'
 import { srcsetOf, POSTER_SIZES } from 'src/utils/responsive-image.js'
 import { webpSrcsetOf } from 'src/utils/webp.js'
 import {
-  loadModelViewer, reflectOf, whenNear, whenWanted, easeSharpness, createModelViewer, sameOrigin, viewOf, spotOf, viewAtSpot, mixViews, setView, readView, setLight, ZOOM,
+  loadModelViewer, reflectOf, whenNear, whenWanted, createModelViewer, sameOrigin, viewOf, spotOf, viewAtSpot, mixViews, setView, readView, setLight, ZOOM,
 } from 'src/utils/model-viewer.js'
 
 /**
@@ -145,6 +145,7 @@ const openPoint = ref(-1)
 const bgNow = ref((moves.value && angles.value[0]?.bg) || baseBg.value)
 const lightNow = ref((moves.value && angles.value[0]?.light) || baseLight.value)
 const ready = ref(false)
+const shown = ref(false) // the model stands where the picture does and may take its place
 const picking = ref(false)
 const editor = ref(false)
 
@@ -163,8 +164,67 @@ const phone = () => window.innerWidth < 768
 
 /* ---------------- the model ---------------- */
 
+// A travelling model on the page itself is drawn by us (src/utils/scroll-model.js); the Store builder keeps the viewer,
+// whose camera the owner turns, and so does an angle saved without a view.
+let sm = null
+const ours = () => mode.value === 'travel' && !editor.value && angles.value.every((a) => a.view)
+let starting = false
+async function startOurs() {
+  if (starting) return
+  starting = true
+  try {
+    const { createScrollModel } = await import('src/utils/scroll-model.js')
+    if (gone || !viewEl.value) return
+    const made = await createScrollModel(viewEl.value, src.value, {
+      alt: String(d.value.alt || '').trim() || p?.product?.name || t('3D model'), reflection: !!d.value.reflection, shadow: d.value.shadow !== false,
+    })
+    if (gone) { made.dispose(); return }
+    const first = angles.value[0]
+    made.setView(first.view)
+    await made.prepare(angles.value.map((a) => a.variant), [baseLight.value, ...angles.value.map((a) => a.light).filter(Boolean)])
+    if (gone) { made.dispose(); return }
+    sm = made
+    ready.value = true
+    lightApplied = false
+    flow.at = -1
+    measure()
+    update()
+    requestAnimationFrame(() => { if (!gone) shown.value = true })
+  } catch (e) {
+    console.warn('3D model did not start', e) // its still picture stays
+  } finally { starting = false }
+}
+// One frame of a travelling model: the place on the way glides a little after the scroll (it hides the steps a finger's
+// scroll comes in), and place, camera and movement are all drawn from it at once.
+const flow = { at: -1, goal: 0, time: 0, raf: 0, lx: 0, ly: 0 }
+function frame(now) {
+  flow.raf = 0
+  if (!sm || gone) return
+  const dt = Math.min(64, Math.max(1, now - flow.time))
+  flow.time = now
+  const k = reduced() ? 1 : 1 - Math.exp(-dt / 70)
+  flow.at = flow.at < 0 ? flow.goal : flow.at + (flow.goal - flow.at) * k
+  if (Math.abs(flow.goal - flow.at) < 0.0004) flow.at = flow.goal
+  flow.lx += (lean.x - flow.lx) * k
+  flow.ly += (lean.y - flow.ly) * k
+  const leaning = Math.abs(lean.x - flow.lx) + Math.abs(lean.y - flow.ly) > 0.002
+  const playing = !scrub.value && sm.moving && !reduced()
+  if (playing) sm.play(dt / 1000)
+  pose(flow.at)
+  sm.draw(now)
+  if (near && (playing || leaning || flow.at !== flow.goal)) flow.raf = requestAnimationFrame(frame)
+}
+function run(f) {
+  flow.goal = f
+  if (flow.raf) return
+  const now = performance.now()
+  if (now - flow.time > 60) flow.time = now - 16
+  frame(now)
+}
+
 async function start() {
-  if (!src.value || mv) return
+  if (!src.value || mv || sm) return
+  if (ours()) { startOurs(); return }
   const ok = await loadModelViewer()
   if (!ok || gone || mv || !viewEl.value) return
   mv = createModelViewer(viewEl.value, {
@@ -179,7 +239,7 @@ async function start() {
     scrub: scrub.value,
   })
   // A story is turned by the scroll: in the Store builder the owner may turn it, but the wheel keeps scrolling.
-  if (moves.value) { mv.setAttribute('disable-zoom', ''); easeSharpness(mv, phone() && !editor.value) }
+  if (moves.value) mv.setAttribute('disable-zoom', '')
   mv.addEventListener('load', onLoad)
   mv.addEventListener('camera-change', onCamera)
   setLight(mv, lightNow.value, d.value.shadow !== false)
@@ -195,11 +255,19 @@ function onLoad() {
   if (moves.value) { lastF = -1; update() } else { followOption(); if (openPoint.value >= 0) turnToPoint(openPoint.value) }
   placeSoon(true)
   // The color versions are known a moment after the model itself: a page opened in the middle kept the first color.
-  setTimeout(() => { if (gone || !mv) return; if (moves.value) { lightApplied = false; setActive(active.value) } else followOption() }, 120)
+  setTimeout(() => { if (gone || !mv) return; if (moves.value) { lightApplied = false; setActive(active.value) } else followOption(); reveal() }, 120)
+}
+/** The model takes the picture's place only once it is drawn from the right angle: it used to flash big, over the picture. */
+function reveal() {
+  const now = mv
+  now.jumpCameraToGoal?.()
+  requestAnimationFrame(() => requestAnimationFrame(() => { if (!gone && mv === now && ready.value) shown.value = true }))
 }
 watch(src, (next) => {
+  if (sm) { sm.dispose(); sm = null; ready.value = false; shown.value = false }
   if (!mv) { if (next) start(); return }
   ready.value = false
+  shown.value = false
   baseView = null
   if (next) mv.setAttribute('src', sameOrigin(next))
 })
@@ -288,6 +356,9 @@ function measureTravel() {
     .slice(0, angles.value.length)
   stopEls = inner.map((b) => b.querySelector('.sb-inner')?.firstElementChild || b)
   stopsAt = inner.map((b) => { const r = b.getBoundingClientRect(); return r.top - top + r.height / 2 })
+  // Phones: a section that opens the page stands at its first angle until the page moves, as its still picture does.
+  const rest = top + window.scrollY
+  if (phone() && stopsAt.length > 1 && rest < window.innerHeight / 2) stopsAt[0] = Math.max(stopsAt[0], Math.min(stopsAt[1] - 1, readLine() - rest))
 }
 // Phones: a stop's words come up under the model and wait there (CSS sticky, below); as they leave they fade before they
 // reach it, so no text is ever read over the picture (NN/g: people can't read text that moves over a moving picture).
@@ -300,6 +371,7 @@ function fadeWords() {
     if (el.style.opacity !== v) { el.style.opacity = v; el.style.pointerEvents = o < 0.3 ? 'none' : '' }
   }
 }
+const readLine = () => header + (window.innerHeight - header) * (phone() ? 0.84 : 0.5)
 /** How far along the angles a travelling model is: angle i when inner section i is in the middle of the screen. */
 function travelAt(n) {
   if (!host) return 0
@@ -309,7 +381,7 @@ function travelAt(n) {
     return run > 0 ? Math.min(1, Math.max(0, (header - r.top) / run)) * Math.max(0, n - 1) : 0
   }
   // Phones: the words come in from the bottom of the screen, so the model changes as they arrive.
-  const y = header + (window.innerHeight - header) * (phone() ? 0.84 : 0.5) - r.top
+  const y = readLine() - r.top
   if (y <= stopsAt[0]) return 0
   for (let i = 1; i < stopsAt.length; i++) if (y < stopsAt[i]) return i - 1 + (y - stopsAt[i - 1]) / Math.max(1, stopsAt[i] - stopsAt[i - 1])
   return stopsAt.length - 1
@@ -325,7 +397,7 @@ function standAt(a) {
 function moveStand(x, y) {
   stand.tx = x
   stand.ty = y
-  if (!stand.at || phone()) { stand.x = x; stand.y = y; stand.at = performance.now(); drawStand(); return }
+  if (!stand.at || phone() || sm) { stand.x = x; stand.y = y; stand.at = performance.now(); drawStand(); return }
   if (!stand.raf) { stand.at = performance.now(); stand.raf = requestAnimationFrame(stepStand) }
 }
 function stepStand(now) {
@@ -348,6 +420,7 @@ function onPointer(e) {
   if (e.pointerType !== 'mouse' || reduced() || !near || editor.value) return
   lean.x = e.clientX / window.innerWidth - 0.5
   lean.y = e.clientY / window.innerHeight - 0.5
+  if (sm) { run(flow.goal); return }
   lastF = -1
   redrawScroll()
 }
@@ -392,7 +465,7 @@ function followOption() {
 watch(chosenNames, followOption)
 
 function measure() {
-  if (mv && moves.value) easeSharpness(mv, phone() && !editor.value)
+  sm?.resize()
   if (mode.value === 'travel') { header = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--qwoo-header-stuck')) || 0; measureTravel() }
   header = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--qwoo-header-stuck')) || 0
   lastF = -1
@@ -424,13 +497,21 @@ function update() {
     f = prog * Math.max(0, n - 1)
   }
   if (travel) fadeWords()
+  if (sm) { run(f); return }
   if (Math.abs(f - lastF) < 0.0005 && !(scrub.value && n < 2)) return
   lastF = f
+  pose(f, prog)
+}
+/** Everything at one place on the way: the angle, the color, the movement, where it stands. */
+function pose(f, prog = angles.value.length > 1 ? f / (angles.value.length - 1) : 0) {
+  const n = angles.value.length
+  const travel = mode.value === 'travel'
   setActive(Math.min(n - 1, Math.round(f)))
-  const live = !!mv && ready.value
+  const live = !!(mv || sm) && ready.value
   // Until the model is there its still picture takes the same way.
   if (!live && !travel) return
-  if (live && scrub.value && mv.duration > 0) mv.currentTime = Math.min(mv.duration - 0.001, prog * mv.duration)
+  if (live && scrub.value && sm) sm.setTime(prog * sm.duration)
+  else if (live && scrub.value && mv.duration > 0) mv.currentTime = Math.min(mv.duration - 0.001, prog * mv.duration)
   const i = Math.min(n - 1, Math.floor(f))
   // Each angle rests a moment before the camera moves on.
   let k = Math.min(1, Math.max(0, (f - i - 0.18) / 0.64))
@@ -448,8 +529,10 @@ function update() {
   const v = mixViews(a, b, k)
   // Size is a wider or narrower lens, so the model stays sharp.
   v.fov = Math.min(60, v.fov / ((A.size * sa.z) * (1 - k) + (B.size * sb.z) * k))
-  if (d.value.lean !== false) { v.theta -= lean.x * 0.3; v.phi -= lean.y * 0.12 }
-  setView(mv, v)
+  const by = sm ? { x: flow.lx, y: flow.ly } : lean
+  if (d.value.lean !== false) { v.theta -= by.x * 0.3; v.phi -= by.y * 0.12 }
+  if (sm) sm.setView(v)
+  else setView(mv, v)
 }
 let lightApplied = false
 function setActive(i) {
@@ -461,6 +544,7 @@ function setActive(i) {
   let lt = baseLight.value
   for (let j = 0; j <= i; j++) if (angles.value[j]?.light) lt = angles.value[j].light
   lightNow.value = lt
+  if (sm) { lightApplied = true; sm.setLight(lt); sm.setVariant(a.variant) }
   if (mv) {
     lightApplied = true
     setLight(mv, lt, d.value.shadow !== false)
@@ -681,7 +765,7 @@ onMounted(() => {
       stops.push(() => window.removeEventListener('pointermove', onPointer))
     }
     if (typeof IntersectionObserver !== 'undefined') {
-      const io = new IntersectionObserver((e) => { near = e.some((x) => x.isIntersecting) })
+      const io = new IntersectionObserver((e) => { near = e[e.length - 1].isIntersecting; if (near && sm) run(flow.goal) })
       io.observe(rootEl.value)
       stops.push(() => io.disconnect())
     }
@@ -723,6 +807,9 @@ onBeforeUnmount(() => {
   cancelAnimationFrame(placeFrame)
   cancelAnimationFrame(stand.raf)
   cancelAnimationFrame(reflectRaf)
+  cancelAnimationFrame(flow.raf)
+  sm?.dispose()
+  sm = null
   mv?.remove()
   mv = null
 })
@@ -743,6 +830,10 @@ onBeforeUnmount(() => {
 .m3d-lt-studio model-viewer { filter: contrast(1.06); }
 .m3d-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transition: opacity .5s ease; pointer-events: none; }
 .m3d--ready .m3d-poster { opacity: 0; }
+/* Hidden until it stands where the picture does (reveal); then the picture goes at once, or two of them show. */
+.m3d:not(.m3d--ready) .m3d-view :is(model-viewer, .m3d-canvas) { opacity: 0; }
+.m3d-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+:is(.m3d--travel, .m3d--story) .m3d-poster { transition-duration: .12s; }
 .m3d-empty { position: absolute; inset: 16px; display: grid; place-items: center; padding: 24px; border: 1px dashed currentColor; border-radius: 12px; opacity: .65; text-align: center; font-size: 14px; }
 
 /* Travels through its section: the block covers the section it sits in, the stage stays on screen, the section's own blocks
@@ -757,7 +848,11 @@ onBeforeUnmount(() => {
 .m3d--travel.m3d--edit .m3d-view { pointer-events: auto; }
 .m3d--travel { height: 100%; max-width: none; }
 .m3d--travel .m3d-stage { position: sticky; top: var(--qwoo-header-stuck, 0px); height: calc(100svh - var(--qwoo-header-stuck, 0px)); overflow: clip; border-radius: 0; }
-.m3d--travel .m3d-view { inset-inline: max(0px, calc((100% - var(--m3-cw, 118svh)) / 2)); will-change: transform; transition: none; transform: translate3d(calc(var(--m3-x0, 0) * var(--m3-flip, 1) * 1vw), var(--m3-y0, 0%), 0); }
+.m3d--travel .m3d-view { inset-inline: max(0px, calc((100% - var(--m3-cw, 118svh)) / 2)); will-change: transform; transition: none; }
+/* --m3-flip turns it around for Hebrew: left alone by the build, whose own [dir] copies also beat the phones' rule below. */
+/* rtl:begin:ignore */
+.m3d--travel .m3d-view { transform: translate3d(calc(var(--m3-x0, 0) * var(--m3-flip, 1) * 1vw), var(--m3-y0, 0%), 0); }
+/* rtl:end:ignore */
 :is([dir="rtl"], .q-body--rtl) .m3d--travel { --m3-flip: -1; }
 .m3d--travel .m3d-line, .m3d--travel .m3d-texts { display: none; }
 

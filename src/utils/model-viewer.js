@@ -22,7 +22,8 @@ export function loadModelViewer() {
   })
   loading = import('@google/model-viewer')
     .then(() => customElements.whenDefined('model-viewer'))
-    .then(() => true)
+    // On its own it goes down to a quarter of the sharpness when a phone is busy: never under three quarters.
+    .then((El) => { El.minimumRenderScale = 0.78; return true })
     .catch((e) => {
       console.warn('3D model viewer did not load', e)
       loading = null
@@ -76,20 +77,6 @@ export function whenWanted(fn, { poster = false, own = false, src = '' } = {}) {
   if (document.readyState === 'complete') later()
   else window.addEventListener('load', later, { once: true })
   return stop
-}
-
-/**
- * Phones draw a model that the scroll moves at 1.5 times the CSS size, not at the screen's own 3 times: a quarter of the
- * pixels, or it can't keep up with the finger. The element is made smaller and scaled back up (model-viewer has no setting).
- */
-export function easeSharpness(mv, on) {
-  const k = on ? Math.min(1, 1.5 / (window.devicePixelRatio || 1)) : 1
-  mv.style.width = mv.style.height = k < 1 ? `${(k * 100).toFixed(2)}%` : ''
-  mv.style.transform = k < 1 ? `scale(${(1 / k).toFixed(4)})` : ''
-  mv.style.transformOrigin = k < 1 ? '0 0' : ''
-  // From the left on Hebrew pages too: a narrower box would start at the right edge there.
-  mv.style.position = k < 1 ? 'absolute' : ''
-  mv.style.left = mv.style.top = k < 1 ? '0' : ''
 }
 
 const n = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d)
