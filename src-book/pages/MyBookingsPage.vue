@@ -150,6 +150,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n, currentLocale } from 'src/i18n/index.js'
 import InstallAsk from 'src/components/app/InstallAsk.vue'
 import { canInstall, startInstall } from 'src/services/install.js'
+import { dropBooking, noteBooking } from 'src/utils/booking-mine.js'
 import { customerApi, customerConfig, pushSupport, alertsOn, turnAlertsOn, turnAlertsOff } from '../services/bk-customer.js'
 
 const { t, tn } = useI18n()
@@ -178,6 +179,8 @@ const passes = ref([])
 async function load() {
   const res = await customerApi.me()
   me.value = res.ok && res.data?.customer ? res.data : null
+  // Going on to book from here: the booking form asks whether to move one of these instead (this tab only).
+  for (const b of [...(me.value?.upcoming || [])].reverse()) if (b.key) noteBooking(b.id, b.key)
   if (me.value) customerApi.passes().then((r) => { passes.value = r.ok ? (r.data?.passes || []) : [] })
   if (res.ok && res.data && 'sms' in res.data) cfg.value = { ...cfg.value, sms: !!res.data.sms }
   if (me.value) {
@@ -261,6 +264,7 @@ async function toggleAlerts() {
 
 async function signOut(all) {
   await customerApi.signOut(all)
+  dropBooking()
   me.value = null
   step.value = 'contact'
 }

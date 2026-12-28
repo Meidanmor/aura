@@ -56,8 +56,8 @@ const cssVars = computed(() => {
 })
 
 // No categories chosen = every top-level category that has products (2026-11-29, run 5: an empty grid drew
-// nothing, while carousels and the AI's rule checks treat "none" as "all"). Chosen ones come in the Store API's
-// order, as before.
+// nothing, while carousels and the AI's rule checks treat "none" as "all"). Chosen ones come in the
+// order the owner chose them in (2026-12-27; the Store API answers by name).
 async function fetchCategories(ids, ssrContext) {
   const chosen = (ids || []).map(Number).filter((id) => id > 0)
 
@@ -73,6 +73,8 @@ async function fetchCategories(ids, ssrContext) {
     let list = Array.isArray(json) ? json : []
     if (!chosen.length) {
       list = list.filter((c) => !c.parent && c.count > 0 && c.slug !== 'uncategorized')
+    } else {
+      list.sort((a, b) => chosen.indexOf(Number(a.id)) - chosen.indexOf(Number(b.id)))
     }
     return list.map((cat) => ({
       id: cat.id,

@@ -10,6 +10,7 @@
 import { computed, reactive, watch } from 'vue'
 import { bookingApi, failText, ymdIn } from 'src/composables/useBooking.js'
 import { currentLocale, t as i18nT } from 'src/i18n/index.js'
+import { noteBooking } from 'src/utils/booking-mine.js'
 
 const STATUS = {
   requested: 'Your request is waiting for the store',
@@ -40,6 +41,8 @@ export function useBookingPage() {
     s.loading = true
     const res = await bookingApi.manage(id, key)
     s.b = res.ok ? res.data : null
+    // Going on to book from here: the form asks whether to move this one instead (this tab only).
+    if (res.ok) noteBooking(id, key)
     if (!res.ok) s.error = failText(res, res.status === 0 || res.status >= 500 ? t('Something went wrong. Please try again.') : t('This link doesn\'t open a booking. Check the link in your email.'))
     s.loading = false
   }

@@ -44,7 +44,7 @@ const ACCOUNT_BLOCKS = new Set(['account_widget', 'login_form', 'signup_form', '
 
 export function blockOffNow(type) {
   if (!state()) return false
-  return (shopOff() && SHOP_BLOCKS.has(type)) || (accountsOff() && ACCOUNT_BLOCKS.has(type))
+  return (shopOff() && SHOP_BLOCKS.has(type)) || (accountsOff() && (ACCOUNT_BLOCKS.has(type) || String(type).startsWith('customer_')))
 }
 
 /** Catalog mode for one product: no price, no Add to cart (extensions.qwoo.zero_price.catalog). */

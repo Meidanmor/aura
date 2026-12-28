@@ -1311,6 +1311,8 @@ html.qa-editor:not(.qa-au-preview) .sb-au-in,
 html.qa-editor:not(.qa-au-preview) .sb-au-out { outline: 1px dashed rgba(91, 76, 245, .7); outline-offset: -1px; }
 html.qa-editor .sb-aud-guests,
 html.qa-editor .sb-aud-customers { outline: 1px dashed rgba(127, 127, 127, .6); outline-offset: -1px; }
+/* A Customer block with nothing to show (signed out, no such detail) leaves no empty place. */
+.sb-block[class*="sb-block--customer_"]:empty { display: none !important; }
 .account-sample-note { margin: 0; opacity: .75; }
 /* Style → Icon Alignment / Icon Offset of buttons with an icon (src/utils/icon-align.js). */
 .has-icon-align { --ia-al-now: var(--ia-al, center); --ia-off-now: var(--ia-off, 0px); }

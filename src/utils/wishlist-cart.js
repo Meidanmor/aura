@@ -27,6 +27,16 @@ export function addsDirectly(product) {
   return !zeroPriceButton(product)
 }
 
+/** A product with no price that the store doesn't sell (its button goes elsewhere, or it has none). */
+export const notForSale = (product) => !!product && !!zeroPriceButton(product)
+
+/** Follow the button of a product with no price (zeroPriceButton): the owner's link or the product's page. */
+export function followZeroPrice(zero, router) {
+  if (!zero || zero.hide || zero.disabled) return
+  if (zero.to) return router.push(zero.to)
+  if (zero.href) window.open(zero.href, zero.external ? '_blank' : '_self', 'noopener')
+}
+
 export const addingWishlist = ref(false)
 
 /**
@@ -42,7 +52,7 @@ export async function addWishlistToCart() {
     for (const product of ready) {
       await cart.add(product.id, 1, null, {}, null, product, false)
     }
-    const left = (wishlist.state.items || []).length - ready.length
+    const left = (wishlist.state.items || []).length - ready.length - products.filter(notForSale).length
     const message = !ready.length
       ? t('These products need a choice first (a size, a colour…): open each one to add it.')
       : left > 0

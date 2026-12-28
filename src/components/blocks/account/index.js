@@ -8,5 +8,8 @@ const ACCOUNT_BLOCKS = {
   account_title: 'AccountTitleBlock', account_menu: 'AccountMenuBlock', account_welcome: 'AccountWelcomeBlock',
   account_orders: 'AccountOrdersBlock', account_details: 'AccountDetailsBlock', account_logout: 'AccountLogoutBlock',
 }
-export const accountBlocks = {}
+// Customer: one detail of the signed-in shopper per block, on any page.
+const customerData = accountBlock('CustomerDataBlock')
+export const accountBlocks = { customer_initials: accountBlock('CustomerInitialsBlock') }
+for (const kind of ['first_name', 'last_name', 'full_name', 'email', 'phone', 'city', 'orders', 'credit', 'since']) accountBlocks[`customer_${kind}`] = customerData
 for (const [type, name] of Object.entries(ACCOUNT_BLOCKS)) accountBlocks[type] = accountBlock(name)

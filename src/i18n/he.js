@@ -3,6 +3,9 @@ export default {
   // 3D Model block + View in 3D (2026-12-07)
   "View in 3D": "לראות בתלת מימד",
   "See it in your room": "לראות אצלי בחדר",
+  "Tap a dot to see the part up close": "לוחצים על נקודה ורואים את החלק מקרוב",
+  "Previous part": "החלק הקודם",
+  "Next part": "החלק הבא",
   "3D model": "מודל תלת מימד",
   "{name} in 3D": "{name} בתלת מימד",
   "Drag to turn it, pinch or scroll to zoom.": "גוררים כדי לסובב, צובטים או גוללים כדי לקרב.",
@@ -1303,4 +1306,11 @@ export default {
   "Press Enter to see the photo large.": "אפשר ללחוץ Enter כדי לראות את התמונה בגדול.",
   "Add to wishlist: {name}": "הוספה למועדפים: {name}",
   "Remove from wishlist: {name}": "הסרה מהמועדפים: {name}",
+  // The question before a second booking (2026-12-27)
+  "You already have an appointment": "כבר קבעתם תור",
+  "You already have appointments": "כבר קבעתם תורים",
+  "Move it": "להזיז אותו",
+  "Open it": "לפתוח אותו",
+  "To change the time, move it instead of booking a new one.": "רוצים לשנות את השעה? עדיף להזיז את התור הקיים ולא לקבוע חדש.",
+  "Book another appointment": "לקבוע תור נוסף",
 }

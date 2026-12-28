@@ -17,7 +17,7 @@
           <div class="q-ml-sm column items-start">
             <div>{{ product.name }}</div>
             <!-- A plain button inside the link: it never follows the link itself. -->
-            <q-btn :label="needsChoice(product) ? t('Choose options') : t('Add to Cart')" color="secondary" :loading="adding === product.id" @click.prevent.stop="addToCart(product)" />
+            <q-btn v-if="!zeroOf(product)?.hide" :disable="!!zeroOf(product)?.disabled" :label="zeroOf(product) ? zeroOf(product).label : needsChoice(product) ? t('Choose options') : t('Add to Cart')" color="secondary" :loading="adding === product.id" @click.prevent.stop="addToCart(product)" />
           </div>
         </router-link>
         <q-btn class="absolute absolute-top-right" :icon="matClose" flat @click.stop.prevent="removeFromWishlist(product.id)" />
@@ -35,7 +35,8 @@ import { useRouter } from 'vue-router'
 import cart from 'src/stores/cart.js'
 import wishlist from 'src/stores/wishlist.js'
 import { matClose } from '@quasar/extras/material-icons'
-import { addsDirectly, wishlistProducts } from 'src/utils/wishlist-cart.js'
+import { addsDirectly, followZeroPrice, wishlistProducts } from 'src/utils/wishlist-cart.js'
+import { zeroPriceButton } from 'src/utils/zero-price.js'
 import { canQuickChoose, openQuickOptions } from 'src/composables/useQuickOptions.js'
 
 defineProps({
@@ -60,6 +61,11 @@ async function loadProducts() {
 onMounted(() => { mounted.value = true })
 watch([mounted, ids], () => { if (mounted.value) loadProducts() }, { immediate: true })
 const storeProduct = (saved) => products.value.find((p) => Number(p.id) === Number(saved.id)) || null
+// No price: the owner's button (or none), like the product cards.
+const zeroOf = (saved) => {
+  const p = storeProduct(saved)
+  return p ? zeroPriceButton(p) : null
+}
 const needsChoice = (saved) => {
   const p = storeProduct(saved)
   return !!p && !addsDirectly(p)
@@ -73,6 +79,8 @@ async function addToCart(saved) {
   adding.value = saved.id
   try {
     const p = storeProduct(saved) || (await loadProducts()).find((x) => Number(x.id) === Number(saved.id)) || null
+    const zero = p && zeroPriceButton(p)
+    if (zero) return await followZeroPrice(zero, router)
     if (p && addsDirectly(p)) return await cart.add(p.id, 1, null, {}, null, p)
     if (p && canQuickChoose(p)) return openQuickOptions(p)
     await router.push(`/product/${saved.slug}/`)

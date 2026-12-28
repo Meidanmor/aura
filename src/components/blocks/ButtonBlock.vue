@@ -25,10 +25,10 @@
 <script setup>
 import { zeroPriceButton } from 'src/utils/zero-price.js'
 import { useAriaLabel } from 'src/utils/aria-label.js'
-import { computed, inject, onMounted, ref } from 'vue'
+import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import wishlist from 'src/stores/wishlist.js'
-import { addWishlistToCart, addingWishlist } from 'src/utils/wishlist-cart.js'
+import { addWishlistToCart, addingWishlist, notForSale, wishlistProducts } from 'src/utils/wishlist-cart.js'
 import cart from 'src/stores/cart.js'
 import { formatCurrency } from 'src/utils/formatters.js'
 import { fetchProductById } from 'src/api/woocommerce.js'
@@ -120,11 +120,18 @@ const closeDrawer = inject('closeDrawer', null)
 const mounted = ref(false)
 onMounted(() => { mounted.value = true })
 const wishlistCount = computed(() => (mounted.value ? (wishlist.state.items || []).length : 0))
+// …and while nothing in it is for sale (every saved product has no price).
+const nothingToAdd = ref(false)
+watch(() => (mounted.value && d.value.click_action === 'wishlist_to_cart' ? (wishlist.state.items || []).map((i) => i.id).join(',') : ''), async (ids) => {
+  if (!ids) return void (nothingToAdd.value = false)
+  const products = await wishlistProducts()
+  nothingToAdd.value = products.length > 0 && products.every(notForSale)
+}, { immediate: true })
 const wishlistAdding = computed(() => d.value.click_action === 'wishlist_to_cart' && addingWishlist.value)
 const run = computed(() => {
   if (props.action) return props.action
   if (d.value.click_action === 'close_drawer') return closeDrawer
-  if (d.value.click_action === 'wishlist_to_cart') return wishlistCount.value ? addWishlistToCart : null
+  if (d.value.click_action === 'wishlist_to_cart') return wishlistCount.value && !nothingToAdd.value ? addWishlistToCart : null
   return cartProductId.value ? addProduct : null
 })
 

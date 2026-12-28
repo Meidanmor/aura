@@ -12,14 +12,15 @@
         <!-- The store's price, escaped by formatStoreAmount. -->
         <div v-if="d.show_price !== false && item.price" class="wli__price" v-html="item.price" />
         <q-btn
-            v-if="d.show_add !== false"
+            v-if="d.show_add !== false && !item.zero?.hide"
+            :disable="!!item.zero?.disabled"
             class="wli__add"
             color="secondary"
             size="sm"
             unelevated
             no-caps
             :loading="adding === item.id"
-            :label="item.direct ? (d.add_label || t('Add to Cart')) : t('Choose options')"
+            :label="item.zero ? item.zero.label : item.direct ? (d.add_label || t('Add to Cart')) : t('Choose options')"
             @click="add(item)"
         />
       </div>
@@ -35,7 +36,9 @@ import { matClose } from '@quasar/extras/material-icons'
 import cart from 'src/stores/cart.js'
 import wishlist from 'src/stores/wishlist.js'
 import { productsHidden } from 'src/utils/shop-mode.js'
-import { addsDirectly, wishlistProducts } from 'src/utils/wishlist-cart.js'
+import { addsDirectly, followZeroPrice, wishlistProducts } from 'src/utils/wishlist-cart.js'
+import { zeroPriceButton } from 'src/utils/zero-price.js'
+import { productPriceHtml } from 'src/utils/product-price.js'
 import { canQuickChoose, openQuickOptions } from 'src/composables/useQuickOptions.js'
 import { formatStoreAmount } from 'src/utils/formatters.js'
 import { resolveGlobalColor } from 'src/utils/resolve-global-color.js'
@@ -87,9 +90,11 @@ const items = computed(() => {
       id: Number(s.id),
       name: p?.name || s.name || '',
       image,
-      price: p?.prices ? formatStoreAmount(p.prices, p.prices.price) : '',
+      // No price: the owner's text, never '0 ₪' (2026-12-27).
+      price: p?.extensions?.qwoo?.zero_price ? productPriceHtml(p) : p?.prices ? formatStoreAmount(p.prices, p.prices.price) : '',
       to: pathOf(p) || s.slug || '',
       direct: p ? addsDirectly(p) : false,
+      zero: p ? zeroPriceButton(p) : null,
       product: p || null,
     }
   })
@@ -98,6 +103,7 @@ const items = computed(() => {
 const adding = ref(0)
 async function add(item) {
   if (item.sample) return
+  if (item.zero) return followZeroPrice(item.zero, router)
   if (!item.direct) {
     // Options are chosen in the popup (QuickOptions.vue); what it can't show opens its page.
     if (canQuickChoose(item.product)) return openQuickOptions(item.product)

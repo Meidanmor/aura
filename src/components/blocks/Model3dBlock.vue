@@ -3,7 +3,7 @@
       v-if="src || editor"
       ref="rootEl"
       class="m3d"
-      :class="[`m3d--${mode}`, `m3d-look-${lookClass}`, mode === 'travel' ? `m3d-ly-${layer}` : null, editor ? 'm3d--edit' : null, { 'm3d--ready': shown, 'm3d--picking': picking, 'm3d--open': openPoint >= 0 }]"
+      :class="[`m3d--${mode}`, `m3d-look-${lookClass}`, mode === 'travel' ? `m3d-ly-${layer}` : null, editor ? 'm3d--edit' : null, { 'm3d--ready': shown, 'm3d--closeups': closeups, 'm3d--picking': picking, 'm3d--open': openPoint >= 0 }]"
       :style="vars"
   >
     <div ref="stageEl" class="m3d-stage" :style="{ backgroundColor: (mode !== 'travel' && bgNow) || undefined }">
@@ -14,6 +14,8 @@
           <source v-if="posterWebp" type="image/webp" :srcset="posterWebp" :sizes="/\s\d+w/.test(posterWebp) ? POSTER_SIZES : undefined" />
           <img class="m3d-poster" :src="poster" :srcset="posterSet" :sizes="posterSet ? POSTER_SIZES : undefined" alt="" aria-hidden="true" :loading="first ? 'eager' : 'lazy'" :fetchpriority="first ? 'high' : undefined" decoding="async" draggable="false" />
         </picture>
+        <!-- A model that switches on (scroll-model.js, glow): its light, drawn over it and on the words under it. -->
+        <div v-if="mode === 'travel'" ref="shineEl" class="m3d-shine" aria-hidden="true"><i /><i /></div>
         <div v-if="!src && editor" class="m3d-empty">{{ emptyNote }}</div>
       </div>
       <svg class="m3d-line" aria-hidden="true" focusable="false"><line ref="lineEl" x1="0" y1="0" x2="0" y2="0" /></svg>
@@ -32,7 +34,13 @@
           <button type="button" class="m3d-close" :aria-label="t('Close')" @click="closePoint">×</button>
           <h3 class="m3d-title" v-bind="titleText">{{ points[openPoint].title }}</h3>
           <p v-if="points[openPoint].body" class="m3d-body" v-bind="bodyText">{{ points[openPoint].body }}</p>
+          <div v-if="closeups && points.length > 1" class="m3d-nav">
+            <button type="button" :aria-label="t('Previous part')" @click="stepPoint(-1)"><span aria-hidden="true">‹</span></button>
+            <span dir="ltr">{{ openPoint + 1 }} / {{ points.length }}</span>
+            <button type="button" :aria-label="t('Next part')" @click="stepPoint(1)"><span aria-hidden="true">›</span></button>
+          </div>
         </div>
+        <button v-else-if="closeups && shown" type="button" class="m3d-hint" @click="togglePoint(0)">{{ t('Tap a dot to see the part up close') }}</button>
       </div>
       <div v-if="picking" class="m3d-pick-note" role="status">{{ t('Tap the model where the point goes.') }}</div>
     </div>
@@ -92,11 +100,13 @@ const angles = computed(() => (Array.isArray(d.value.angles) ? d.value.angles : 
   view: viewOf(a?.view), spot: spotOf(a?.spot), zoom: a?.zoom || '',
   bg: resolveGlobalColor(a?.bg || ''), light: a?.light || '', variant: String(a?.variant || '').trim(),
   side: ['start', 'end'].includes(a?.side) ? a.side : 'center',
-  size: Math.min(250, Math.max(40, Number(a?.size) || 100)) / 100, raise: Math.min(50, Math.max(-50, Number(a?.raise) || 0)),
+  size: Math.min(250, Math.max(40, Number(a?.size) || 100)) / 100, phone: Math.min(200, Math.max(50, Number(a?.size_phone) || 100)) / 100, raise: Math.min(50, Math.max(-50, Number(a?.raise) || 0)),
 })))
 const points = computed(() => (Array.isArray(d.value.points) ? d.value.points : [])
-  .map((pt) => ({ title: String(pt?.title || ''), body: String(pt?.body || ''), spot: spotOf(pt?.spot) }))
+  .map((pt) => ({ title: String(pt?.title || ''), body: String(pt?.body || ''), spot: spotOf(pt?.spot), view: viewOf(pt?.view) }))
   .filter((pt) => pt.title && pt.spot))
+// Points with their own close-up: the camera flies to the part, arrows go on to the next one, closing shows the whole model again.
+const closeups = computed(() => mode.value === 'turn' && points.value.some((pt) => pt.view))
 const mode = computed(() => (['story', 'travel'].includes(d.value.mode) && angles.value.length ? d.value.mode : 'turn'))
 // Moved by the scroll (a story or a travelling model), not by the shopper's hand.
 const moves = computed(() => mode.value !== 'turn')
@@ -127,7 +137,8 @@ const vars = computed(() => {
     out['--m3-x0'] = mid ? '0' : a.side === 'start' ? '-21' : '21'
     out['--m3-y0'] = `${-a.raise}%`
     out['--m3-y0m'] = `${-a.raise - (mid ? 9 : 17)}%`
-    out['--m3-k0m'] = String(a.size * (mid ? 0.9 : 0.74))
+    out['--m3-k0'] = String(a.size)
+    out['--m3-k0m'] = String(a.size * a.phone * (mid ? 0.9 : 0.74))
   }
   out['--m3-len'] = String(1 + Math.max(0, angles.value.length - 1) * (PACE[d.value.pace] || PACE.normal))
   return out
@@ -154,6 +165,7 @@ const stageEl = ref(null)
 const viewEl = ref(null)
 const textsEl = ref(null)
 const lineEl = ref(null)
+const shineEl = ref(null)
 let mv = null
 let baseView = null
 let gone = false
@@ -212,7 +224,28 @@ function frame(now) {
   if (playing) sm.play(dt / 1000)
   pose(flow.at)
   sm.draw(now)
+  shine()
   if (near && (playing || leaning || flow.at !== flow.goal)) flow.raf = requestAnimationFrame(frame)
+}
+/** A model that switches on: its glare, its pool of light, and the last stop's words, which only its light shows. */
+let power = -1
+function shine() {
+  const g = sm.glow()
+  const el = shineEl.value
+  if (!g || !el || (!g.k && !power)) return
+  if (g.k !== power) {
+    power = g.k
+    el.style.opacity = g.at.length ? power : 0 // lamps with no "glow" points light the scene only
+    fadeWords()
+  }
+  if (!power) return
+  const W = viewEl.value.offsetWidth
+  const H = viewEl.value.offsetHeight
+  const xs = g.at.map((p) => p[0] * W)
+  const ys = g.at.map((p) => p[1] * H)
+  const mid = (l) => l.reduce((a, b) => a + b, 0) / (l.length || 1)
+  el.style.transform = `translate3d(${mid(xs).toFixed(1)}px,${mid(ys).toFixed(1)}px,0)`
+  ;[...el.children].forEach((c, i) => { if (g.at[i]) c.style.transform = `translate3d(${(xs[i] - mid(xs)).toFixed(1)}px,${(ys[i] - mid(ys)).toFixed(1)}px,0)` })
 }
 function run(f) {
   flow.goal = f
@@ -238,6 +271,8 @@ async function start() {
     decay: moves.value ? (phone() ? '1' : '140') : '90',
     scrub: scrub.value,
   })
+  // Close-ups: the dots zoom, and the wheel keeps scrolling the page.
+  if (closeups.value) mv.setAttribute('disable-zoom', '')
   // A story is turned by the scroll: in the Store builder the owner may turn it, but the wheel keeps scrolling.
   if (moves.value) mv.setAttribute('disable-zoom', '')
   mv.addEventListener('load', onLoad)
@@ -345,6 +380,7 @@ let host = null
 let stopsAt = []
 let stageW = 0
 let stopEls = []
+let firstAt = Infinity // where the opening words stand before any scroll: they are never faded there
 function measureTravel() {
   host = rootEl.value?.closest('.sb-container') || null
   const own = rootEl.value?.closest('.sb-block')
@@ -355,6 +391,7 @@ function measureTravel() {
     .filter((b) => b !== own && b.classList.contains('sb-block--section') && b.getClientRects().length)
     .slice(0, angles.value.length)
   stopEls = inner.map((b) => b.querySelector('.sb-inner')?.firstElementChild || b)
+  firstAt = stopEls[0] ? stopEls[0].getBoundingClientRect().top + window.scrollY : Infinity
   stopsAt = inner.map((b) => { const r = b.getBoundingClientRect(); return r.top - top + r.height / 2 })
   // Phones: a section that opens the page stands at its first angle until the page moves, as its still picture does.
   const rest = top + window.scrollY
@@ -366,7 +403,9 @@ function fadeWords() {
   const on = phone() && layer.value !== 'front' && !reduced()
   const vh = window.innerHeight
   for (const el of stopEls) {
-    const o = on ? Math.min(1, Math.max(0, (el.getBoundingClientRect().top - vh * 0.5) / (vh * 0.1))) : 1
+    // The last stop's words leave together with the picture, so they never reach it.
+    let o = on && (el !== stopEls.at(-1) || stopEls.length < 2) ? Math.min(1, Math.max(0, 1 + (el.getBoundingClientRect().top - (el === stopEls[0] ? Math.min(firstAt, vh * 0.6) : vh * 0.6)) / (vh * 0.1))) : 1
+    if (sm && power >= 0 && el === stopEls.at(-1) && stopEls.length > 1 && !reduced()) o = Math.min(o, 0.08 + 0.92 * power)
     const v = o >= 1 ? '' : o.toFixed(2)
     if (el.style.opacity !== v) { el.style.opacity = v; el.style.pointerEvents = o < 0.3 ? 'none' : '' }
   }
@@ -392,7 +431,7 @@ function standAt(a) {
   const small = phone()
   const rtl = getComputedStyle(stageEl.value).direction === 'rtl'
   const x = small || a.side === 'center' ? 0 : (a.side === 'start') === rtl ? 21 : -21
-  return { x, y: -(a.raise || 0) - (small ? (a.side === 'center' ? 9 : 17) : 0), z: small ? (a.side === 'center' ? 0.9 : 0.74) : 1 }
+  return { x, y: -(a.raise || 0) - (small ? (a.side === 'center' ? 9 : 17) : 0), z: small ? (a.side === 'center' ? 0.9 : 0.74) * a.phone : 1 }
 }
 function moveStand(x, y) {
   stand.tx = x
@@ -580,8 +619,15 @@ function turnToPoint(i) {
   const pt = points.value[i]
   if (!mv || !ready.value || !pt) return
   mv.autoRotate = false
-  const now = readView(mv)
-  setView(mv, viewAtSpot(pt.spot, now.radius * 0.9, now.fov))
+  // From how it stood before the first point: it used to come closer with every tap.
+  home = home || readView(mv)
+  setView(mv, pt.view || viewAtSpot(pt.spot, home.radius * 0.9, home.fov))
+}
+let home = null
+function stepPoint(by) {
+  const n = points.value.length
+  const next = (openPoint.value + by + n) % n
+  if (next !== openPoint.value) togglePoint(next)
 }
 function togglePoint(i) {
   if (openPoint.value === i) { closePoint(); return }
@@ -593,6 +639,8 @@ function togglePoint(i) {
 function closePoint() {
   openPoint.value = -1
   for (const el of mv?.querySelectorAll('.m3d-dot') || []) el.classList.remove('on')
+  if (mv && home && closeups.value) setView(mv, home)
+  home = null
   if (mv && d.value.auto_rotate && !reduced()) mv.autoRotate = true
   placeSoon(true)
 }
@@ -659,7 +707,9 @@ function place(fresh) {
   const M = 16
   const GAP = 56
   // Beside the model where there's room (the text never covers it), else next to the dot.
-  const span = modelSpan(vr.left - sr.left)
+  // A close-up fills the middle of the stage: its text stands at the edge, on the dot's side.
+  const near3 = mode.value === 'turn' && !!points.value[openPoint.value]?.view
+  const span = near3 ? null : modelSpan(vr.left - sr.left)
   const rStart = span ? Math.max(dx + GAP, span.r + 24) : dx + GAP
   const lEnd = span ? Math.min(dx - GAP, span.l - 24) : dx - GAP
   const room = { r: W - M - rStart, l: lEnd - M }
@@ -673,7 +723,7 @@ function place(fresh) {
     side = want
   }
   // No room beside the model: the stage's edge, covering as little of it as it can.
-  let x = side === 'r' ? rStart : lEnd - bw
+  let x = near3 ? (side === 'r' ? W * 0.94 - bw : W * 0.06) : side === 'r' ? rStart : lEnd - bw
   x = Math.min(W - M - bw, Math.max(M, x))
   const ty = Math.min(H - M - bh, Math.max(M, dy - bh / 2))
   boxY = fresh || boxY === null ? ty : boxY + (ty - boxY) * 0.35
@@ -834,6 +884,13 @@ onBeforeUnmount(() => {
 .m3d:not(.m3d--ready) .m3d-view :is(model-viewer, .m3d-canvas) { opacity: 0; }
 .m3d-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 :is(.m3d--travel, .m3d--story) .m3d-poster { transition-duration: .12s; }
+/* rtl:begin:ignore */
+.m3d-shine { position: absolute; top: 0; left: 0; width: 0; height: 0; opacity: 0; pointer-events: none; will-change: transform, opacity; }
+/* The pool of light: out of the lamp, down over the words. */
+.m3d-shine::before { content: ''; position: absolute; left: -75svh; top: -46svh; width: 150svh; height: 130svh; background: radial-gradient(50% 50% at 50% 35%, rgba(255, 244, 220, .2), rgba(255, 232, 186, .1) 34%, rgba(255, 226, 170, .035) 66%, transparent); }
+.m3d-shine i { position: absolute; left: -21svh; top: -21svh; width: 42svh; height: 42svh; background: radial-gradient(closest-side, rgba(255, 252, 244, .95) 0, rgba(255, 247, 228, .5) 14%, rgba(255, 238, 202, .2) 32%, rgba(255, 230, 180, .06) 62%, transparent); }
+@media (max-width: 767px) { .m3d-shine i { left: -17svh; top: -17svh; width: 34svh; height: 34svh; } }
+/* rtl:end:ignore */
 .m3d-empty { position: absolute; inset: 16px; display: grid; place-items: center; padding: 24px; border: 1px dashed currentColor; border-radius: 12px; opacity: .65; text-align: center; font-size: 14px; }
 
 /* Travels through its section: the block covers the section it sits in, the stage stays on screen, the section's own blocks
@@ -855,6 +912,8 @@ onBeforeUnmount(() => {
 /* rtl:end:ignore */
 :is([dir="rtl"], .q-body--rtl) .m3d--travel { --m3-flip: -1; }
 .m3d--travel .m3d-line, .m3d--travel .m3d-texts { display: none; }
+
+.m3d--travel .m3d-poster { transform: scale(var(--m3-k0, 1)); }
 
 @media (max-width: 767px) {
   .m3d--travel .m3d-view { transform: translate3d(0, var(--m3-y0m, 0%), 0); }
@@ -901,6 +960,19 @@ onBeforeUnmount(() => {
 .m3d-step--point { pointer-events: auto; }
 .m3d-close { position: absolute; inset-block-start: 6px; inset-inline-end: 8px; border: 0; background: none; font-size: 22px; line-height: 1; cursor: pointer; color: inherit; padding: 4px 8px; }
 .m3d-step--point .m3d-title { padding-inline-end: 28px; }
+.m3d-nav { display: flex; align-items: center; gap: 12px; margin-top: 16px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.m3d-nav button { width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 1px solid color-mix(in srgb, currentColor 30%, transparent); border-radius: 50%; background: none; color: inherit; font-size: 24px; line-height: 1; cursor: pointer; }
+.m3d-nav button:hover { border-color: var(--m3-accent-c); color: var(--m3-accent-c); }
+.m3d-nav button:focus-visible, .m3d-hint:focus-visible { outline: 2px solid var(--m3-accent-c); outline-offset: 3px; }
+.m3d-nav button span { transform: translateY(-2px); }
+:is([dir="rtl"], .q-body--rtl) .m3d-nav button span { transform: translateY(-2px) scaleX(-1); }
+.m3d-hint { position: absolute; inset-block-end: 24px; inset-inline-start: 5%; width: fit-content; max-width: 90%; padding: 10px 18px; min-height: 44px; border: 1px solid color-mix(in srgb, currentColor 25%, transparent); border-radius: 99px; background: none; color: inherit; font: inherit; font-size: 15px; pointer-events: auto; cursor: pointer; }
+.m3d--closeups .m3d-dot { animation: m3d-pulse 2.6s ease-out infinite; }
+.m3d--closeups .m3d-dot.on { animation: none; }
+/* A finger needs more than the dot's own 16px. */
+.m3d--closeups .m3d-dot::after { content: ""; position: absolute; inset: -14px; border-radius: 50%; }
+@keyframes m3d-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--m3-accent-c) 55%, transparent); } 70%, 100% { box-shadow: 0 0 0 14px transparent; } }
+@media (prefers-reduced-motion: reduce) { .m3d--closeups .m3d-dot { animation: none; } }
 
 /* Arrow to the part: the script places the box (from the inline start) and draws the line. */
 .m3d-step--arrow { position: absolute; inset-block-start: 0; inset-inline-start: 0; width: min(280px, 38%); transition: opacity .45s ease; }
@@ -967,5 +1039,8 @@ onBeforeUnmount(() => {
   .m3d--turn .m3d-texts { position: static; }
   .m3d--turn .m3d-step--point { position: relative !important; inset: auto !important; width: auto !important; transform: none !important; margin-top: 12px; }
   .m3d--turn .m3d-step--point.m3d-step--arrow { padding: 0 16px 16px; }
+  /* Close-ups: the text's place is kept, so the page never jumps when a part opens. */
+  .m3d--closeups .m3d-texts { min-height: 210px; }
+  .m3d--closeups .m3d-hint { position: static; display: block; margin: 16px auto 0; }
 }
 </style>

@@ -8,6 +8,18 @@
       {{ problem || t('Booking isn\'t open right now. Please check back soon.') }}
     </div>
 
+    <!-- Before a second booking: the one they already have, to move it instead (2026-12-27: a client who meant to
+         move her appointment booked another one). -->
+    <section v-else-if="askFirst" class="qbk__card qbk__mine" :aria-label="t('You already have an appointment')">
+      <b class="qbk__done-h" :class="titleText.class">{{ mine.length > 1 ? t('You already have appointments') : t('You already have an appointment') }}</b>
+      <div v-for="b in mine" :key="b.id" class="qbk__mrow">
+        <span class="qbk__metext"><b>{{ b.service }}</b><small>{{ mineWhen(b) }}<template v-if="b.status === 'requested'"> · {{ t('Waiting for the store') }}</template></small></span>
+        <router-link class="qbk__mini qbk__mgo" :to="mineLink(b)">{{ b.can_move ? t('Move it') : t('Open it') }}</router-link>
+      </div>
+      <p class="qbk__note">{{ t('To change the time, move it instead of booking a new one.') }}</p>
+      <button type="button" class="qbk__link qbk__another" @click="askedMine = true">{{ t('Book another appointment') }}</button>
+    </section>
+
     <template v-else>
       <ol class="qbk__steps" :aria-label="t('Steps')">
         <li v-for="(s, n) in stepNames" :key="s.key" :class="{ on: step === s.key, done: n < stepIndex }" :aria-current="step === s.key ? 'step' : null" :tabindex="step === s.key ? -1 : null">{{ s.label }}</li>
@@ -298,6 +310,9 @@ import { bookingApi, failText, moneyText, shopperZone } from 'src/composables/us
 import cart from 'src/stores/cart.js'
 import { headerOffset } from 'src/composables/useAnchorSpy.js'
 import { canRemember, dropPerson, loadPeople, savePerson } from 'src/utils/booking-people.js'
+import { dropBooking, knownBookings, noteBooking } from 'src/utils/booking-mine.js'
+import { useAccount } from 'src/composables/useAccount.js'
+import { isEditorMode } from 'src/utils/config-loader.js'
 import BookingFormFill from 'components/booking/BookingFormFill.vue'
 
 /**
@@ -514,11 +529,47 @@ function facts(s) {
   return parts.join(' · ')
 }
 
+/* The bookings this customer already has: signed in, or this browser holds their link (utils/booking-mine.js). */
+const mine = ref([])
+const askedMine = ref(false)
+const askFirst = computed(() => mine.value.length > 0 && !askedMine.value && ['service', 'time'].includes(step.value))
+const stillOn = (b) => ['confirmed', 'pending', 'requested'].includes(b?.status) && new Date(b.start).getTime() > Date.now()
+function addMine(list) {
+  const all = new Map([...mine.value, ...list.filter(stillOn)].map((b) => [b.id, b]))
+  mine.value = [...all.values()].sort((a, b) => String(a.start).localeCompare(String(b.start))).slice(0, 5)
+}
+const mineLink = (b) => (b.key ? `/booking/${b.id}?k=${b.key}` : '/my-account/appointments')
+const mineWhen = (b) => {
+  const at = new Date(String(b.local || '').replace(' ', 'T'))
+  return Number.isNaN(at.getTime()) ? '' : `${at.toLocaleDateString(currentLocale(), { weekday: 'long', day: 'numeric', month: 'long' })}, ${b.local.slice(11, 16)}`
+}
+async function loadKnown() {
+  const known = isEditorMode() ? [] : knownBookings()
+  const found = await Promise.all(known.map(async ({ id, k }) => {
+    const res = await bookingApi.manage(id, k)
+    if (res.ok && stillOn(res.data)) return { ...res.data, key: k }
+    // Over, cancelled, or a link that doesn't work any more: forgotten. No connection: kept for next time.
+    if (res.ok || res.status === 404) dropBooking(id)
+    return null
+  }))
+  addMine(found.filter(Boolean))
+}
+// A signed-in shopper of a store (Openly Bookings: My bookings keeps their links here, MyBookingsPage).
+const { user: account } = useAccount()
+onMounted(() => {
+  if (BK || isEditorMode()) return
+  watch(() => account.value?.id, async (id) => {
+    if (!id) return
+    const res = await bookingApi.mine()
+    if (res.ok && Array.isArray(res.data?.bookings)) addMine(res.data.bookings)
+  }, { immediate: true })
+})
+
 onMounted(async () => {
   mounted.value = true
   let pageLang = ''
   try { pageLang = document.documentElement.lang || '' } catch { /* no document */ }
-  const [res] = await Promise.all([bookingApi.services(fixedService.value, pageLang), loadInvite()])
+  const [res] = await Promise.all([bookingApi.services(fixedService.value, pageLang), loadInvite(), loadKnown().catch(() => {})])
   info.value = res.ok ? res.data : null
   if (!res.ok) problem.value = failText(res, res.status === 0 || res.status >= 500 ? t('Something went wrong. Please try again.') : '')
   loading.value = false
@@ -527,6 +578,8 @@ onMounted(async () => {
   try { q = new URLSearchParams(location.search) } catch { /* no location */ }
   const code = q?.get('pass') || ''
   if (code) passCode.value = code.slice(0, 12)
+  // Came to use a package or to take the time kept for them: a new booking is what they want.
+  if (code || q?.get('claim')) askedMine.value = true
   if (q?.get('claim') && await claimTime(q.get('claim'))) { await nextTick(); quiet = false; return }
   if (list.value.length === 1) chooseService(list.value[0])
   else {
@@ -689,6 +742,8 @@ const groups = computed(() => {
   ]
 })
 watch(date, () => { slot.value = null; problem.value = '' })
+// Already choosing a time: the question never comes up in the middle.
+watch(slot, (s) => { if (s) askedMine.value = true })
 const zone = ref('')
 onMounted(() => { zone.value = shopperZone() })
 const zoneNote = computed(() => {
@@ -800,6 +855,7 @@ function editPerson() { editing = person.value; remember.value = true; mode.valu
 // Often a child or a partner: the phone and email stay, the name doesn't.
 const someoneElse = () => emptyForm({ email: form.email, phone: form.phone, address: form.address })
 function forgetPerson() {
+  dropBooking()
   people.value = dropPerson(people.value, person.value)
   if (people.value.length) usePerson(people.value[0])
   else emptyForm()
@@ -883,7 +939,9 @@ async function submit() {
     // Missed bookings: online booking is closed for them (or needs a payment this place can't take): the message says whom to contact.
     if (/noshow/.test(String(res.data?.code || ''))) { problem.value = failText(res, t('Please contact us to book.')); return }
     if (!res.ok) { problem.value = failText(res, t('Something went wrong. Please try again.')); showWrong(res); if (res.status === 410 || res.status === 409) backToTimes(); return }
+    const keep = mode.value === 'saved' || remember.value // before keepPerson(), which ends an edit
     keepPerson()
+    if (res.data?.id && res.data?.key) noteBooking(res.data.id, res.data.key, keep)
     done.value = res.data
     hold.value = null
     clearInterval(ticker)
@@ -944,6 +1002,13 @@ function again() {
 .qbk__sum { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
 .qbk__sum > div { flex: 1; display: grid; min-width: 0; }
 .qbk__link { background: none; border: 0; padding: 0; color: var(--qbk-accent); text-decoration: underline; cursor: pointer; font: inherit; }
+.qbk__mine { display: grid; gap: 12px; max-width: 560px; }
+.qbk__mrow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; border: 1px solid var(--qbk-line); border-radius: 12px; padding: 12px 14px; }
+.qbk__mrow .qbk__metext { flex: 1 1 180px; }
+.qbk__mrow small { opacity: .75; }
+.qbk__mine .qbk__mgo { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 20px; border: 0; border-radius: 10px; background: var(--qbk-accent); color: var(--qbk-on, #fff); font-weight: 600; text-decoration: none; }
+.qbk__mine .qbk__note { margin: 0; }
+.qbk__another { justify-self: start; min-height: 44px; }
 .qbk__mon-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 .qbk__arrow { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--qbk-line); background: transparent; color: inherit; cursor: pointer; font-size: 1.1em; }
 .qbk__arrow:disabled { opacity: .3; cursor: default; }

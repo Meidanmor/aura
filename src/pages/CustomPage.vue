@@ -1,6 +1,6 @@
 <template>
   <ErrorNotFound v-if="notFound" />
-  <div v-else-if="page" class="custom-page">
+  <div v-else-if="page" class="custom-page" :class="{ 'custom-page--legal': legal }">
     <div v-if="page.crumbs?.length || (page.show_title !== false && page.title)" class="container">
       <!-- A page inside other pages: the trail back up (Home › About › Team). -->
       <q-breadcrumbs v-if="page.crumbs?.length" class="custom-page-crumbs">
@@ -64,7 +64,8 @@ export async function pageAt(path, origin = '') {
   const entry = (list?.pages || []).find((p) => plain(pathOf(p)) === plain(path))
   if (!entry) return null
   const page = await loadPageConfig(`page-${entry.id}`, false, origin)
-  return page?.sections ? page : null
+  // The page's file has no role; the list does (privacy, terms, returns).
+  return page?.sections ? { ...page, role: entry.role || '' } : null
 }
 </script>
 
@@ -115,6 +116,8 @@ const router = useRouter()
 const here = computed(() => route.params.pagePath)
 const page = ref(null)
 const notFound = ref(false)
+// Privacy, terms, shipping & returns: long texts whose titles stay under the page's own title in size.
+const legal = computed(() => ['privacy', 'terms', 'returns'].includes(page.value?.role))
 const { seoData } = useSeoMeta()
 
 if (process.env.SERVER) {
@@ -161,7 +164,7 @@ onMounted(() => {
     }
   })
   if (page.value?.id) {
-    unsubscribePublished = onPublishedConfigUpdate(`page-${page.value.id}`, (data) => (page.value = data))
+    unsubscribePublished = onPublishedConfigUpdate(`page-${page.value.id}`, (data) => (page.value = { ...data, role: page.value?.role || '' }))
   }
 })
 onUnmounted(() => {
@@ -191,5 +194,19 @@ watch(here, (path, before) => {
 }
 .custom-page-crumbs + .custom-page-title {
   margin-top: 12px;
+}
+/* Under 1232px the title lines up with the text below it, instead of touching the screen's edge. */
+@media (max-width: 1231px) {
+  .custom-page > .container { padding-inline: 16px; }
+}
+.custom-page--legal :deep(.text-block h2) {
+  margin: 1.2em 0 0.4em;
+  font-size: clamp(20px, 2.4vw, 26px);
+  line-height: 1.3;
+}
+.custom-page--legal :deep(.text-block h3) {
+  margin: 1em 0 0.4em;
+  font-size: 18px;
+  line-height: 1.3;
 }
 </style>
