@@ -12,7 +12,7 @@
     <template v-else-if="term">
       <p v-if="!count" class="search-page__note">{{ t('No results for “{q}”', { q: term }) }}</p>
       <!-- No dead end (2026-11-26): a way on to the products. -->
-      <q-btn v-if="!count" to="/products" unelevated no-caps color="secondary" class="q-mt-md" :label="t('Browse all products')" />
+      <q-btn v-if="!count && !productsHidden()" to="/products" unelevated no-caps color="secondary" class="q-mt-md" :label="t('Browse all products')" />
 
       <div v-if="results.categories.length" class="search-page__group">
         <h2 class="search-page__h2 text-h6">{{ t('Categories') }}</h2>
@@ -56,6 +56,7 @@ import BlogCard from 'src/components/blog/BlogCard.vue'
 import { search, searchTypes } from 'src/api/search.js'
 import { loadPageConfig } from 'src/utils/config-loader.js'
 import { useSeoMeta } from 'src/composables/useSeo.js'
+import { productsHidden } from 'src/utils/shop-mode.js'
 import { useI18n } from 'src/i18n/index.js'
 
 const { t } = useI18n()

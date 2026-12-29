@@ -11,6 +11,8 @@ import { dirname, resolve } from 'node:path'
 import { isBookings, bookingsSwapVite, bookingsSwapEsbuild } from './src-book/build-config.js'
 // Openly's demo stores (QWOO_APP=demos): one storefront for every demo (src-ssr/demos/). Unset: the store build.
 // One build for every store (QWOO_SHARED=1, scripts/pack-build.mjs): no store's name, colours or addresses in it.
+// Websites without a store (QWOO_APP=site): the same pages without the shop (src-site/). Unset: the store build.
+import { isSite, siteSwapVite, writeGoodbyeWorker } from './src-site/build-config.js'
 import { isDemos, demosSwapEsbuild, dropSampleContent, isShared, sharedSwapEsbuild } from './src-ssr/demos/build-config.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -81,6 +83,7 @@ export default defineConfig((ctx) => {
   const BOOK = isBookings()
   const DEMOS = isDemos()
   const SHARED = isShared()
+  const SITE = isSite()
   // The demos build: nothing of the sample store in public/ (name, languages, colours); each demo's own come live.
   const appConfig = DEMOS || SHARED ? {} : loadAppConfig()
   // Openly Bookings: no build-time store colours (each business's come with its page: render.js siteHead).
@@ -152,6 +155,8 @@ export default defineConfig((ctx) => {
       // The demos and booking apps: the sample store's files must not stay in public/ on Vercel (served
       // before the server, so every site showed aura's own icons). The store build: scripts/after-build.mjs.
       ...(BOOK || DEMOS ? { afterBuild () { dropSampleContent(__dirname) } } : {}),
+      // A website has no service worker: only one that removes a store's old one (src-site/build-config.js).
+      ...(SITE ? { afterBuild ({ quasarConf }) { writeGoodbyeWorker(quasarConf.build.distDir) } } : {}),
       // vueRouterBase,
       // vueDevtools,
       // vueOptionsAPI: false,
@@ -189,6 +194,8 @@ export default defineConfig((ctx) => {
         ...(BOOK ? { QWOO_APP: 'book' } : {}),
         // Openly's demo stores (src-ssr/demos/): which app this is.
         ...(DEMOS ? { QWOO_APP: 'demos' } : {}),
+        // Websites without a store (src-site/): which app this is.
+        ...(SITE ? { QWOO_APP: 'site' } : {}),
         // One build for every store (src-ssr/shared-build.js).
         ...(SHARED ? { QWOO_SHARED: '1' } : {}),
       },
@@ -309,6 +316,8 @@ export default defineConfig((ctx) => {
         };
         // Openly Bookings: the store modules it doesn't use are swapped for its own (src-book/build-config.js).
         if (BOOK) viteConf.plugins = [bookingsSwapVite(__dirname), ...(viteConf.plugins || [])]
+        // Websites without a store: the shop modules are swapped for small stand-ins (src-site/build-config.js).
+        if (SITE) viteConf.plugins = [siteSwapVite(__dirname), ...(viteConf.plugins || [])]
       },
     },
 
@@ -464,7 +473,8 @@ devServer: {
       // manualStoreHydration: true,
       // manualPostHydrationTrigger: true,
 
-      pwa: true,
+      // A website without a store has no offline mode, push or home screen app.
+      pwa: !SITE,
       // pwaOfflineHtmlFilename: 'offline.html', // do NOT use index.html as name!
 
       // pwaExtendGenerateSWOptions (cfg) {},

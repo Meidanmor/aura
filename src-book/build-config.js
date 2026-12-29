@@ -46,10 +46,15 @@ const SERVER_SWAPS = [
 ]
 
 export function bookingsSwapVite(root) {
-  const map = table(root, APP_SWAPS)
+  return swapVite(root, APP_SWAPS, 'openly-bookings-swap')
+}
+
+/** A Vite plugin that swaps app modules ([from, to] paths under root) wherever they're imported. Shared with the website build (src-site/build-config.js). */
+export function swapVite(root, pairs, name) {
+  const map = table(root, pairs)
   const targets = new Set([...map.values()].map(norm))
   return {
-    name: 'openly-bookings-swap',
+    name,
     enforce: 'pre',
     async resolveId(source, importer, options) {
       if (!importer || targets.has(norm(importer)) || source.startsWith('\0')) return null

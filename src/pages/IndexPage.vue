@@ -54,6 +54,7 @@ import { sanitizeHeroTitle } from 'src/utils/sanitizeHtml.js'
 import { homePageOf } from 'src/pages/CustomPage.vue'
 import { currentLang, isExtraLang } from 'src/i18n/lang.js'
 import { isEditorMode, onPublishedConfigUpdate } from 'src/utils/config-loader.js'
+import { productsHidden } from 'src/utils/shop-mode.js'
 import { useI18n } from 'src/i18n/index.js'
 
 const { t } = useI18n()
@@ -131,8 +132,8 @@ const hasHero = computed(() => {
   return !!(h?.hero_image || sanitizedHeroTitle.value || h?.hero_description || (h?.hero_btn?.text && h?.hero_btn?.url))
 })
 
-// A store whose homepage isn't designed yet still shows its products, not an empty page.
-const DEFAULT_SECTIONS = [{
+// A store whose homepage isn't designed yet still shows its products, not an empty page (nothing while they're hidden).
+const DEFAULT_SECTIONS = productsHidden() ? [] : [{
   id: 'sec_default_home',
   enabled: true,
   style: {},

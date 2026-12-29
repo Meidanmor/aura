@@ -1,7 +1,7 @@
 <template>
   <div class="sr" :id="listId">
     <p v-if="loading && !count" class="sr-note">{{ t('Searching…') }}</p>
-    <p v-else-if="!count" class="sr-note">{{ t('No results for “{q}”', { q }) }} <router-link to="/products" class="sr-browse" @click="emit('pick')">{{ t('Browse all products') }} →</router-link></p>
+    <p v-else-if="!count" class="sr-note">{{ t('No results for “{q}”', { q }) }} <router-link v-if="!productsHidden()" to="/products" class="sr-browse" @click="emit('pick')">{{ t('Browse all products') }} →</router-link></p>
     <template v-else>
       <div v-if="results.categories.length" class="sr-group">
         <h3 class="sr-title">{{ t('Categories') }}</h3>
@@ -68,6 +68,7 @@
 import { computed } from 'vue'
 import { productPath } from 'src/api/search.js'
 import { productPriceHtml } from 'src/utils/product-price.js'
+import { productsHidden } from 'src/utils/shop-mode.js'
 import { useI18n } from 'src/i18n/index.js'
 
 const props = defineProps({

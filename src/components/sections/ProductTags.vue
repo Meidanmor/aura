@@ -14,11 +14,12 @@
           class="ptag__dot"
           :aria-label="tag.product ? t('Show {name}', { name: tag.product.name }) : t('Show product')"
           :aria-expanded="openKey === tag.key ? 'true' : 'false'"
-          @click.stop="toggle(tag.key)"
+          @click.stop="toggle(tag.key, $event)"
       ><span class="ptag__pulse" aria-hidden="true" /></button>
       <router-link
           v-if="tag.product"
           class="ptag__label"
+          :style="openKey === tag.key ? labelStyle : null"
           :to="`/product/${tag.product.slug}`"
           :tabindex="openKey === tag.key ? 0 : -1"
           dir="auto"
@@ -41,7 +42,7 @@
  * "cover" by default). Drawn only in the browser (they need the box's size
  * and the products' current prices), so nothing shifts the page.
  */
-import { computed, ref, onMounted, onUnmounted, watch } from 'vue'
+import { computed, ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import productsStore from 'src/stores/products'
 import { formatCurrency } from 'src/utils/formatters.js'
 import { useI18n } from 'src/i18n/index.js'
@@ -146,7 +147,15 @@ function priceOf(p) {
 
 let hoverTimer = null
 const canHover = () => window.matchMedia?.('(hover: hover)').matches
-function toggle(key) { openKey.value = openKey.value === key ? '' : key }
+function toggle(key, e) {
+  // With a mouse the label is already open from hovering: a click keeps it open (detail 0 = the keyboard).
+  if (e?.detail && canHover()) {
+    clearTimeout(hoverTimer)
+    openKey.value = key
+    return
+  }
+  openKey.value = openKey.value === key ? '' : key
+}
 function hoverOpen(key) {
   if (!canHover()) return
   clearTimeout(hoverTimer)
@@ -158,6 +167,38 @@ function hoverClose(key) {
 }
 const onDocClick = (e) => { if (openKey.value && !layer.value?.contains(e.target)) openKey.value = '' }
 const onKey = (e) => { if (e.key === 'Escape') openKey.value = '' }
+
+/* ---------- keeping the open label inside the picture ---------- */
+
+const EDGE = 8 // space to the picture's sides
+const BESIDE = 20 // from the dot's middle to a label beside it
+const labelStyle = ref(null)
+/** Beside the dot where it fits (its usual side first); otherwise above or below it, moved inside the picture. */
+async function placeLabel() {
+  labelStyle.value = null
+  if (!openKey.value) return
+  await nextTick()
+  const tag = placed.value.find((x) => x.key === openKey.value)
+  const el = layer.value?.querySelector('.ptag.is-open .ptag__label')
+  if (!tag || !el) return
+  const { w: cw, h: ch } = size.value
+  const width = Math.min(el.offsetWidth, cw - EDGE * 2)
+  const right = tag.left + BESIDE + width <= cw - EDGE
+  const left = tag.left - BESIDE - width >= EDGE
+  if (tag.flip ? left : right) return
+  if (left || right) {
+    labelStyle.value = { left: `${right ? BESIDE : -BESIDE - width}px`, right: 'auto' }
+    return
+  }
+  const start = Math.max(EDGE, Math.min(tag.left - width / 2, cw - EDGE - width))
+  const gap = 16 + el.offsetHeight / 2
+  labelStyle.value = {
+    left: `${start - tag.left}px`,
+    right: 'auto',
+    top: `${tag.top + gap * 2 > ch ? -gap : gap}px`,
+    maxWidth: `${cw - EDGE * 2}px`,
+  }
+}
 
 /* ---------- size and products ---------- */
 
@@ -209,6 +250,7 @@ onUnmounted(() => {
 })
 watch(() => props.tags.map((x) => x.product).join(','), loadProducts)
 watch(openKey, (k) => emit('open', !!k))
+watch([openKey, placed], placeLabel)
 watch(layer, (el, old) => {
   if (!resizeObs) return
   if (old) resizeObs.unobserve(old)
@@ -278,6 +320,7 @@ watch(layer, (el, old) => {
   display: inline-flex;
   align-items: center;
   gap: 10px;
+  box-sizing: border-box;
   padding: 9px 14px;
   background: rgba(255, 255, 255, 0.97);
   color: #1a1a1a;
@@ -304,8 +347,8 @@ watch(layer, (el, old) => {
   transform: translate(0, -50%);
   transition: opacity 0.2s ease, transform 0.2s ease, visibility 0s;
 }
-.ptag__name { font-weight: 500; }
-.ptag__price { opacity: 0.75; }
+.ptag__name { font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ptag__price { opacity: 0.75; flex: none; }
 .ptag__arrow { transition: transform 0.2s ease; }
 .ptag__label:hover .ptag__arrow { transform: translateX(3px); }
 .ptag__label:hover .ptag__name { text-decoration: underline; }

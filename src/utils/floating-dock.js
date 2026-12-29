@@ -121,6 +121,16 @@ function measure() {
  * shopper scrolls or with a popup open (owner videos, 2026-12-14 and 12-15: they jumped). Wide things (a card, a
  * full-width button) don't count: plenty of them stays free to press.
  */
+/**
+ * How long the page is at its very end. The floating Add To Cart bar adds its height under the page only while it
+ * shows (ProductStickyCartBlock pad()), and at the end it does: counted all the time. Measured live, the page grew and
+ * shrank with the bar, and the buttons dropped and rose 150px with it (owner's video, 2026-12-29).
+ */
+function endHeight() {
+  const added = parseFloat(document.body.style.paddingBottom) || 0
+  const bar = document.querySelector('.sticky-cart--bottom')?.offsetHeight || 0
+  return document.documentElement.scrollHeight - added + Math.max(added, bar)
+}
 let nudgeKey = ''
 const isFixed = (el) => {
   for (let e = el; e && e !== document.body; e = e.parentElement) {
@@ -132,7 +142,7 @@ function clearControls() {
   // A popup or drawer that holds the page still (Quasar) also changes its height: nothing to work out until it closes.
   if (dock.dragging || document.qScrollPrevented) return
   const { size, edge, gap, buttons } = dock.cfg
-  const pageHeight = document.documentElement.scrollHeight
+  const pageHeight = endHeight()
   const count = (side) => Object.keys(buttons).filter((id) => dock.present[id] && buttons[id].phone && buttons[id].place !== 'own' && !dock.moved[id] && physical(buttons[id].place) === side).length
   const n = { left: count('left'), right: count('right') }
   const key = [dock.phone, location.pathname, pageHeight, window.innerWidth, n.left, n.right, dock.lift.left, dock.lift.right].join()

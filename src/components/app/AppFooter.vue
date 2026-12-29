@@ -24,7 +24,7 @@
           </nav>
         </div>
       </template>
-      <template v-else>
+      <template v-else-if="!productsHidden()">
       <!-- A store with no footer of its own: only links that always exist (2026-11-26; the old list
            pointed at pages most stores don't have). -->
       <div class="footer-column">
@@ -48,6 +48,7 @@ import FooterLinks from "./FooterLinks.vue"
 import SectionRenderer from "components/sections/SectionRenderer.vue"
 import MadeWithBadge from "./MadeWithBadge.vue"
 import SubsCancelLink from "./SubsCancelLink.vue"
+import { productsHidden } from 'src/utils/shop-mode.js'
 import { useI18n } from 'src/i18n/index.js'
 import { storeName as liveStoreName } from 'src/utils/site-info.js'
 

@@ -16,12 +16,20 @@ const KEY_RE = /^[a-f0-9]{32}$/
 /** Files and API calls: only page addresses get the Coming soon page. */
 const NOT_PAGE_RE = /^\/(assets|wp-json|wp-admin|wp-content|_quasar|js|css|fonts|icons|__site)\/|\.[a-z0-9]{2,5}$/i
 
-const TEXTS = {
+/** A website without a store (src-site/): the same pages, in its own words. */
+const SITE = process.env.QWOO_APP === 'site'
+const TEXTS = SITE ? {
+  en: { title: 'Coming soon', line: "We're getting the website ready. Come back soon." },
+  he: { title: 'בקרוב', line: 'אנחנו מכינים את האתר. חזרו אלינו בקרוב.' },
+} : {
   en: { title: 'Coming soon', line: "We're getting the store ready. Come back soon." },
   he: { title: 'בקרוב', line: 'אנחנו מכינים את החנות. חזרו אלינו בקרוב.' },
 }
 /** A store suspended by the platform: the same page for everyone, no way in. */
-const UNAVAILABLE = {
+const UNAVAILABLE = SITE ? {
+  en: { title: 'This website is unavailable', line: "It can't be visited right now." },
+  he: { title: 'האתר לא זמין', line: 'אי אפשר להיכנס אליו כרגע.' },
+} : {
   en: { title: 'This store is unavailable', line: "It can't be visited right now." },
   he: { title: 'החנות לא זמינה', line: 'אי אפשר להיכנס אליה כרגע.' },
 }

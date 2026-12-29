@@ -119,7 +119,7 @@
 <script setup>
 import { useFieldIds } from 'src/utils/field-id.js'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { contrast, onColor } from 'src/utils/on-color.js'
+import { contrast, onColor, inkOn } from 'src/utils/on-color.js'
 import { matCheckCircle } from '@quasar/extras/material-icons'
 import { useHoneypot } from 'src/composables/useHoneypot.js'
 import { resolveGlobalColor } from 'src/utils/resolve-global-color.js'
@@ -338,7 +338,10 @@ const accentVars = computed(() => {
   const accent = formAccent.value
   // "global:primary" resolves to var(--q-primary): setting --q-primary to itself is a cycle, which makes the
   // variable invalid inside the form (labels, field lines and the button lost their colours, 2026-11-30).
-  return accent && accent.replace(/\s+/g, '') !== 'var(--q-primary)' ? { '--q-primary': accent } : null
+  if (!accent || accent.replace(/\s+/g, '') === 'var(--q-primary)') return null
+  // The default button's text follows: a light primary's dark text sat on the dark accent (2026-12-29).
+  const ink = inkOn('accent_color' in d.value ? d.value.accent_color : 'global:secondary')
+  return { '--q-primary': accent, ...(ink ? { '--q-on-primary': ink } : {}) }
 })
 
 // An owner colour inside the form: "global:primary" means the store's primary, not the form's accent.
