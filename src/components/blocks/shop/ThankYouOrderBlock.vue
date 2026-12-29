@@ -1,17 +1,19 @@
 <template>
   <div v-if="ty" class="container ty-order" :class="[bodyText.class, { 'ty-order--plain': d.boxed === false }]" :style="bodyText.style">
     <!-- Grow: waiting for the store to confirm the payment with Grow -->
-    <div v-if="s.grow === 'checking'" class="text-center q-my-xl">
+    <div v-if="ready && s.grow === 'checking'" class="text-center q-my-xl">
       <q-spinner color="secondary" size="lg"/>
       <div class="q-mt-md">{{ t('Confirming your payment…') }}</div>
     </div>
 
-    <div v-else-if="order" class="q-gutter-md">
+    <div v-else-if="ready && order" class="q-gutter-md">
       <div class="text-h4 text-center ty-order__title" :class="titleText.class" :style="titleText.style">{{ title }}</div>
       <q-banner v-if="s.grow === 'waiting'" class="bg-amber-1 text-black rounded-borders">
         {{ t("We haven't received the payment confirmation yet. If you paid, you'll get an email once it arrives. If not, your order waits for payment.") }}
+        <template v-slot:action><q-btn flat no-caps to="/checkout" :label="t('Back to payment')" /></template>
       </q-banner>
-      <div v-if="d.show_greeting !== false" class="text-subtitle1 text-center ty-order__greeting">
+      <!-- "Your order is being processed" is only true once it's paid. -->
+      <div v-if="d.show_greeting !== false && s.grow !== 'waiting'" class="text-subtitle1 text-center ty-order__greeting">
         <template v-if="d.greeting">{{ ownGreeting }}</template>
         <template v-else>
           {{ t('Hey {first_name}. Your order is being processed and will get to you soon! Please check your email inbox at', { first_name: order.billing_address?.first_name || '' }) }} <strong>{{ order.billing_address?.email }}</strong> {{ t('for more details.') }}
@@ -98,7 +100,7 @@
       <div v-if="d.show_continue !== false" class="text-center q-mt-lg"><q-btn v-bind="continueLink" unelevated no-caps color="secondary" :label="continueLabel" /></div>
     </div>
 
-    <div v-else-if="s.failed" class="text-center q-my-xl">
+    <div v-else-if="ready && s.failed" class="text-center q-my-xl">
       <div class="text-h5">{{ title }}</div>
       <p class="q-mt-md">{{ t('Your order was received. We couldn\'t show its details here, but they are in the email we sent you.') }}</p>
       <div class="row justify-center q-gutter-sm q-mt-md">
@@ -115,7 +117,7 @@
 </template>
 
 <script setup>
-import { computed, inject } from 'vue'
+import { computed, inject, onMounted, ref } from 'vue'
 // An order line's kept details as plain text (the store may send them with tags or entities).
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", nbsp: ' ' }
 const plainText = (v) => String(v ?? '')
@@ -138,6 +140,10 @@ import { orderDealRows } from 'src/utils/deals.js'
 const props = defineProps({ data: { type: Object, required: true }, blockId: { type: String, default: '' }, page: { type: String, default: '' } })
 const { t } = useI18n()
 const d = computed(() => props.data.data || {})
+// The order can arrive before this block takes over the server's "Loading" (its file loads later): start from the same
+// "Loading", or the answer is drawn into the loading box and keeps its classes.
+const ready = ref(false)
+onMounted(() => { ready.value = true })
 const ty = inject('thankYouPage', null)
 const s = ty?.s || {}
 const order = computed(() => ty?.s.order || null)

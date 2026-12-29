@@ -1274,6 +1274,7 @@ export default {
   "The card you pay with is saved for the next charges of this subscription.": "הכרטיס שמשלמים בו נשמר לחיובים הבאים של המנוי.",
   "Pay for your order": "תשלום על ההזמנה",
   "The payment didn't go through. Try again or use another card.": "התשלום לא עבר. אפשר לנסות שוב או להשתמש בכרטיס אחר.",
+  "Back to payment": "חזרה לתשלום",
   "We're still checking the payment. Refresh this page in a minute.": "אנחנו עדיין בודקים את התשלום. אפשר לרענן את הדף בעוד דקה.",
   // Subscriptions: the checkout agreement line, cancelling (Legal 2026-12-12).
   "By placing this order, you start a free trial until {trial_end}. Then you'll pay {amount} {period}, from {trial_end}, {n} payments in all (the last on {last_date}).": "ביצוע ההזמנה מתחיל תקופת ניסיון בחינם עד {trial_end}. אחריה התשלום הוא {amount} {period}, מ־{trial_end}, {n} תשלומים בסך הכול (האחרון ב־{last_date}).",

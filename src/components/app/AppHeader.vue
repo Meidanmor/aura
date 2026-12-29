@@ -1,7 +1,11 @@
 <template>
   <q-header :class="headerClasses" :style="outerStyle">
     <div ref="inner" class="header-inner" :style="headerStyle">
-      <SectionRenderer :sections="ownSections" page="header"/>
+      <template v-for="(row, i) in rows" :key="i">
+        <!-- "Show after the opening": folded while the header floats over the first section (app.css .header-late). -->
+        <div v-if="row.late" class="header-late"><div class="header-late__in"><SectionRenderer :sections="row.sections" page="header"/></div></div>
+        <SectionRenderer v-else :sections="row.sections" page="header"/>
+      </template>
     </div>
     <!--<div class="container">
       <q-toolbar class="flex justify-between q-pa-sm">
@@ -105,11 +109,25 @@ const props = defineProps({
  * elsewhere, and once the visitor scrolls, it's "solid": the owner's
  * after-scrolling colours, else the site's background. A sticky header
  * takes the after-scrolling colours once the visitor scrolls.
+ * A fixed header over a scroll story (a film that plays with the scroll)
+ * is part of it: clear, and it leaves the screen together with the story.
+ * Once most of the story is gone it comes back from above, already solid
+ * (its colours change while nobody sees it). Scrolling back: the same way round.
  */
 const route = useRoute()
 const settings = computed(() => props.headerConfig?.settings || {})
 // "Above header" sections are drawn before the header element (MainLayout.vue).
 const ownSections = computed(() => (props.headerConfig?.sections || []).filter((s) => s?.location !== 'above'))
+// Neighbours of the same kind together: a header without such rows is drawn as one list, as always.
+const rows = computed(() => {
+  const out = []
+  for (const s of ownSections.value) {
+    const late = !!s?.style?.header_late
+    if (out.length && out[out.length - 1].late === late) out[out.length - 1].sections.push(s)
+    else out.push({ late, sections: [s] })
+  }
+  return out
+})
 const fixed = computed(() => props.stickyHeader && settings.value.sticky_mode === 'fixed')
 const sectionPage = computed(() => {
   const name = String(route.name || '')
@@ -117,6 +135,8 @@ const sectionPage = computed(() => {
 })
 const overHero = computed(() => fixed.value && sectionPage.value)
 const scrolled = ref(false)
+const phase = ref('') // over a story: 'over' (clear, moves with it) | 'away' (above the screen) | 'in' (solid)
+const easing = ref(false)
 // Fixed: solid unless it floats over the hero; sticky: solid once scrolled.
 const solid = computed(() => props.stickyHeader && (fixed.value ? !overHero.value || scrolled.value : scrolled.value))
 
@@ -127,6 +147,8 @@ const headerClasses = computed(() => ({
   'header-over': overHero.value,
   'header-solid': solid.value,
   'header-solid-text': !!solidText.value,
+  'header-story': !!phase.value,
+  'header-ease': easing.value,
 }))
 // The colours sit on the inner box: a header floating over the hero takes no height itself.
 // The header's own background (settings.bg) fills it all; a fixed header over the hero
@@ -168,14 +190,68 @@ function measureStuck() {
   let stuck = 0
   if (props.stickyHeader && inner.value) {
     const top = parseFloat(stickyTop.value) || 0
-    stuck = Math.max(0, Math.round(inner.value.getBoundingClientRect().height + (stickyTop.value.endsWith('px') ? top : 0)))
+    // A folded row counts as open: what's under the header doesn't move while it slides open.
+    const folded = [...inner.value.querySelectorAll(':scope > .header-late')].reduce((n, el) => n + Math.max(0, el.firstElementChild.scrollHeight - el.offsetHeight), 0)
+    stuck = Math.max(0, Math.round(inner.value.getBoundingClientRect().height + folded + (stickyTop.value.endsWith('px') ? top : 0)))
   }
   document.documentElement.style.setProperty('--qwoo-header-stuck', `${stuck}px`)
 }
 let resizeObserver = null
 watch(() => [props.stickyHeader, stickyTop.value], () => nextTick(measureStuck))
 
-const onScroll = () => { scrolled.value = window.scrollY > 10 }
+// The page's first section on this screen (one hidden here doesn't count).
+let opening = null
+function findOpening() {
+  opening = [...document.querySelectorAll('.q-page-container :is(.sb-scene, .sb-section):not(.sb-scene *)')].find((el) => el.offsetHeight > 0) || null
+}
+let easeTimer = 0
+let awayTimer = 0
+let awayUntil = 0
+function setPhase(to, hidden) {
+  phase.value = to
+  if (to !== 'away') scrolled.value = to === 'in'
+  else awayUntil = hidden ? 0 : performance.now() + 300 // time to leave before it changes its colours
+  easing.value = true
+  clearTimeout(easeTimer)
+  easeTimer = setTimeout(() => { easing.value = false }, 600)
+}
+function followStory(pin) {
+  const box = inner.value
+  if (!box) return
+  const r = pin.getBoundingClientRect()
+  const h = box.offsetHeight
+  const left = r.bottom / window.innerHeight // how much of the screen the story still fills
+  const want = r.top > -h ? 'over' : left < (phase.value === 'in' ? 0.55 : 0.45) ? 'in' : 'away'
+  if (!phase.value) setPhase(want) // the page just opened here
+  else if (want !== phase.value) {
+    if (phase.value !== 'away') setPhase('away', phase.value === 'over' && want === 'away' && parseFloat(box.style.translate.split(' ')[1]) <= -h * 0.9)
+    if (want !== 'away') {
+      clearTimeout(awayTimer)
+      const wait = awayUntil - performance.now()
+      if (wait > 0) awayTimer = setTimeout(onScroll, wait + 20)
+      else setPhase(want)
+    }
+  }
+  box.style.translate = phase.value === 'away' ? '0 -110%' : phase.value === 'over' && r.top < 0 ? `0 ${r.top.toFixed(1)}px` : ''
+}
+function leaveStory() {
+  if (!phase.value) return
+  clearTimeout(awayTimer)
+  phase.value = ''
+  easing.value = false
+  if (inner.value) inner.value.style.translate = ''
+}
+const onScroll = () => {
+  if (overHero.value) {
+    if (!opening?.isConnected || !opening.offsetHeight) findOpening()
+    // (.sc-off: a shopper who turned animations off sees a normal section.)
+    const pin = opening?.matches('.sb-scene--story:not(.sc-off)') && opening.querySelector(':scope > .sb-scene-pin')
+    if (pin) { followStory(pin); return }
+  }
+  leaveStory()
+  scrolled.value = window.scrollY > 10
+}
+watch(() => [route.path, overHero.value], () => { opening = null; nextTick(onScroll) })
 onMounted(() => {
   onScroll()
   window.addEventListener('scroll', onScroll, { passive: true })
@@ -187,6 +263,8 @@ onMounted(() => {
 })
 onUnmounted(() => {
   window.removeEventListener('scroll', onScroll)
+  clearTimeout(awayTimer)
+  clearTimeout(easeTimer)
   resizeObserver?.disconnect()
 })
 

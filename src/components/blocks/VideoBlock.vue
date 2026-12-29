@@ -418,6 +418,10 @@ video.video-block__media { object-fit: contain; }
   .vb-fill-d :is(video.video-block__media, .vb-alpha__pic) { object-fit: cover; }
 }
 @media (min-width: 768px) and (max-width: 1023px) {
+  /* The whole screen also once the browser's bars slide away (app.css .sb-scene); the texts stay above them. */
+  .video-block--scrub.vb-fill-t { height: calc((100lvh - var(--qwoo-header-stuck, 0px)) * var(--vb-len, 3.5)); }
+  .vb-fill-t .vb-stage { height: calc(100lvh - var(--qwoo-header-stuck, 0px)); }
+  .vb-fill-t .vb-caps { bottom: calc(100lvh - 100svh); }
   .vb-fill-t .video-block__frame { width: 100%; height: 100%; max-width: 100%; aspect-ratio: auto; border-radius: 0; }
   .vb-fill-t :is(video.video-block__media, .vb-alpha__pic) { object-fit: cover; }
 }
@@ -458,6 +462,10 @@ video.video-block__media { object-fit: contain; }
   .video-block--scrub:not(.vb-fill-m) .vb-cap { position: relative; inset: auto; grid-area: 1 / 1; margin-inline: auto; max-width: 100%; }
   .video-block--scrub:not(.vb-fill-m) .vb-line { position: relative; inset: auto; grid-area: 2 / 1; margin: 16px auto 0; color: inherit; }
   .video-block--scrub:not(.vb-fill-m) .vb-look-big .vb-cap { color: inherit; text-shadow: none; padding: 0; }
+  /* The whole screen also once the browser's bars slide away (app.css .sb-scene); the texts stay above them. */
+  .video-block--scrub.vb-fill-m { height: calc((100lvh - var(--qwoo-header-stuck, 0px)) * var(--vb-len, 3.5)); }
+  .vb-fill-m .vb-stage { height: calc(100lvh - var(--qwoo-header-stuck, 0px)); }
+  .vb-fill-m .vb-caps { bottom: calc(100lvh - 100svh); }
   .vb-fill-m .video-block__frame { width: 100%; height: 100%; max-width: 100%; aspect-ratio: auto; border-radius: 0; }
   .vb-fill-m :is(video.video-block__media, .vb-alpha__pic) { object-fit: cover; }
   .vb-look-card .vb-cap { inset-inline: 4%; max-width: none; padding: 14px 16px; }

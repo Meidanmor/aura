@@ -70,9 +70,13 @@ export function useThankYouPage() {
     // Back from Grow's payment page: the store asks Grow, which can take a few seconds.
     let paidLater = null
     if (paysElsewhere(query.pm) && orderID && orderKey) {
-      takeGrowPayment() // paid here: no cart to put back on checkout
       s.grow = 'checking'
-      paidLater = waitForGrowPayment(orderID, orderKey, { pm: String(query.pm) }).then((paid) => { s.grow = paid ? 'paid' : 'waiting'; return paid })
+      paidLater = waitForGrowPayment(orderID, orderKey, { pm: String(query.pm) }).then((paid) => {
+        s.grow = paid ? 'paid' : 'waiting'
+        // Paid: no cart to put back. Not confirmed: checkout still can (it asks the store first, then puts the cart back).
+        if (paid) takeGrowPayment()
+        return paid
+      })
     }
 
     try {

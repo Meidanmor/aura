@@ -1,6 +1,8 @@
 <template>
+  <!-- Follows the scroll: drawn picture by picture where the browser can (src/utils/scroll-film.js), else the <video> is moved. -->
+  <canvas v-if="play && filmNow" ref="filmEl" class="sb-bg-video sb-bg-film" aria-hidden="true" />
   <video
-      v-if="play && video.kind === 'file'"
+      v-else-if="play && video.kind === 'file'"
       ref="videoEl"
       class="sb-bg-video"
       :class="{ 'sb-bg-video--scrub': scrubNow }"
@@ -47,6 +49,7 @@
  * since it's only drawn once the section is near.
  */
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
+import { canDrawFilm, scrollFilm } from 'src/utils/scroll-film.js'
 
 const props = defineProps({
   // { kind: 'file' | 'youtube' | 'vimeo', src, poster, mobile } from buildBackground()
@@ -62,11 +65,28 @@ const frameBox = ref(null)
 const frameSize = ref({})
 const anchor = ref(null)
 const near = ref(false)
+const filmEl = ref(null)
+// This film can't be drawn here (an older browser, another format): the <video> takes over.
+const noFilm = ref(false)
+let film = null
 let seen = null
 let queries = []
 let resizeObserver = null
 
 const scrubNow = computed(() => props.video?.kind === 'file' && (props.scrub === 'all' || (props.scrub === 'wide' && !mobileNow.value)))
+
+const filmNow = computed(() => scrubNow.value && !noFilm.value && canDrawFilm())
+
+function endFilm() { film?.destroy(); film = null }
+function startFilm() {
+  const el = filmEl.value
+  if (!el) return
+  film = scrollFilm(el, props.video.src, { fail: () => { film = null; noFilm.value = true } })
+  // The scroll scene moves whatever carries `filmTo` (scroll-scene.js takeVideo).
+  el.filmTo = (p) => film?.to(p)
+  el.filmState = () => film?.state()
+  el.dispatchEvent(new CustomEvent('sb-video', { bubbles: true }))
+}
 
 function decide() {
   if (typeof window === 'undefined' || !window.matchMedia) return
@@ -97,6 +117,8 @@ async function start() {
   await nextTick()
   resizeObserver?.disconnect()
   resizeObserver = null
+  endFilm()
+  if (filmNow.value) { startFilm(); return }
 
   if (props.video.kind !== 'file') {
     if (frameBox.value && typeof ResizeObserver !== 'undefined') {
@@ -143,8 +165,10 @@ onUnmounted(() => {
   seen?.disconnect()
   queries.forEach((mq) => mq.removeEventListener?.('change', decide))
   resizeObserver?.disconnect()
+  endFilm()
 })
 
+watch(() => props.video?.src, () => { noFilm.value = false })
 watch(() => [props.video?.src, props.video?.mobile, props.scrub], decide)
-watch([play, () => props.video?.src, () => props.video?.kind, scrubNow], ([on]) => { if (on) start() })
+watch([play, () => props.video?.src, () => props.video?.kind, scrubNow, noFilm], ([on]) => { if (on) start(); else endFilm() })
 </script>

@@ -23,7 +23,8 @@ import { isEditorMode, isEditorMessage } from './config-loader.js'
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v)
 const reduced = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 const isPhone = () => window.innerWidth < 768
-const headerOffset = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--qwoo-header-stuck')) || 0
+// Read at the element itself: 0 for an opening the header floats over (app.css .header-opening), the header's height elsewhere.
+const headerOffset = (el) => parseFloat(getComputedStyle(el || document.documentElement).getPropertyValue('--qwoo-header-stuck')) || 0
 
 const EASE = {
   smooth: (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2),
@@ -197,7 +198,7 @@ class Scene {
     el.classList.toggle('sc-live', !off)
     if (off) { el.style.removeProperty('--sc-run'); return }
     this.rtl = getComputedStyle(el).direction === 'rtl'
-    this.header = headerOffset()
+    this.header = headerOffset(el)
     this.stage = this.pin.offsetHeight || window.innerHeight
     if (c.mode === 'sideways') {
       // The row's own width minus what the screen shows: how far it moves.
@@ -261,9 +262,10 @@ class Scene {
 
   /** "Play the background video with the scroll": the pinned section's own <video> (drawn late, see onVideo). */
   takeVideo() {
-    const v = this.pin?.querySelector(':scope > video.sb-bg-video') || null
+    // A film drawn on a canvas (scroll-film.js) needs no seeking: it's only told where the scroll is.
+    const v = this.pin?.querySelector(':scope > canvas.sb-bg-film') || this.pin?.querySelector(':scope > video.sb-bg-video') || null
     this.video = v
-    if (!v) return
+    if (!v || v.filmTo) return
     v.pause?.()
     v.loop = false
     v.autoplay = false
@@ -290,13 +292,14 @@ class Scene {
     const v = this.video
     if (!v) return
     this.videoAt = p
+    if (v.filmTo) { v.filmTo(p); return }
     if (!v.seeking) this.seekNext()
   }
 
   /** One seek at a time: the next one waits for 'seeked', then goes to wherever the scroll is by then. */
   seekNext() {
     const v = this.video
-    if (!v || v.__scPriming || v.seeking || this.videoAt == null) return
+    if (!v || v.filmTo || v.__scPriming || v.seeking || this.videoAt == null) return
     const d = v.duration
     if (!d || !Number.isFinite(d)) return
     const at = clamp(this.videoAt) * Math.max(0, d - 0.05)

@@ -248,9 +248,8 @@ function linkAttrs(img) {
 .ib-hover-zoom .image-block__img { transition: transform .7s cubic-bezier(.2, .7, .2, 1); }
 .ib-hover-darken .image-block__frame,
 .ib-hover-swap .image-block__frame { position: relative; }
+/* Shown once the header is solid: app.css, next to the header rules (Vue drops part of a :global() rule here). */
 .image-block__img--solid { display: none; }
-:global(header.header-solid) .image-block__frame.has-solid .image-block__img:not(.image-block__img--solid) { display: none; }
-:global(header.header-solid) .image-block__frame.has-solid .image-block__img--solid { display: block; }
 .ib-hover-darken .image-block__frame::after {
   content: '';
   position: absolute;

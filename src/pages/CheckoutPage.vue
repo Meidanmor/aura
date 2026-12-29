@@ -684,7 +684,14 @@ onMounted(async () => {
 onBeforeRouteLeave(() => {
   resetStripe()
 })
-onUnmounted(() => unsubscribeConfigUpdates())
+// The phone's Back button can bring this page back frozen as it was left ("Processing your order…" over it):
+// load it again, so it asks about the payment and puts the cart back.
+function onPageShow(e) {
+  if (e.persisted && isProcessingOrder.value) window.location.reload()
+}
+onMounted(() => window.addEventListener('pageshow', onPageShow))
+
+onUnmounted(() => { unsubscribeConfigUpdates(); window.removeEventListener('pageshow', onPageShow) })
 
 // The template's forms (the Customer Details block): every one must be valid before the order goes.
 const forms = new Set()

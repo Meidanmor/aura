@@ -1183,9 +1183,34 @@ header.header-over {
     height: 0;
     overflow: visible;
 }
+/* An image with a second picture for the solid header (ImageBlock solid_image): a dark logo for a light header. */
+header.header-solid .image-block__frame.has-solid .image-block__img:not(.image-block__img--solid) { display: none; }
+header.header-solid .image-block__frame.has-solid img.image-block__img--solid { display: block; }
+/* It stays clear over a scroll story that opens the page (AppHeader onScroll): the story is as tall as the screen, right from its top.
+   The second one too when the first is only for other screen sizes (a wide film and an upright one). */
+.q-layout:has(> header.header-over) .q-page-container .sb-scene--story:first-child,
+.q-layout:has(> header.header-over) .q-page-container .sb-scene--story:first-child:has(> :is(.sb-hide-d, .sb-hide-t, .sb-hide-m)) + .sb-scene--story { --qwoo-header-stuck: 0px; }
 .header-inner {
     transition: background-color .25s ease;
 }
+/* A header row with "Show after the opening" (AppHeader): folded while the header is clear over the first section, slides open with
+   the solid header. overflow is only cut while it moves, so menus can hang out of it later. */
+.header-late { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .45s cubic-bezier(.22, .8, .3, 1); }
+.header-late__in { min-height: 0; min-width: 0; transition: opacity .35s ease .08s, transform .45s cubic-bezier(.22, .8, .3, 1), visibility 0s; }
+header.header-over.header-solid .header-late__in { animation: header-late-cut .45s; }
+@keyframes header-late-cut { from, to { overflow: hidden; } }
+header.header-over:not(.header-solid) .header-late { grid-template-rows: 0fr; }
+header.header-over:not(.header-solid) .header-late__in { overflow: hidden; opacity: 0; transform: translateY(-10px); visibility: hidden; transition-delay: 0s, 0s, .45s; }
+/* Over a scroll story (AppHeader followStory): the header leaves with the story and comes back from above in its solid colours;
+   a "Show after the opening" row slides open under it a moment later. Colours change only while it's off the screen. */
+header.header-story .header-inner { transition: none; }
+header.header-story.header-ease .header-inner { transition: translate .55s cubic-bezier(.22, .8, .3, 1); }
+header.header-story:has(:focus-visible) .header-inner { translate: none !important; }
+header.header-story .header-late { transition-duration: .55s; transition-delay: .22s; }
+header.header-story .header-late__in { transition: opacity .4s ease .36s, transform .55s cubic-bezier(.22, .8, .3, 1) .22s; }
+header.header-story.header-solid .header-late__in { animation-duration: .8s; }
+header.header-story:not(.header-solid) :is(.header-late, .header-late__in) { transition: none; }
+@media (prefers-reduced-motion: reduce) { .header-late, .header-late__in { transition: none !important; animation: none !important; } }
 /* Branding → Loading bar (MainLayout.vue sets the variable); Quasar's bg-secondary is !important. */
 html .q-loading-bar {
     background: var(--qwoo-loading-bar, var(--q-secondary)) !important;
@@ -1399,13 +1424,16 @@ html.qa-editor .sb-aud-customers { outline: 1px dashed rgba(127, 127, 127, .6); 
    it a normal section: less motion, phones set to "A normal section", and a
    sideways row on phones set to "Simpler" (a swipe row).
    ================================================================== */
+/* The stage is as tall as a phone's screen gets once its browser bars slide away (lvh): with the smaller height the page
+   showed under it then. What's in it keeps to the part that always shows: --sc-bars is the strip the bars cover. */
 .sb-scene {
-    --sc-stage: calc(100svh - var(--qwoo-header-stuck, 0px));
+    --sc-bars: calc(100lvh - 100svh);
+    --sc-stage: calc(100lvh - var(--qwoo-header-stuck, 0px));
     position: relative;
     height: calc(var(--sc-stage) + var(--sc-run, 0px));
 }
 @supports not (height: 100svh) {
-    .sb-scene { --sc-stage: calc(100vh - var(--qwoo-header-stuck, 0px)); }
+    .sb-scene { --sc-bars: 0px; --sc-stage: calc(100vh - var(--qwoo-header-stuck, 0px)); }
 }
 .sb-scene > .sb-scene-pin {
     position: sticky;
@@ -1416,8 +1444,8 @@ html.qa-editor .sb-aud-customers { outline: 1px dashed rgba(127, 127, 127, .6); 
     flex-direction: column;
     justify-content: center;
 }
-.sb-scene > .sb-scene-pin > .sb-inner { width: 100%; min-height: 0; }
-.sb-scene.sc-off, .sb-scene.sc-fits { height: auto; }
+.sb-scene > .sb-scene-pin > .sb-inner { width: 100%; min-height: 0; margin-bottom: var(--sc-bars); }
+.sb-scene.sc-off, .sb-scene.sc-fits { height: auto; --sc-bars: 0px; }
 .sb-scene.sc-off > .sb-scene-pin, .sb-scene.sc-fits > .sb-scene-pin { position: relative; top: auto; height: auto; overflow: visible; display: block; }
 /* A scene hidden on this screen (hide_on) leaves no tall empty box, even before the script runs. */
 @media (min-width: 1024px) { .sb-scene:has(> .sb-scene-pin.sb-hide-d) { height: auto; } }
@@ -1426,7 +1454,7 @@ html.qa-editor .sb-aud-customers { outline: 1px dashed rgba(127, 127, 127, .6); 
 
 /* Progress: a line at the bottom, or a dot per step (stories). */
 /* !important: sections with an overlay make every child relative (.sb-has-overlay > :not(…)). */
-.sb-scene-line { position: absolute !important; inset-inline: 0; bottom: 0; height: 3px; z-index: 5; pointer-events: none; background: rgba(127, 127, 127, .22); }
+.sb-scene-line { position: absolute !important; inset-inline: 0; bottom: calc(100lvh - 100dvh); height: 3px; z-index: 5; pointer-events: none; background: rgba(127, 127, 127, .22); }
 .sb-scene-line b { position: absolute; inset-block: 0; inset-inline-start: 0; width: calc(var(--sc-p, 0) * 100%); background: var(--sc-pc, var(--q-secondary, currentColor)); }
 .sb-scene-dots { position: absolute !important; inset-inline-end: 18px; top: 50%; transform: translateY(-50%); display: grid; gap: 9px; z-index: 5; pointer-events: none; }
 .sb-scene-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--sc-pc, currentColor); opacity: .3; transition: opacity .25s, transform .25s; }
@@ -1464,7 +1492,7 @@ html.qa-editor .sb-aud-customers { outline: 1px dashed rgba(127, 127, 127, .6); 
     .sb-scene--sideways > .sb-scene-pin > .sb-inner > .sb-block:not(.sb-has-w):not(.sc-cards) { width: var(--sc-card-w-m, min(78vw, var(--sc-card-w-t, var(--sc-card-w, 300px)))); }
     .sb-scene--sideways .sc-cards :is(.product-grid-block__grid, .category-grid, .blog-posts-grid, .latest-posts-grid, .testimonials-grid) { grid-auto-columns: var(--sc-card-w-m, min(72vw, var(--sc-card-w-t, var(--sc-card-w, 260px)))) !important; }
     /* "Simpler": a swipe row, no holding the page. */
-    .sb-scene--sideways.sc-ph-simple { height: auto; }
+    .sb-scene--sideways.sc-ph-simple { height: auto; --sc-bars: 0px; }
     .sb-scene--sideways.sc-ph-simple > .sb-scene-pin { position: relative; top: auto; height: auto; overflow: visible; display: block; }
     .sb-scene--sideways.sc-ph-simple > .sb-scene-pin > .sb-inner {
         width: auto !important; max-width: 100% !important; overflow-x: auto; overscroll-behavior-x: contain;
@@ -1475,7 +1503,7 @@ html.qa-editor .sb-aud-customers { outline: 1px dashed rgba(127, 127, 127, .6); 
     .sb-scene--sideways.sc-ph-simple > .sb-scene-pin > .sb-inner > .sb-block { scroll-snap-align: start; }
     .sb-scene--sideways.sc-ph-simple .sb-scene-line { display: none; }
     /* "A normal section": its own layout. */
-    .sb-scene.sc-ph-off { height: auto; }
+    .sb-scene.sc-ph-off { height: auto; --sc-bars: 0px; }
     .sb-scene.sc-ph-off > .sb-scene-pin { position: relative; top: auto; height: auto; overflow: visible; display: block; }
     .sb-scene--sideways.sc-ph-off > .sb-scene-pin > .sb-inner {
         flex-direction: var(--sb-dir-m, var(--sb-dir-t, var(--sb-dir, column))) !important;
