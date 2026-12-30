@@ -70,7 +70,7 @@ export async function pageAt(path, origin = '') {
 </script>
 
 <script setup>
-import { computed, onMounted, onUnmounted, ref, useSSRContext, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, shallowRef, useSSRContext, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import SectionRenderer from 'components/sections/SectionRenderer.vue'
 import ErrorNotFound from 'pages/ErrorNotFound.vue'
@@ -114,7 +114,7 @@ defineOptions({
 const route = useRoute()
 const router = useRouter()
 const here = computed(() => route.params.pagePath)
-const page = ref(null)
+const page = shallowRef(null) // replaced whole, never changed inside (IndexPage.vue)
 const notFound = ref(false)
 // Privacy, terms, shipping & returns: long texts whose titles stay under the page's own title in size.
 const legal = computed(() => ['privacy', 'terms', 'returns'].includes(page.value?.role))

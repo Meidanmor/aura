@@ -205,7 +205,8 @@ function measureStuck() {
     const folded = [...inner.value.querySelectorAll(':scope > .header-late')].reduce((n, el) => n + Math.max(0, el.firstElementChild.scrollHeight - el.offsetHeight), 0)
     stuck = Math.max(0, Math.round(inner.value.getBoundingClientRect().height + folded + (stickyTop.value.endsWith('px') ? top : 0)))
   }
-  document.documentElement.style.setProperty('--qwoo-header-stuck', `${stuck}px`)
+  const root = document.documentElement.style
+  if (root.getPropertyValue('--qwoo-header-stuck') !== `${stuck}px`) root.setProperty('--qwoo-header-stuck', `${stuck}px`)
 }
 let resizeObserver = null
 watch(() => [props.stickyHeader, stickyTop.value], () => nextTick(measureStuck))

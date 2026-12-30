@@ -43,7 +43,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted, computed, useSSRContext } from 'vue'
+import { onMounted, onUnmounted, computed, shallowRef, useSSRContext } from 'vue'
 import { useRoute } from 'vue-router'
 import { loadPageConfig, subscribeToLiveConfig } from 'src/utils/config-loader'
 import SectionRenderer from '../components/sections/SectionRenderer.vue'
@@ -106,7 +106,8 @@ defineOptions({
   }
 })
 
-const homeSettings = ref(
+// Shallow: the settings are replaced whole, never changed inside. Watching every field of a long page took the phone longer than drawing it (2026-12-30).
+const homeSettings = shallowRef(
     process.env.CLIENT && window.__PAGE_CONFIG__
         ? window.__PAGE_CONFIG__
         : null
@@ -124,7 +125,7 @@ if (process.env.SERVER) {
 const sanitizedHeroTitle = computed(() => sanitizeHeroTitle(homeSettings.value?.hero_title))
 
 // The owner's Home page (published, or its draft in the live preview).
-const homePage = ref(homeSettings.value?.home_page || null)
+const homePage = shallowRef(homeSettings.value?.home_page || null)
 
 const hasHero = computed(() => {
   if (homePage.value) return false // the Home page's opening section is one of its sections

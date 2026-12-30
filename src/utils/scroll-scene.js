@@ -79,8 +79,9 @@ function onScroll() {
 }
 
 /* "Carries on by itself" (scene_carry, 2026-12-30): one scroll, swipe or key takes the shopper to the story's next stop, at the
-   story's own pace, and back. A mouse wheel is taken over while the story is on screen; a finger always scrolls the page itself
-   (nothing is blocked), and once it lets go the page carries on the way it was going. Any touch or key stops the ride. */
+   story's own pace, and back; from the last stop on to the section after it. A wheel and an up / down swipe that start on the story
+   are taken over while it fills the screen (2026-12-30, owner: "every scroll takes me to the next item"; before, one hard swipe ran
+   past several stops). Sideways swipes, pinches and a zoomed page stay the browser's. */
 let gliding = null
 let touching = false
 let wheelAt = 0
@@ -91,7 +92,11 @@ let listening = false
 /** These listeners are here only while a story that carries on by itself is on the page: a wheel listener that may stop the scroll slows every scroll. */
 function carryListeners() {
   let want = false
-  for (const s of scenes) if (s.conf.carry) want = true
+  for (const s of scenes) {
+    if (s.conf.carry) want = true
+    if (s.conf.carry && !s.swipeOff) s.swipeOff = swipeOn(s)
+    else if (!s.conf.carry && s.swipeOff) { s.swipeOff(); s.swipeOff = null }
+  }
   if (want === listening) return
   listening = want
   const on = want ? 'addEventListener' : 'removeEventListener'
@@ -101,6 +106,66 @@ function carryListeners() {
   if (!want) { stopGlide(); touching = false }
 }
 const carryScene = () => { for (const s of scenes) if (s.near && !s.off && s.conf.carry) { const top = s.el.getBoundingClientRect().top - s.header; if (top <= 2 && top > -s.run - 2) return s } return null }
+/** One swipe = one stop. The listeners sit on the story itself, never on the page: a touch listener that may stop the scroll slows it. */
+let swipe = null
+let swipedAt = 0
+function swipeOn(s) {
+  const el = s.el
+  const move = (e) => {
+    if (!swipe || swipe.s !== s) return
+    if (e.touches.length > 1) { swipe = null; return }
+    const x = e.touches[0].clientX - swipe.x
+    const y = e.touches[0].clientY - swipe.y
+    if (!swipe.way) {
+      if (Math.abs(x) < 3 && Math.abs(y) < 3) return
+      const way = y < 0 ? 1 : -1
+      if (Math.abs(x) >= Math.abs(y) || !e.cancelable || !canCarry(s, way)) { swipe = null; return }
+      swipe.way = way
+    }
+    if (e.cancelable) e.preventDefault()
+    if (!swipe.done && y * -swipe.way > 18) { swipe.done = true; swipedAt = performance.now(); carryOn(s, swipe.way) }
+  }
+  const start = (e) => {
+    const own = e.target.closest?.('.q-menu, .q-dialog, .q-drawer, [data-own-scroll], input, textarea, select')
+    const zoomed = (window.visualViewport?.scale || 1) > 1.01
+    swipe = e.touches.length === 1 && !own && !zoomed && s.conf.carry && carryScene() === s ? { s, x: e.touches[0].clientX, y: e.touches[0].clientY, way: 0, done: false } : null
+  }
+  // A swipe that began on a card or a button never opens it.
+  const click = (e) => { if (performance.now() - swipedAt < 450 && e.detail) { e.preventDefault(); e.stopPropagation() } }
+  const end = () => { if (swipe?.done) swipedAt = performance.now(); swipe = null }
+  el.addEventListener('touchstart', start, { passive: true })
+  el.addEventListener('touchmove', move, { passive: false })
+  el.addEventListener('touchend', end, { passive: true })
+  el.addEventListener('touchcancel', end, { passive: true })
+  el.addEventListener('click', click, true)
+  return () => {
+    el.removeEventListener('touchstart', start)
+    el.removeEventListener('touchmove', move)
+    el.removeEventListener('touchend', end)
+    el.removeEventListener('touchcancel', end)
+    el.removeEventListener('click', click, true)
+  }
+}
+/** Is there something that way: another stop, or (down) the section after the story? */
+const canCarry = (s, way) => s.nextStop(way) != null || (way > 0 && s.progress() < 0.999)
+/** To the next stop that way; from the last one on to the section after the story. Asked again on the way: one stop further once most of the way is done, or back. */
+function carryOn(s, way) {
+  const g = gliding
+  let next
+  if (g && g.s === s) {
+    if (g.way === way && (g.goal == null || g.k < 0.55)) return
+    next = g.way === way ? Math.round(g.goal * s.steps() + way) : null
+    next = next == null ? s.nextStop(way) : next < 0 ? 0 : next > s.steps() - 1 ? null : next / s.steps()
+  } else next = s.nextStop(way)
+  if (next != null) glideTo(s, next)
+  else if (way > 0) glideOut(s)
+}
+/** Where the section after a story starts, right under the header (with the row that only opens after the story: AppHeader.vue measures it). */
+function afterScene(el) {
+  const under = document.querySelector('header.header-over') ? parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--qwoo-header-stuck')) || 0 : 0
+  return window.scrollY + el.getBoundingClientRect().top + el.offsetHeight - under
+}
+function glideOut(s) { glideY(s, afterScene(s.el), null) }
 function stopGlide() { if (gliding) { cancelAnimationFrame(gliding.raf); gliding = null } }
 /** A story's skip button: the page glides on to what comes after the story. The film doesn't race by: the picture on screen
     stands still and slides away, as if the story ended right here (owner, 2026-12-30). Any touch, wheel or key stops the glide. */
@@ -117,9 +182,7 @@ export function skipScene(e) {
     window.scrollTo({ top: Math.ceil(top() - s.header + s.run), behavior: 'instant' })
   }
   const from = window.scrollY
-  // Under the whole header, with a row that only opens after the story (AppHeader.vue measures it).
-  const under = document.querySelector('header.header-over') ? parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--qwoo-header-stuck')) || 0 : 0
-  const to = top() + box.offsetHeight - under
+  const to = afterScene(box)
   const g = { raf: 0, way: 1, at: performance.now() }
   gliding = g
   const stops = ['wheel', 'touchstart', 'keydown']
@@ -143,23 +206,38 @@ export function skipScene(e) {
   }
   g.raf = requestAnimationFrame(step)
 }
-function glideTo(s, p) {
+function glideTo(s, p) { glideY(s, Math.max(0, window.scrollY + s.el.getBoundingClientRect().top - s.header + clamp(p) * s.run), clamp(p)) }
+// A long step (a film that walks from stop to stop) starts and lands softly and keeps one pace between: never more than half again as fast as its average.
+const softRide = (k) => {
+  const a = 0.3; const b = 0.4; const top = 1 / (1 - a / 2 - b / 2)
+  const ramp = (q) => q * q * q - q * q * q * q / 2
+  if (k < a) return top * a * ramp(k / a)
+  if (k < 1 - b) return top * (a / 2 + k - a)
+  return 1 - top * b * ramp((1 - k) / b)
+}
+function glideY(s, to, goal) {
   stopGlide()
   const from = window.scrollY
-  const to = Math.max(0, from + s.el.getBoundingClientRect().top - s.header + clamp(p) * s.run)
   const dist = Math.abs(to - from)
   if (dist < 2) return
   const one = s.run / s.steps()
-  const time = Math.min(2600, Math.max(700, 1900 * Math.sqrt(dist / one)))
-  const g = { raf: 0, way: to > from ? 1 : -1, at: performance.now() }
+  // A step longer than about a screen of scrolling takes its time (Length ÷ Steps): 1.9 seconds, up to 3.2.
+  const slow = Math.min(1.7, Math.max(1, Math.sqrt(one / window.innerHeight / 1.2)))
+  const time = Math.min(2600 * slow, Math.max(700, 1900 * slow * Math.sqrt(dist / one)))
+  const g = { raf: 0, way: to > from ? 1 : -1, at: performance.now(), s, goal, k: 0, y: from }
   gliding = g
   const start = performance.now()
   const step = (now) => {
     if (gliding !== g) return
+    // Something else moved the page a good way (a tap at the top of an iPhone, a link, Back): the glide lets go instead of
+    // pulling it back to a stop the shopper has left (2026-12-30).
+    if (Math.abs(window.scrollY - g.y) > window.innerHeight * 0.3) { gliding = null; onScroll(); return }
     const k = clamp((now - start) / time)
+    g.k = k
     // Leaves quickly, lands softly.
-    const e = k < 0.28 ? 4.7 * k * k : 1 - 1.692 * Math.pow(1 - k, 3)
+    const e = slow > 1.15 ? softRide(k) : k < 0.28 ? 4.7 * k * k : 1 - 1.692 * Math.pow(1 - k, 3)
     window.scrollTo({ top: from + (to - from) * clamp(e), behavior: 'instant' })
+    g.y = window.scrollY
     if (k < 1) g.raf = requestAnimationFrame(step)
     else { gliding = null; schedule() }
   }
@@ -179,30 +257,29 @@ function onWheel(e) {
   wheelSize = size
   if (gliding) {
     e.preventDefault()
-    if (way !== gliding.way && now - gliding.at > 250) { const next = s.nextStop(way); if (next != null) { wheelLock = true; glideTo(s, next) } }
+    if (way !== gliding.way && now - gliding.at > 250 && s.nextStop(way) != null) { wheelLock = true; carryOn(s, way) }
     return
   }
-  const next = s.nextStop(way)
-  // Past the last stop (or above the first): the page scrolls on as usual, but not with what is left of the same push.
-  if (next == null) { if (wheelLock && !fresh) e.preventDefault(); else wheelLock = false; return }
+  // Above the first stop (or past the end): the page scrolls on as usual, but not with what is left of the same push.
+  if (!canCarry(s, way)) { if (wheelLock && !fresh) e.preventDefault(); else wheelLock = false; return }
   e.preventDefault()
   if (wheelLock && !fresh) return
   wheelLock = true
-  glideTo(s, next)
+  carryOn(s, way)
 }
 function onKey(e) {
   if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input, textarea, select, [contenteditable], .q-dialog, .q-menu')) return
   const way = e.key === 'PageDown' || e.key === 'ArrowDown' || (e.key === ' ' && !e.shiftKey) ? 1 : e.key === 'PageUp' || e.key === 'ArrowUp' || (e.key === ' ' && e.shiftKey) ? -1 : 0
   if (!way || (e.key === ' ' && e.target.closest?.('button, a, [role=button]'))) return
   const s = carryScene()
-  const next = s?.nextStop(way)
-  if (next == null) return
+  if (!s || !canCarry(s, way)) return
   e.preventDefault()
-  if (!gliding) glideTo(s, next)
+  if (!gliding) carryOn(s, way)
 }
 function onTouch(e) {
   touching = e.type === 'touchstart' || (e.type === 'touchmove') || e.touches?.length > 0
-  if (e.type === 'touchstart') { stopGlide(); clearTimeout(idle) }
+  // A finger on the story doesn't stop the ride (its next swipe says where to); anywhere else it does.
+  if (e.type === 'touchstart') { if (!gliding?.s || !gliding.s.el.contains(e.target)) stopGlide(); clearTimeout(idle) }
   if (!touching) { clearTimeout(idle); idle = setTimeout(settle, 90) }
 }
 
@@ -337,6 +414,11 @@ class Scene {
     // Hidden on this screen (hide_on: display none) = no scene, no tall empty box, no video.
     const hidden = !this.pin.getClientRects().length
     const off = hidden || reduced() || (phone && c.phone === 'off') || (c.mode === 'sideways' && phone && c.phone === 'simple')
+    // Everything is measured before anything is written: a measure after a write makes the browser style the whole page again.
+    const top = el.getBoundingClientRect().top
+    const rtl = getComputedStyle(el).direction === 'rtl'
+    const header = headerOffset(el)
+    const stage = off || el.classList.contains('sc-off') ? 0 : this.pin.offsetHeight
     this.reset()
     this.video = null
     this.off = off
@@ -344,9 +426,9 @@ class Scene {
     // From here the script draws every block; the CSS-only first state (later blocks hidden) stops.
     el.classList.toggle('sc-live', !off)
     if (off) { el.style.removeProperty('--sc-run'); return }
-    this.rtl = getComputedStyle(el).direction === 'rtl'
-    this.header = headerOffset(el)
-    this.stage = this.pin.offsetHeight || window.innerHeight
+    this.rtl = rtl
+    this.header = header
+    this.stage = stage || this.pin.offsetHeight || window.innerHeight
     if (c.mode === 'sideways') {
       // The row's own width minus what the screen shows: how far it moves.
       this.travel = Math.max(0, this.inner.scrollWidth - this.pin.clientWidth)
@@ -372,7 +454,7 @@ class Scene {
       this.timed = all.filter((it) => it.o.p === 'time')
       const boxed = all.filter((it) => it.o.p === 'box')
       for (const it of this.timed) it.kids = boxed.filter((k) => k.el.parentElement?.closest('[data-sc*=\'"p":"time"\']') === it.el)
-      for (const it of [...this.timed, ...boxed]) if (it.o.i === 'words' || it.o.i === 'letters') maskWords(it.el, it.o.i)
+      this.masks = [...this.timed, ...boxed].filter((it) => it.o.i === 'words' || it.o.i === 'letters')
       this.items = all.filter((it) => !it.o.p)
       this.chapters = el.querySelector(':scope > .sb-scene-pin > .sb-chapters')
       this.dots = [...el.querySelectorAll('.sb-scene-dots > i')]
@@ -385,9 +467,29 @@ class Scene {
     if (c.video) this.takeVideo()
     this.bg = c.bgm && c.bgm !== 'none' ? c.bgm : ''
     this.p = -1
+    this.top = top
+    // The opening came in by itself on the first paint (app.css .sc-t0): it stays as it is until it goes.
+    if (!this.seen && this.timed?.length && top > header - this.run * 0.01) el.classList.add('sc-early')
+    this.seen = true
     // Drawn at once: a frame later is one frame with every text of the story on screen (seen as a flash, and the
     // closing heading counted as the page's main content in speed tests, 2026-12-30).
     this.update()
+    this.top = null
+    this.maskSoon()
+  }
+
+  /** Cuts the words of the stops that aren't on screen, one text at a time while the phone has nothing else to do. */
+  maskSoon() {
+    if (this.masking || !this.masks?.some(waiting)) return
+    this.masking = true
+    const next = () => {
+      this.masking = false
+      const it = this.masks?.find(waiting)
+      if (it) maskWords(it.el, it.o.i)
+      this.maskSoon()
+    }
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(next)
+    else setTimeout(next, 120)
   }
 
   reset() {
@@ -417,7 +519,7 @@ class Scene {
 
   progress() {
     if (!this.run) return 0
-    const top = this.el.getBoundingClientRect().top
+    const top = this.top ?? this.el.getBoundingClientRect().top
     return clamp((this.header - top) / this.run)
   }
 
@@ -427,11 +529,12 @@ class Scene {
    * Off screen (a link, Back, a reload further down) it is there at once.
    */
   glide(to) {
+    if (this.conf.carry || !this.video?.filmTo || this.p < 0) { this.glideAt = 0; return to }
     const now = performance.now()
     const dt = Math.min(100, now - (this.glideAt || now))
     this.glideAt = now
     const box = this.pin.getBoundingClientRect()
-    if (this.conf.carry || !this.video?.filmTo || this.p < 0 || box.bottom <= 0 || box.top >= window.innerHeight) { this.glideAt = 0; return to }
+    if (box.bottom <= 0 || box.top >= window.innerHeight) { this.glideAt = 0; return to }
     const left = to - this.p
     // A little faster the further behind it is.
     let most = (dt / FILM_MS) * (1 + 2 * Math.abs(left))
@@ -533,7 +636,10 @@ class Scene {
       const on = p >= it.o.f - 0.0005 && (p < it.o.t || it.o.t >= 1)
       if (on === it.on) continue
       it.on = on
+      const early = it.el.classList.contains('sc-t0') && this.el.classList.contains('sc-early')
+      if (on && !early) cutNow([it, ...it.kids])
       for (const k of [it, ...it.kids]) playItem(k, on)
+      if (early && !on) { this.el.classList.remove('sc-early'); setTimeout(() => this.maskSoon(), 800) }
     }
     if (this.chapters) this.drawChapters(p, steps)
     this.skip?.classList.toggle('is-on', p > 0.04 && p < this.skipTo)
@@ -601,7 +707,11 @@ class Scene {
   }
 
   destroy() {
+    this.swipeOff?.()
+    this.swipeOff = null
+    if (gliding?.s === this) stopGlide()
     this.reset()
+    this.masks = null
     this.ro?.disconnect()
     this.mo?.disconnect()
     io?.unobserve(this.el)
@@ -665,6 +775,15 @@ function playItem(it, on) {
     if (k < 1) it.raf = requestAnimationFrame(step)
   }
   it.raf = requestAnimationFrame(step)
+}
+
+/** Words that wait to be cut: not the ones on screen (cutting them would play them again). */
+const waiting = (it) => !it.el.__scMasked && !it.el.classList.contains('sc-in')
+/** A stop that comes before its turn in maskSoon(): cut now, with one look at the page so the words start from below. */
+function cutNow(items) {
+  const cut = items.filter((it) => (it.o.i === 'words' || it.o.i === 'letters') && !it.el.__scMasked)
+  for (const it of cut) maskWords(it.el, it.o.i)
+  if (cut.length) void cut[0].el.offsetWidth
 }
 
 /** Each word (or letter) in a little window of its own, so it can rise into it. Texts stay readable: the block keeps its text as a label. */

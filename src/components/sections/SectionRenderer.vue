@@ -1,5 +1,6 @@
 <template>
-  <SectionTemplate
+  <component
+      :is="drawer(section)"
       v-for="section in visibleSections"
       :key="section.id"
       :data="section"
@@ -9,7 +10,7 @@
 
 <script setup>
 import { computed, provide, useSSRContext } from 'vue'
-import SectionTemplate from './SectionTemplate.vue'
+import { sectionDrawer } from 'src/utils/late-sections.js'
 import { pagePriority, preloadLinks } from 'src/utils/priority-image.js'
 
 const props = defineProps({
@@ -52,6 +53,8 @@ const lateIds = computed(() => {
   return new Set(list.slice(isTall(list[0]) ? 1 : 2).map((s) => s.id))
 })
 provide('sbLateSections', lateIds)
+// Plain ones among them also wake up later (src/utils/late-sections.js).
+const drawer = sectionDrawer(lateIds, props.page === 'footer')
 
 // The server preloads it from the page's <head> (render.js), and the header
 // logo stops competing with it.

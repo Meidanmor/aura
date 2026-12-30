@@ -898,13 +898,14 @@ onBeforeUnmount(() => {
 .m3d-empty { position: absolute; inset: 16px; display: grid; place-items: center; padding: 24px; border: 1px dashed currentColor; border-radius: 12px; opacity: .65; text-align: center; font-size: 14px; }
 
 /* Travels through its section: the block covers the section it sits in, the stage stays on screen, the section's own blocks
-   scroll by. Nothing here takes a click: buttons under the model still work. */
-.sb-container:has(> .sb-inner > .sb-block > .m3d--travel) { position: relative; }
-.sb-inner:has(> .sb-block > .m3d--travel) { position: static; }
-.sb-block:has(> .m3d--travel) { position: absolute !important; inset: 0; width: 100% !important; max-width: none !important; margin: 0 !important; pointer-events: none; z-index: 1; }
-.sb-inner:has(> .sb-block > .m3d--travel) > .sb-block--section { position: relative; z-index: 2; }
-.sb-inner:has(> .sb-block > .m3d-ly-behind) > .sb-block:not(:has(> .m3d--travel)) { position: relative; z-index: 2; }
-.sb-block:has(> .m3d-ly-front) { z-index: 6; }
+   scroll by. Nothing here takes a click: buttons under the model still work.
+   The m3-… classes come from SectionTemplate.vue (travel): never :has() here, it slowed every page. Doubled = the same weight as before. */
+.sb-container.m3-box.m3-box.m3-box { position: relative; }
+.sb-inner.m3-in.m3-in { position: static; }
+.sb-block.m3-trip { position: absolute !important; inset: 0; width: 100% !important; max-width: none !important; margin: 0 !important; pointer-events: none; z-index: 1; }
+.sb-inner.m3-in.m3-in > .sb-block--section { position: relative; z-index: 2; }
+.sb-inner.m3-behind.m3-behind > .sb-block:not(.m3-trip) { position: relative; z-index: 2; }
+.sb-block.m3-front { z-index: 6; }
 /* The Store builder: the owner turns the model to save an angle. */
 .m3d--travel.m3d--edit .m3d-view { pointer-events: auto; }
 .m3d--travel { height: 100%; max-width: none; }
@@ -925,11 +926,11 @@ onBeforeUnmount(() => {
   /* The look's own filter is one more pass over the whole picture on every frame. */
   :is(.m3d--travel, .m3d--story) .m3d-lt-studio model-viewer { filter: none; }
   /* Every stop after the first: its words wait under the model while the stop goes by. */
-  .sb-inner:has(> .sb-block > .m3d--travel:not(.m3d-ly-front)) > .sb-block--section ~ .sb-block--section > .sb-container > .sb-inner:has(> .sb-block:only-child) { justify-content: flex-start !important; padding-top: 10svh; }
-  .sb-inner:has(> .sb-block > .m3d--travel:not(.m3d-ly-front)) > .sb-block--section ~ .sb-block--section > .sb-container > .sb-inner > .sb-block:only-child { position: sticky; top: 63svh; }
+  .sb-inner.m3-under.m3-under.m3-under > .sb-block--section ~ .sb-block--section > .sb-container > .sb-inner.sb-one.sb-one { justify-content: flex-start !important; padding-top: 10svh; }
+  .sb-inner.m3-under.m3-under.m3-under > .sb-block--section ~ .sb-block--section > .sb-container > .sb-inner.sb-one > .sb-block { position: sticky; top: 63svh; }
 }
 @media (max-width: 767px) and (prefers-reduced-motion: reduce) {
-  .sb-inner:has(> .sb-block > .m3d--travel) > .sb-block--section > .sb-container > .sb-inner > .sb-block:only-child { position: static; }
+  .sb-inner.m3-under.m3-under.m3-under > .sb-block--section ~ .sb-block--section > .sb-container > .sb-inner.sb-one > .sb-block { position: static; }
 }
 
 /* The dots on the model. */

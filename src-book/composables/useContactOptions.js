@@ -6,6 +6,8 @@
 import { ref } from 'vue'
 
 export const contactMethods = ref([])
+// The message next to the button is a store setting: bookings pages have none (the button's file imports it).
+export const contactBubble = ref(null)
 
 let loaded = false
 

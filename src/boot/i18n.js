@@ -31,8 +31,11 @@ export default defineBoot(async ({ app, ssrContext }) => {
   const lang = currentLang()
   // The page's direction stays as the server sent it (Quasar doesn't set it: noHtmlAttrs).
   if (!ssrContext) {
-    document.documentElement.setAttribute('lang', lang)
-    document.documentElement.setAttribute('dir', LANGUAGES[lang]?.dir || 'ltr')
+    // Only when it changes: writing the same value again makes the browser style every element of the page anew (2026-12-30).
+    const root = document.documentElement
+    const dir = LANGUAGES[lang]?.dir || 'ltr'
+    if (root.getAttribute('lang') !== lang) root.setAttribute('lang', lang)
+    if (root.getAttribute('dir') !== dir) root.setAttribute('dir', dir)
   }
   const i18n = createI18n(lang, await loadDictionary(lang))
   app.provide('i18n', i18n)

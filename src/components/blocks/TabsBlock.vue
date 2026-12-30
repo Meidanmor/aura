@@ -30,6 +30,7 @@
   <div
       v-else-if="items.length"
       ref="root"
+      :data-no-drawer-swipe="moves && d.arrows ? '' : null"
       class="tabs-block"
       :class="[looks, `tabs-block--${d.style || 'underline'}`, { 'tabs-block--accordion-m': d.mobile_display !== 'tabs' && !single, 'tabs-block--single': single, 'tabs-block--plus': d.phone_mark === 'plus', 'tabs-block--few': few, 'tabs-block--sections': fromBlocks }, alignClasses]"
       :style="cssVars"

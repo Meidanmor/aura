@@ -583,9 +583,10 @@ const cssVars = computed(() => {
    the carousel's padding box (padding from the block's style), so both slides grew while moving (store 78, 2026-12-12). */
 .cb-hero :deep(.q-carousel__slides-container) { position: relative; overflow: hidden; border-radius: inherit; }
 .cb-hero :deep(.q-carousel__slides-container > .q-panel) { width: 100%; }
-.cb-hero :deep(.q-carousel__slides-container > [class*="-leave-active"]) { top: 0; left: 0; right: 0; bottom: 0; height: 100%; }
+/* By their full names, never [class*="…"]: with that, any class that changes on the page makes the browser style everything inside that element again. */
+.cb-hero :deep(.q-carousel__slides-container > :is(.q-transition--fade-leave-active, .q-transition--slide-left-leave-active, .q-transition--slide-right-leave-active)) { top: 0; left: 0; right: 0; bottom: 0; height: 100%; }
 /* Old and new photos move together, edge to edge, easing in and out. */
-.cb-hero :deep([class*="q-transition--slide-"]) { --q-transition-easing: cubic-bezier(0.65, 0, 0.35, 1); }
+.cb-hero :deep(:is(.q-transition--slide-left-enter-active, .q-transition--slide-right-enter-active, .q-transition--slide-left-leave-active, .q-transition--slide-right-leave-active)) { --q-transition-easing: cubic-bezier(0.65, 0, 0.35, 1); }
 .cb-hero :deep(.q-carousel__slide.cb-slide) {
   position: relative;
   padding: 0;
@@ -660,12 +661,12 @@ const cssVars = computed(() => {
 /* The leaving slide's text fades out. */
 /* Slide effect: the new panel is still coming in from the side, so its text waits (paused at the start) and plays
    once the panel is in place. Measured on store 78: the text had finished before the panel was on screen. */
-.cb-hero :deep([class*="q-transition--slide-"][class*="-enter-active"] .cb-mo > *) { animation-play-state: paused; }
-.cb-hero :deep([class*="-leave-active"] .cb-mo) { animation: cb-mo-out 300ms ease both; }
-.cb-hero :deep([class*="-leave-active"] .cb-mo > *) { animation: none; }
+.cb-hero :deep(:is(.q-transition--slide-left-enter-active, .q-transition--slide-right-enter-active) .cb-mo > *) { animation-play-state: paused; }
+.cb-hero :deep(:is(.q-transition--fade-leave-active, .q-transition--slide-left-leave-active, .q-transition--slide-right-leave-active) .cb-mo) { animation: cb-mo-out 300ms ease both; }
+.cb-hero :deep(:is(.q-transition--fade-leave-active, .q-transition--slide-left-leave-active, .q-transition--slide-right-leave-active) .cb-mo > *) { animation: none; }
 @keyframes cb-mo-out { to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .cb-mo > *, .cb-hero :deep([class*="-leave-active"] .cb-mo) { animation: none; }
+  .cb-mo > *, .cb-hero :deep(:is(.q-transition--fade-leave-active, .q-transition--slide-left-leave-active, .q-transition--slide-right-leave-active) .cb-mo) { animation: none; }
 }
 
 /* Slow zoom: the shown slide's photo grows a little while it's on screen. */

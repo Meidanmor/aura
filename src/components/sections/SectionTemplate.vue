@@ -22,7 +22,7 @@
       ref="boxEl"
       v-bg-depth="bgDepth"
       class="sb-container"
-      :class="[nested ? 'sb-nested' : 'sb-section', container.outerClasses, nested ? null : container.stickyClasses, scenePin ? 'sb-scene-pin' : null, unwrapped ? 'sb-under-pin' : null, firstIn ? 'sb-first-in' : null, bgWaits && style.bg_type === 'image' ? 'sb-bg-wait' : null]"
+      :class="[nested ? 'sb-nested' : 'sb-section', container.outerClasses, nested ? null : container.stickyClasses, scenePin ? 'sb-scene-pin' : null, unwrapped ? 'sb-under-pin' : null, firstIn ? 'sb-first-in' : null, travel ? 'm3-box' : null, bgWaits && style.bg_type === 'image' ? 'sb-bg-wait' : null]"
       :style="outerStyle"
       v-entrance="nested || scenePin ? '' : entranceOf(data.style)"
       :data-section-id="data.id"
@@ -39,7 +39,7 @@
     ><span v-if="container.link.label" class="sr-text">{{ container.link.label }}</span></component>
     <div
         class="sb-inner"
-        :class="[innerWidthClass, container.innerClasses, layers ? 'sc-layers' : null, flow ? `sb-flow sb-flow--${flow}` : null]"
+        :class="[innerWidthClass, container.innerClasses, layers ? 'sc-layers' : null, travel, drawnBlocks.length === 1 ? 'sb-one' : null, flow ? `sb-flow sb-flow--${flow}` : null]"
         :style="flow ? [innerStyle, { '--flow-secs': flowSeconds }] : innerStyle"
     >
       <div
@@ -51,7 +51,7 @@
           :aria-hidden="blockAt >= enabledBlocks.length ? 'true' : undefined"
           class="sb-block"
           :data-block-id="block.type !== 'section' ? block.id : undefined"
-          :class="[wrappers[block.id].classes, sceneItems[block.id]?.classes]"
+          :class="[wrappers[block.id].classes, sceneItems[block.id]?.classes, travels(block) ? ['m3-trip', block.data.layer === 'front' ? 'm3-front' : null] : null]"
           :style="sceneItems[block.id]?.vars ? [wrappers[block.id].vars, sceneItems[block.id].vars] : wrappers[block.id].vars"
           :data-sc="sceneItems[block.id]?.sc"
           :data-sc-speed="sceneItems[block.id]?.speed"
@@ -221,7 +221,8 @@ function sceneItem(block) {
       const d = Math.min(10000, Math.max(0, num(s.sc_delay, 0)))
       if (d) o.d = d
       if (s.sc_count) o.c = 1
-      return { sc: JSON.stringify(o), classes: `sc-t sc-t--${o.i}`, vars: d ? { '--sc-dl': `${d}ms` } : null }
+      // sc-t0: the story's opening, there in the first paint (app.css), before the script wakes up.
+      return { sc: JSON.stringify(o), classes: `sc-t sc-t--${o.i}${play === 'time' && f === 0 ? ' sc-t0' : ''}`, vars: d ? { '--sc-dl': `${d}ms` } : null }
     }
     if (f === 0 && t === 100 && !w && !s.sc_count) return null
     const o = { f, t, i: s.sc_in || 'fade', o: s.sc_out || 'same', e: s.sc_ease || 'smooth' }
@@ -293,6 +294,14 @@ const enabledBlocks = computed(() =>
 // "Its blocks move by in an endless column" (inner sections, 2026-12-30): they are drawn twice, one set after the other (app.css .sb-flow).
 const flow = computed(() => (props.nested && ['up', 'down'].includes(style.value.flow) ? style.value.flow : ''))
 const flowSeconds = computed(() => `${Math.min(300, Math.max(8, num(style.value.flow_seconds, 40)))}s`)
+// A 3D model that travels through this section (Model3dBlock.vue, mode): the section says so in its own classes. The style rules
+// used :has() for it, and that made the browser style a big part of every page again on each small change (2026-12-30).
+const travels = (block) => block.type === 'model_3d' && block.data?.mode === 'travel' && Array.isArray(block.data.angles) && block.data.angles.length > 0
+const travel = computed(() => {
+  const models = enabledBlocks.value.filter(travels)
+  if (!models.length) return null
+  return ['m3-in', models.some((b) => b.data.layer === 'behind') ? 'm3-behind' : null, models.some((b) => b.data.layer !== 'front') ? 'm3-under' : null]
+})
 const drawnBlocks = computed(() => (flow.value ? [...enabledBlocks.value, ...enabledBlocks.value] : enabledBlocks.value))
 
 const wrappers = computed(() => {

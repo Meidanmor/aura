@@ -619,7 +619,10 @@ export default defineSsrMiddleware(({ app, resolve, render, /*folders*/ }) => {
                     .filter((key) => !(useShared && key in SHARED_KEYS))
                     .map((key) => {
                         const globalName = `__${key.replace(/([A-Z])/g, '_$1').toUpperCase()}__`
-                        return `<script nonce="${nonce}">window.${globalName} = ${stateText[key]}</script>`
+                        // A long one as text: a browser reads JSON.parse('…') much faster than the same written as code (2026-12-30).
+                        const text = stateText[key]
+                        const value = text?.length > 20000 ? `JSON.parse('${text.replace(/[\\']/g, '\\$&').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')}')` : text
+                        return `<script nonce="${nonce}">window.${globalName} = ${value}</script>`
                     })
                     .join('\n')
                 const withShared = useShared

@@ -26,7 +26,7 @@
           <div class="text-h6" role="heading" aria-level="2">{{ t('Shipping Address') }}</div>
           <q-input autocomplete="shipping address-line1" aria-required="true" :for="fid('f5')" v-model="c.form.shipping.address_1" :label="t('Address *')" filled class="q-mb-sm" :rules="[val => !!val || t('Address is required')]" @blur="c.handleInputBlur" />
           <q-input autocomplete="shipping address-level2" aria-required="true" :for="fid('f6')" v-model="c.form.shipping.city" :label="t('City *')" filled class="q-mb-sm" :rules="[val => !!val || t('City is required')]" @blur="c.handleInputBlur" />
-          <q-input autocomplete="shipping postal-code" aria-required="true" :for="fid('f7')" v-model="c.form.shipping.postcode" :label="t('Postcode')" filled class="q-mb-sm" :rules="[val => !!val || t('Postcode is required')]" @blur="c.handleInputBlur" />
+          <q-input autocomplete="shipping postal-code" aria-required="true" :for="fid('f7')" v-model="c.form.shipping.postcode" :label="t('Postcode *')" filled class="q-mb-sm" :rules="[val => !!val || t('Postcode is required')]" @blur="c.handleInputBlur" />
           <q-input autocomplete="shipping country-name" :for="fid('f8')" v-model="c.form.shipping.country" readonly :label="t('Country')" filled @blur="c.handleInputBlur" />
         </q-card-section>
         <q-card-section>

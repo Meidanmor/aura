@@ -1174,6 +1174,10 @@ footer.app-footer .footer-bottom {
 .drawer-sections .sb-container:not(:has(.sb-block:not(.sb-block--section):not(.sb-block--cart_suggestions) > *, .cart-sugg > *)) {
    display: none;
 }
+/* The same on the cart page: with an empty cart the total, the coupon and the way to checkout draw nothing, so their coloured box goes too. */
+.sb-nested:has(.sb-block--cart_summary):not(:has(.sb-block:not(.sb-block--section) > *)) {
+  display: none;
+}
 .cart-drawer .q-scrollarea .q-scrollarea__content {
     display: flex;
     flex-direction: column;
@@ -1553,6 +1557,12 @@ html.qa-editor .sb-aud-customers { outline: 1px dashed rgba(127, 127, 127, .6); 
 .sb-scene--story .sc-layers { display: grid !important; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
 .sb-scene--story .sc-layers > .sb-block { grid-area: 1 / 1; min-width: 0; }
 .sb-scene--story.sc-live [data-sc] { will-change: transform, opacity; }
+/* The layers lie on top of each other: one that isn't on screen takes no tap and no Tab key (a product card opened the category of the
+   ending's hidden button, 2026-12-30), and the empty room of a box lets the tap through to the layer under it. */
+.sb-scene--story.sc-live:not(.sc-off) [data-sc][aria-hidden=true] { visibility: hidden; }
+.sb-scene--story.sc-live:not(.sc-off) [data-sc][aria-hidden=true], .sb-scene--story.sc-live:not(.sc-off) [data-sc][aria-hidden=true] * { pointer-events: none !important; }
+.sb-scene--story.sc-live:not(.sc-off) .sc-layers > .sb-block--section, .sb-scene--story.sc-live:not(.sc-off) .sc-layers > .sb-block--section > .sb-container:not(.sb-has-link), .sb-scene--story.sc-live:not(.sc-off) .sc-layers > .sb-block--section > .sb-container:not(.sb-has-link) > .sb-inner { pointer-events: none; }
+.sb-scene--story.sc-live:not(.sc-off) .sc-layers > .sb-block--section > .sb-has-link, .sb-scene--story.sc-live:not(.sc-off) .sc-layers > .sb-block--section > .sb-container:not(.sb-has-link) > .sb-inner > .sb-block { pointer-events: auto; }
 /* Before the script draws the story (first paint): blocks that come later wait hidden. */
 @media (prefers-reduced-motion: no-preference) {
     .sb-scene--story:not(.sc-live):not(.sc-off) .sc-later { opacity: 0; }
@@ -1583,8 +1593,11 @@ html.qa-editor .sb-aud-customers { outline: 1px dashed rgba(127, 127, 127, .6); 
     .sb-scene--story:not(.sc-off) .sc-t .sc-wi { transform: translate3d(0, 112%, 0) rotate(4deg); transition: transform 0s .4s; }
     .sb-scene--story:not(.sc-off) .sc-t.sc-in .sc-wi { transform: none; transition: transform 1.05s cubic-bezier(.16, 1, .3, 1) calc(var(--sc-dl, 0s) + var(--wi, 0) * 85ms); }
     .sb-scene--story:not(.sc-off) .sc-t--letters.sc-in .sc-wi { transition-delay: calc(var(--sc-dl, 0s) + var(--wi, 0) * 26ms); }
-    /* If the script never comes, the texts do. */
-    .sb-scene--story:not(.sc-live):not(.sc-off) .sc-t { animation: sc-late .5s ease 6s forwards; }
+    /* If the script never comes, the texts do (after 6 s a slow phone showed every stop's texts on top of each other, 2026-12-30). */
+    .sb-scene--story:not(.sc-live):not(.sc-off) .sc-t { animation: sc-late .5s ease 20s forwards; }
+    /* The opening doesn't wait for the script: its texts come in on the first paint (.sc-early: the script took over while they show). */
+    .sb-scene--story:not(.sc-live):not(.sc-off) :is(.sc-t0, .sc-t0 .sc-t) { opacity: 1; visibility: visible; transform: none; filter: none; clip-path: none; transition: none; animation: none; }
+    .sb-scene--story:is(:not(.sc-live), .sc-early):not(.sc-off) :is(.sc-t0, .sc-t0 .sc-t):not(.sc-t--none) { transition: none; animation: sc-first 1s cubic-bezier(.16, 1, .3, 1) var(--sc-dl, 0s) both; }
 }
 /* Less motion (or the story is off): each stop is a screen of its own, one under the other, over the film's first picture. */
 .sb-scene--story.sc-off .sc-layers > .sc-t--none { min-height: 100svh; position: relative; display: grid; }
@@ -1593,6 +1606,7 @@ html.qa-editor .sb-aud-customers { outline: 1px dashed rgba(127, 127, 127, .6); 
     .sb-scene--story .sc-layers > .sc-t--none ~ .sc-t--none { background-image: linear-gradient(rgba(11, 11, 16, .6), rgba(11, 11, 16, .6)); }
     .sb-scene--story:has(.sc-layers > .sc-t--none) > .sb-scene-pin { background-size: auto 100svh !important; background-repeat: repeat-y !important; background-position: center top !important; }
 }
+@keyframes sc-first { from { opacity: .01; translate: 0 30px; } to { opacity: 1; translate: none; } }
 @keyframes sc-late { to { opacity: 1; visibility: visible; transform: none; filter: none; clip-path: none; } }
 .sc-w { display: inline-block; overflow: clip; overflow-clip-margin: 0; vertical-align: top; padding: .12em .04em .16em; margin: -.12em -.04em -.16em; }
 .sc-wi { display: inline-block; transform-origin: 0 100%; will-change: transform; }
