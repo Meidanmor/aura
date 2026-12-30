@@ -6,8 +6,8 @@
       ref="videoEl"
       class="sb-bg-video"
       :class="{ 'sb-bg-video--scrub': scrubNow }"
-      :src="video.src"
-      :poster="video.poster || undefined"
+      :src="fileSrc"
+      :poster="filePoster || undefined"
       :autoplay="!scrubNow"
       muted
       :loop="!scrubNow"
@@ -58,8 +58,10 @@ const props = defineProps({
   scrub: { type: String, default: '' },
 })
 
+const UPRIGHT = '(max-width: 1023px) and (orientation: portrait)'
 const play = ref(false)
 const mobileNow = ref(false)
+const upright = ref(false) // a phone or an upright tablet: the film made for them
 const videoEl = ref(null)
 const frameBox = ref(null)
 const frameSize = ref({})
@@ -73,6 +75,10 @@ let waiting = null
 let seen = null
 let queries = []
 let resizeObserver = null
+
+// Phones may have a film of their own (upright).
+const fileSrc = computed(() => (upright.value && props.video?.phone) || props.video?.src)
+const filePoster = computed(() => (upright.value && props.video?.phone ? props.video.phonePoster : '') || props.video?.poster)
 
 const scrubNow = computed(() => props.video?.kind === 'file' && (props.scrub === 'all' || (props.scrub === 'wide' && !mobileNow.value)))
 
@@ -102,9 +108,10 @@ function endFilm() { film?.destroy(); film = null }
 function startFilm() {
   const el = filmEl.value
   if (!el) return
-  film = scrollFilm(el, props.video.src, { fail: () => { film = null; noFilm.value = true } })
+  film = scrollFilm(el, fileSrc.value, { fail: () => { film = null; noFilm.value = true } })
   // The scroll scene moves whatever carries `filmTo` (scroll-scene.js takeVideo).
   el.filmTo = (p) => film?.to(p)
+  el.filmAt = () => film?.at?.() ?? null
   el.filmState = () => film?.state()
   el.dispatchEvent(new CustomEvent('sb-video', { bubbles: true }))
 }
@@ -114,6 +121,7 @@ function decide() {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const mobile = window.matchMedia('(max-width: 767px)').matches
   mobileNow.value = mobile
+  upright.value = window.matchMedia(UPRIGHT).matches
   const allowed = !!props.video?.src && (props.video.mobile || !mobile)
   // A scrubbed video with no poster, for visitors who asked for less motion: draw it still (its first frame).
   const still = reducedMotion && scrubNow.value && !props.video?.poster
@@ -168,7 +176,7 @@ onMounted(() => { waiting = afterPage(begin) })
 
 function begin() {
   waiting = null
-  queries = ['(prefers-reduced-motion: reduce)', '(max-width: 767px)']
+  queries = ['(prefers-reduced-motion: reduce)', UPRIGHT, '(max-width: 767px)']
       .map((q) => window.matchMedia(q))
   queries.forEach((mq) => mq.addEventListener?.('change', decide))
   const box = anchor.value?.parentElement
@@ -193,7 +201,7 @@ onUnmounted(() => {
   endFilm()
 })
 
-watch(() => props.video?.src, () => { noFilm.value = false })
+watch(fileSrc, () => { noFilm.value = false })
 watch(() => [props.video?.src, props.video?.mobile, props.scrub], decide)
-watch([play, () => props.video?.src, () => props.video?.kind, scrubNow, noFilm], ([on]) => { if (on) start(); else endFilm() })
+watch([play, fileSrc, () => props.video?.kind, scrubNow, noFilm], ([on]) => { if (on) start(); else endFilm() })
 </script>

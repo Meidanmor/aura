@@ -39,18 +39,20 @@
     ><span v-if="container.link.label" class="sr-text">{{ container.link.label }}</span></component>
     <div
         class="sb-inner"
-        :class="[innerWidthClass, container.innerClasses, layers ? 'sc-layers' : null]"
-        :style="innerStyle"
+        :class="[innerWidthClass, container.innerClasses, layers ? 'sc-layers' : null, flow ? `sb-flow sb-flow--${flow}` : null]"
+        :style="flow ? [innerStyle, { '--flow-secs': flowSeconds }] : innerStyle"
     >
       <div
-          v-for="block in enabledBlocks"
-          :key="block.id"
-          v-entrance="sceneMode === 'story' ? '' : entranceOf(block.style)"
-          :id="wrappers[block.id].anchorId"
+          v-for="(block, blockAt) in drawnBlocks"
+          :key="blockAt < enabledBlocks.length ? block.id : block.id + '-again'"
+          v-entrance="sceneMode === 'story' || flow ? '' : entranceOf(block.style)"
+          :id="blockAt < enabledBlocks.length ? wrappers[block.id].anchorId : undefined"
+          :inert="blockAt >= enabledBlocks.length || undefined"
+          :aria-hidden="blockAt >= enabledBlocks.length ? 'true' : undefined"
           class="sb-block"
           :data-block-id="block.type !== 'section' ? block.id : undefined"
           :class="[wrappers[block.id].classes, sceneItems[block.id]?.classes]"
-          :style="wrappers[block.id].vars"
+          :style="sceneItems[block.id]?.vars ? [wrappers[block.id].vars, sceneItems[block.id].vars] : wrappers[block.id].vars"
           :data-sc="sceneItems[block.id]?.sc"
           :data-sc-speed="sceneItems[block.id]?.speed"
       >
@@ -76,6 +78,8 @@
       </div>
     </div>
     <div v-if="scenePin && progressKind === 'line'" class="sb-scene-line" aria-hidden="true"><b /></div>
+    <SceneChapters v-if="scenePin && progressKind === 'chapters'" :names="style.scene_chapters" :title="style.scene_title" :skip="style.scene_skip" :steps="sceneSteps" />
+    <SceneSkip v-if="scenePin && ownScene === 'story' && progressKind !== 'chapters' && style.scene_skip" :text="style.scene_skip" />
     <div v-if="scenePin && progressKind === 'dots'" class="sb-scene-dots" aria-hidden="true"><i v-for="i in sceneSteps" :key="i" :class="{ on: i === 1 }" /></div>
   </component>
 </template>
@@ -93,6 +97,8 @@
 import { computed, inject, onBeforeUnmount, onMounted, provide, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { vEntrance } from 'src/utils/entrance.js'
+import SceneChapters from 'src/components/sections/SceneChapters.vue'
+import SceneSkip from 'src/components/sections/SceneSkip.vue'
 import { installTilt, vBgDepth, vScene, vSectionMove } from 'src/utils/scroll-scene.js'
 import SectionBgVideo from './SectionBgVideo.vue'
 import SectionBgSlides from './SectionBgSlides.vue'
@@ -148,10 +154,10 @@ const sceneMode = computed(() => (props.scenePin ? ownScene.value : (props.neste
 if (props.scenePin) provide('sbSceneMode', sceneMode)
 
 const num = (v, d) => (v === '' || v == null || !Number.isFinite(Number(v)) ? d : Number(v))
-const sceneSteps = computed(() => Math.min(8, Math.max(1, Math.round(num(style.value.scene_steps, 4)))))
+const sceneSteps = computed(() => Math.min(16, Math.max(1, Math.round(num(style.value.scene_steps, 4)))))
 const progressKind = computed(() => {
   const k = style.value.scene_progress
-  return k === 'line' || (k === 'dots' && ownScene.value === 'story') ? k : ''
+  return k === 'line' || (['dots', 'chapters'].includes(k) && ownScene.value === 'story') ? k : ''
 })
 
 const scene = computed(() => {
@@ -160,7 +166,7 @@ const scene = computed(() => {
   const mode = ownScene.value
   // "The same" by default (2026-11-22): a scene moves on phones too unless the owner chose otherwise.
   const phone = ['same', 'simple', 'off'].includes(s.scene_phone) ? s.scene_phone : 'same'
-  const length = Math.min(8, Math.max(1, num(s.scene_length, 3)))
+  const length = Math.min(24, Math.max(1, num(s.scene_length, 3)))
   const vars = {
     // A first height before the script measures (the server's HTML): a story's screens, a row's guess.
     '--sc-run': mode === 'story' ? `calc(var(--sc-stage) * ${length})` : 'calc(var(--sc-stage) * 1.5)',
@@ -182,6 +188,7 @@ const scene = computed(() => {
       bgm: s.scene_bg_motion || 'none',
       video: !!s.scene_video && mode === 'story',
       snap: !!s.scene_snap && mode === 'story',
+      carry: !!s.scene_carry && mode === 'story',
     },
     classes: [`sb-scene--${mode}`, `sc-ph-${phone}`, s.scene_bg_motion && s.scene_bg_motion !== 'none' ? 'sc-bgm' : null],
     vars,
@@ -207,13 +214,23 @@ function sceneItem(block) {
     const f = Math.min(99, Math.max(0, num(s.sc_from, 0)))
     const t = Math.min(100, Math.max(f + 1, num(s.sc_to, 100)))
     const w = s.sc_while && s.sc_while !== 'none' ? s.sc_while : ''
+    // Plays in time once the story gets there ('time'), or together with the box around it that does ('box').
+    const play = ['time', 'box'].includes(s.sc_play) ? s.sc_play : ''
+    if (play) {
+      const o = { p: play, f, t, i: s.sc_in || 'fade' }
+      const d = Math.min(10000, Math.max(0, num(s.sc_delay, 0)))
+      if (d) o.d = d
+      if (s.sc_count) o.c = 1
+      return { sc: JSON.stringify(o), classes: `sc-t sc-t--${o.i}`, vars: d ? { '--sc-dl': `${d}ms` } : null }
+    }
     if (f === 0 && t === 100 && !w && !s.sc_count) return null
     const o = { f, t, i: s.sc_in || 'fade', o: s.sc_out || 'same', e: s.sc_ease || 'smooth' }
     if (w) o.w = w
+    if (w === 'open' && /^[\w-]{1,60}$/.test(String(s.sc_open_at || ''))) o.at = s.sc_open_at
     if (s.sc_count) o.c = 1
     if (w === 'custom') Object.assign(o, { mx: num(s.sc_move_x, 0), my: num(s.sc_move_y, 0), s0: num(s.sc_scale_from, 100), s1: num(s.sc_scale, 100), r: num(s.sc_rotate, 0), fo: num(s.sc_fade_to, 0) })
     // sc-later: hidden in the first paint (app.css), until the script draws the story.
-    return { sc: JSON.stringify(o), classes: f > 0 ? 'sc-later' : null }
+    return { sc: JSON.stringify(o), classes: w === 'open' ? 'sc-open' : f > 0 ? 'sc-later' : null }
   }
   if (!props.scenePin) return null // a row's items are the section's own blocks
   const speed = ['slower', 'faster', 'fixed'].includes(s.sc_speed) ? s.sc_speed : undefined
@@ -272,6 +289,11 @@ const enabledBlocks = computed(() =>
         block?.enabled !== false && (block.type === 'section' || blockComponents[block?.type]) && !blockOffNow(block.type)
     )
 )
+
+// "Its blocks move by in an endless column" (inner sections, 2026-12-30): they are drawn twice, one set after the other (app.css .sb-flow).
+const flow = computed(() => (props.nested && ['up', 'down'].includes(style.value.flow) ? style.value.flow : ''))
+const flowSeconds = computed(() => `${Math.min(300, Math.max(8, num(style.value.flow_seconds, 40)))}s`)
+const drawnBlocks = computed(() => (flow.value ? [...enabledBlocks.value, ...enabledBlocks.value] : enabledBlocks.value))
 
 const wrappers = computed(() => {
   const map = {}

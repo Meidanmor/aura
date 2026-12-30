@@ -365,8 +365,12 @@ export function buildBackground(style = {}) {
       hasImage = true
       vars['--sb-bg-img'] = cssUrl(poster)
     }
+    // An upright film for phones (and its first picture).
+    const phone = kind === 'file' ? s.bg_video_phone?.url || '' : ''
+    const phonePoster = phone ? s.bg_video_phone_poster?.url || '' : ''
+    if (phonePoster) { hasImage = true; vars['--sb-bg-img-t'] = vars['--sb-bg-img-m'] = cssUrl(phonePoster) }
     if (src || poster) setResponsiveVar(vars, '--sb-bg-pos', bgPosition(s))
-    if (src) video = { kind, src, poster, mobile: !s.bg_video_mobile_poster }
+    if (src) video = { kind, src, poster, mobile: !s.bg_video_mobile_poster, ...(phone ? { phone, phonePoster } : null) }
   }
 
   // Overlay: a screen size without a colour shows none (opacity 0).

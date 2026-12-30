@@ -27,18 +27,21 @@ export function webpUrl(payload) {
 
 /**
  * A Store builder picture's WebP srcset ("a.png.webp 300w, …", or one address
- * when there's only one file), or undefined.
+ * when there's only one file), or undefined. A size without a WebP copy (it wasn't
+ * smaller) is listed with its original file: left out, the browser would stretch a
+ * smaller one.
  */
 export function webpSrcsetOf(payload) {
   if (!webpOn() || !payload || typeof payload !== 'object') return undefined
   const list = (Array.isArray(payload.srcset) ? payload.srcset : [])
-    .filter((s) => s && URL_RE.test(s.webp || '') && Number.isInteger(s.w) && s.w > 0)
-    .map((s) => ({ url: s.webp, w: s.w }))
+    .map((s) => ({ url: URL_RE.test(s?.webp || '') ? s.webp : s?.url, w: s?.w, copy: URL_RE.test(s?.webp || '') }))
+    .filter((s) => URL_RE.test(s.url || '') && Number.isInteger(s.w) && s.w > 0)
   const full = Number(payload.width)
-  if (URL_RE.test(payload.webp || '') && Number.isInteger(full) && full > 0) list.push({ url: payload.webp, w: full })
-  if (!list.length) return webpUrl(payload) || undefined
+  const fullUrl = webpUrl(payload) || payload.url || ''
+  if (URL_RE.test(fullUrl) && Number.isInteger(full) && full > 0) list.push({ url: fullUrl, w: full, copy: !!webpUrl(payload) })
+  if (!list.some((s) => s.copy)) return webpUrl(payload) || undefined
   const seen = new Set()
-  const out = list.sort((a, b) => a.w - b.w).filter((s) => !seen.has(s.w) && seen.add(s.w))
+  const out = list.sort((a, b) => a.w - b.w || b.copy - a.copy).filter((s) => !seen.has(s.w) && seen.add(s.w))
   return out.length > 1 ? out.map((s) => `${s.url} ${s.w}w`).join(', ') : out[0].url
 }
 

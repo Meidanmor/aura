@@ -68,17 +68,140 @@ function schedule() {
 // "Settle on a step": when scrolling stops between two steps of a story, glide to the nearest one.
 let idle = 0
 let settling = false
+let lastY = 0
+let wentDown = true
 function onScroll() {
+  const y = window.scrollY
+  if (Math.abs(y - lastY) > 1) { wentDown = y > lastY; lastY = y }
   schedule()
   clearTimeout(idle)
-  if (!settling) idle = setTimeout(settle, 180)
+  if (!settling && !gliding) idle = setTimeout(settle, touching ? 1e6 : listening ? 90 : 180)
 }
+
+/* "Carries on by itself" (scene_carry, 2026-12-30): one scroll, swipe or key takes the shopper to the story's next stop, at the
+   story's own pace, and back. A mouse wheel is taken over while the story is on screen; a finger always scrolls the page itself
+   (nothing is blocked), and once it lets go the page carries on the way it was going. Any touch or key stops the ride. */
+let gliding = null
+let touching = false
+let wheelAt = 0
+let wheelSize = 0
+let wheelLock = false
+const TOUCHES = ['touchstart', 'touchmove', 'touchend', 'touchcancel']
+let listening = false
+/** These listeners are here only while a story that carries on by itself is on the page: a wheel listener that may stop the scroll slows every scroll. */
+function carryListeners() {
+  let want = false
+  for (const s of scenes) if (s.conf.carry) want = true
+  if (want === listening) return
+  listening = want
+  const on = want ? 'addEventListener' : 'removeEventListener'
+  window[on]('wheel', onWheel, { passive: false })
+  window[on]('keydown', onKey)
+  for (const t of TOUCHES) window[on](t, onTouch, { passive: true })
+  if (!want) { stopGlide(); touching = false }
+}
+const carryScene = () => { for (const s of scenes) if (s.near && !s.off && s.conf.carry) { const top = s.el.getBoundingClientRect().top - s.header; if (top <= 2 && top > -s.run - 2) return s } return null }
+function stopGlide() { if (gliding) { cancelAnimationFrame(gliding.raf); gliding = null } }
+/** A story's skip button: past the whole story, the next section right under the header. At once: the film would race by. */
+export function skipScene(e) {
+  const box = e.currentTarget.closest('.sb-scene')
+  if (!box) return
+  stopGlide()
+  window.scrollTo({ top: window.scrollY + box.getBoundingClientRect().bottom - (document.querySelector('header.header-over')?.firstElementChild?.offsetHeight || 0), behavior: 'instant' })
+  // A header that opens a second row once the story is over covers more: the last bit follows it, once it stands still.
+  const y = window.scrollY
+  let was = -1
+  let left = 15
+  const settle = () => {
+    if (Math.abs(window.scrollY - y) > 3) return
+    const low = document.querySelector('header.header-over')?.firstElementChild?.getBoundingClientRect().bottom || 0
+    if ((low !== was || left > 11) && left--) { was = low; setTimeout(settle, 120); return }
+    const d = box.getBoundingClientRect().bottom - low
+    if (Math.abs(d) > 3 && Math.abs(d) < 200) window.scrollBy({ top: d, behavior: 'smooth' })
+  }
+  settle()
+}
+function glideTo(s, p) {
+  stopGlide()
+  const from = window.scrollY
+  const to = Math.max(0, from + s.el.getBoundingClientRect().top - s.header + clamp(p) * s.run)
+  const dist = Math.abs(to - from)
+  if (dist < 2) return
+  const one = s.run / s.steps()
+  const time = Math.min(2600, Math.max(700, 1900 * Math.sqrt(dist / one)))
+  const g = { raf: 0, way: to > from ? 1 : -1, at: performance.now() }
+  gliding = g
+  const start = performance.now()
+  const step = (now) => {
+    if (gliding !== g) return
+    const k = clamp((now - start) / time)
+    // Leaves quickly, lands softly.
+    const e = k < 0.28 ? 4.7 * k * k : 1 - 1.692 * Math.pow(1 - k, 3)
+    window.scrollTo({ top: from + (to - from) * clamp(e), behavior: 'instant' })
+    if (k < 1) g.raf = requestAnimationFrame(step)
+    else { gliding = null; schedule() }
+  }
+  g.raf = requestAnimationFrame(step)
+}
+function onWheel(e) {
+  if (e.ctrlKey || e.defaultPrevented || !e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return
+  const s = carryScene()
+  if (!s) return
+  // A menu, drawer or list that scrolls inside itself keeps its wheel.
+  if (e.target.closest?.('.q-menu, .q-dialog, .q-drawer, [data-own-scroll]')) return
+  const way = e.deltaY > 0 ? 1 : -1
+  const now = performance.now()
+  const size = Math.abs(e.deltaY) * (e.deltaMode === 1 ? 30 : 1)
+  const fresh = now - wheelAt > 170 || size > wheelSize * 1.7 + 12
+  wheelAt = now
+  wheelSize = size
+  if (gliding) {
+    e.preventDefault()
+    if (way !== gliding.way && now - gliding.at > 250) { const next = s.nextStop(way); if (next != null) { wheelLock = true; glideTo(s, next) } }
+    return
+  }
+  const next = s.nextStop(way)
+  // Past the last stop (or above the first): the page scrolls on as usual, but not with what is left of the same push.
+  if (next == null) { if (wheelLock && !fresh) e.preventDefault(); else wheelLock = false; return }
+  e.preventDefault()
+  if (wheelLock && !fresh) return
+  wheelLock = true
+  glideTo(s, next)
+}
+function onKey(e) {
+  if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input, textarea, select, [contenteditable], .q-dialog, .q-menu')) return
+  const way = e.key === 'PageDown' || e.key === 'ArrowDown' || (e.key === ' ' && !e.shiftKey) ? 1 : e.key === 'PageUp' || e.key === 'ArrowUp' || (e.key === ' ' && e.shiftKey) ? -1 : 0
+  if (!way || (e.key === ' ' && e.target.closest?.('button, a, [role=button]'))) return
+  const s = carryScene()
+  const next = s?.nextStop(way)
+  if (next == null) return
+  e.preventDefault()
+  if (!gliding) glideTo(s, next)
+}
+function onTouch(e) {
+  touching = e.type === 'touchstart' || (e.type === 'touchmove') || e.touches?.length > 0
+  if (e.type === 'touchstart') { stopGlide(); clearTimeout(idle) }
+  if (!touching) { clearTimeout(idle); idle = setTimeout(settle, 90) }
+}
+
 function settle() {
+  const c = carryScene()
+  if (c && !gliding && !touching) {
+    const p = c.progress()
+    const n = c.steps()
+    const last = (n - 1) / n
+    if (p > last + 0.002) { if (!wentDown) glideTo(c, last); return }
+    // The way the shopper was going; a hair's breadth goes back to where it was.
+    const at = p * n
+    const target = wentDown ? (at % 1 < 0.04 ? Math.floor(at) : Math.ceil(at)) : (at % 1 > 0.96 ? Math.ceil(at) : Math.floor(at))
+    if (Math.abs(target / n - p) * c.run > 2) glideTo(c, target / n)
+    return
+  }
   for (const s of scenes) {
-    if (!s.near || s.off || !s.conf.snap || s.conf.mode !== 'story') continue
+    if (!s.near || s.off || s.conf.carry || !s.conf.snap || s.conf.mode !== 'story') continue
     const p = s.progress()
     if (p <= 0.001 || p >= 0.999) continue
-    const n = Math.min(8, Math.max(1, Number(s.conf.steps) || 4))
+    const n = s.steps()
     const target = (Math.min(n - 1, Math.floor(p * n)) + 0.5) / n
     if (Math.abs(target - p) * s.run < 24) continue
     settling = true
@@ -219,11 +342,21 @@ class Scene {
       if (!fits) for (const img of this.inner.querySelectorAll('img[loading="lazy"]:not([aria-hidden="true"])')) img.loading = 'eager'
       this.watch(this.inner)
     } else {
-      const len = Math.min(8, Math.max(1, Number(c.length) || 3)) * (phone && c.phone === 'simple' ? 0.7 : 1)
+      const len = Math.min(24, Math.max(1, Number(c.length) || 3)) * (phone && c.phone === 'simple' ? 0.7 : 1)
       this.run = Math.round(this.stage * len)
-      this.items = [...el.querySelectorAll('[data-sc]')].map((n) => ({ el: n, o: parseItem(n.dataset.sc) }))
-      for (const it of this.items) if (it.o.c) it.nums = numberNodes(it.el)
+      const all = [...el.querySelectorAll('[data-sc]')].map((n) => ({ el: n, o: parseItem(n.dataset.sc) }))
+      for (const it of all) if (it.o.c) it.nums = numberNodes(it.el)
+      // "By itself": played in time once the story gets there. Blocks "with the box around it" play together with that box.
+      this.timed = all.filter((it) => it.o.p === 'time')
+      const boxed = all.filter((it) => it.o.p === 'box')
+      for (const it of this.timed) it.kids = boxed.filter((k) => k.el.parentElement?.closest('[data-sc*=\'"p":"time"\']') === it.el)
+      for (const it of [...this.timed, ...boxed]) if (it.o.i === 'words' || it.o.i === 'letters') maskWords(it.el, it.o.i)
+      this.items = all.filter((it) => !it.o.p)
+      this.chapters = el.querySelector(':scope > .sb-scene-pin > .sb-chapters')
       this.dots = [...el.querySelectorAll('.sb-scene-dots > i')]
+      this.skip = el.querySelector(':scope > .sb-scene-pin > .sb-scene-skip')
+      // The skip button goes when the closing texts and buttons come in: there is nothing left to skip.
+      this.skipTo = Math.min(0.92, Math.max(0, ...all.filter((it) => it.o.t >= 1 && it.o.f > 0.5).map((it) => it.o.f)) || 0.92)
       this.watch(this.pin)
     }
     el.style.setProperty('--sc-run', `${this.run}px`)
@@ -245,6 +378,19 @@ class Scene {
     this.pin?.style.removeProperty('--sc-bgt')
     this.pin?.style.removeProperty('--sc-bgf')
     this.items = []
+    for (const it of this.timed || []) for (const k of [it, ...(it.kids || [])]) { k.el.classList.remove('sc-in'); k.el.removeAttribute('aria-hidden'); cancelAnimationFrame(k.raf); if (k.nums) for (const n of k.nums) n.node.nodeValue = n.text }
+    this.timed = []
+    this.chapter = null
+  }
+
+  steps() { return Math.min(16, Math.max(1, Math.round(Number(this.conf.steps)) || 4)) }
+
+  /** The next stop that way (0-1), or null past the ends. */
+  nextStop(way) {
+    const n = this.steps()
+    const at = this.progress() * n
+    const next = way > 0 ? Math.floor(at + 0.03) + 1 : Math.ceil(at - 0.03) - 1
+    return next < 0 || next > n - 1 ? null : next / n
   }
 
   progress() {
@@ -263,10 +409,13 @@ class Scene {
     const dt = Math.min(100, now - (this.glideAt || now))
     this.glideAt = now
     const box = this.pin.getBoundingClientRect()
-    if (!this.video?.filmTo || this.p < 0 || box.bottom <= 0 || box.top >= window.innerHeight) { this.glideAt = 0; return to }
+    if (this.conf.carry || !this.video?.filmTo || this.p < 0 || box.bottom <= 0 || box.top >= window.innerHeight) { this.glideAt = 0; return to }
     const left = to - this.p
     // A little faster the further behind it is.
-    const most = (dt / FILM_MS) * (1 + 2 * Math.abs(left))
+    let most = (dt / FILM_MS) * (1 + 2 * Math.abs(left))
+    // The film falls behind on a slow phone: the cards wait for it.
+    const film = this.video.filmAt?.()
+    if (film != null && (this.p - film) * Math.sign(left) > 0.04) most *= 0.3
     if (Math.abs(left) <= most) { this.glideAt = 0; return to }
     schedule()
     return this.p + Math.sign(left) * most
@@ -277,7 +426,10 @@ class Scene {
     const p = this.glide(this.progress())
     if (Math.abs(p - this.p) < 0.0005) return
     this.p = p
-    this.el.style.setProperty('--sc-p', p.toFixed(4))
+    // Only on the bar that shows it: a value on the section is passed down to every block of the story, and the browser
+    // then restyles all of them in every picture (25 ms a picture with eleven stops, 2026-12-30).
+    this.pin.querySelector(':scope > .sb-scene-line > b')?.style.setProperty('--sc-p', p.toFixed(4))
+    if (this.chapters) { const n = this.steps(); this.chapters.querySelector('.sb-chapters__fill')?.style.setProperty('--sc-ch', clamp(p * n / (n - 1 || 1)).toFixed(4)) }
     if (this.conf.mode === 'sideways') this.drawRow(p)
     else this.drawStory(p)
     if (this.bg) this.drawBg(p)
@@ -347,7 +499,7 @@ class Scene {
   }
 
   drawStory(p) {
-    const steps = Math.min(8, Math.max(1, Number(this.conf.steps) || 4))
+    const steps = this.steps()
     const step = Math.min(steps, Math.floor(p * steps) + 1)
     if (step !== this.step) {
       this.step = step
@@ -355,6 +507,35 @@ class Scene {
     }
     const sign = this.rtl ? -1 : 1
     for (const it of this.items) drawItem(it, p, sign)
+    for (const it of this.timed) {
+      const on = p >= it.o.f - 0.0005 && (p < it.o.t || it.o.t >= 1)
+      if (on === it.on) continue
+      it.on = on
+      for (const k of [it, ...it.kids]) playItem(k, on)
+    }
+    if (this.chapters) this.drawChapters(p, steps)
+    this.skip?.classList.toggle('is-on', p > 0.04 && p < this.skipTo)
+  }
+
+  /** The chapters' rail (SceneChapters.vue): which name is on, the film's clock. */
+  drawChapters(p, steps) {
+    const at = this.conf.carry ? Math.min(steps - 1, Math.floor(p * steps + 0.5)) : this.step - 1
+    if (at !== this.chapter) {
+      this.chapter = at
+      for (const n of this.chapters.querySelectorAll('[data-step]')) {
+        const on = Number(n.dataset.step) === at
+        n.classList.toggle('on', on)
+        n.classList.toggle('past', Number(n.dataset.step) < at)
+        if (n.tagName === 'BUTTON') { if (on) n.setAttribute('aria-current', 'step'); else n.removeAttribute('aria-current') }
+        if (on && n.dataset.no) { const c = this.chapters.querySelector('.sb-chapters__no'); if (c) c.textContent = n.dataset.no }
+      }
+      this.named = !!this.chapters.querySelector('button.on')
+    }
+    // Gone before the film's last bit, where it hands over to the next section.
+    this.chapters.classList.toggle('is-on', this.named && p < 1 - 0.45 / steps)
+    // nodeValue, never textContent: a new text node makes the browser check every :has() rule again (900 blocks a picture).
+    const clock = this.chapters.querySelector('.sb-chapters__clock')
+    if (clock) { const f = Math.round(p * steps * 48); const two = (x) => String(x).padStart(2, '0'); if (clock.firstChild) clock.firstChild.nodeValue = `00:00:${two(Math.floor(f / 24))}:${two(f % 24)}` }
   }
 
   drawBg(p) {
@@ -391,6 +572,12 @@ class Scene {
     window.scrollTo({ top: Math.max(0, top), behavior: smooth ? 'smooth' : 'auto' })
   }
 
+  /** A chapter's name was pressed: near ones are travelled to, far ones are cut to (the film would race by). */
+  goTo(p) {
+    if (Math.abs(p - this.progress()) * this.steps() <= 1.5) glideTo(this, p)
+    else { stopGlide(); this.scrollTo(p, false) }
+  }
+
   destroy() {
     this.reset()
     this.ro?.disconnect()
@@ -402,6 +589,7 @@ class Scene {
     cancelAnimationFrame(this.pending)
     delete this.el.__scScene
     scenes.delete(this)
+    carryListeners()
   }
 }
 
@@ -413,8 +601,8 @@ function parseItem(text) {
   const t = clamp((Number.isFinite(Number(o.t)) ? Number(o.t) : 100) / 100)
   return {
     f, t: Math.max(t, f + 0.01),
-    i: o.i || 'fade', o: o.o || 'same', w: o.w || 'none', e: EASE[o.e] ? o.e : 'smooth', c: !!o.c,
-    mx: Number(o.mx) || 0, my: Number(o.my) || 0, s0: Number(o.s0) || 100, s1: Number(o.s1) || 100, r: Number(o.r) || 0, fo: Number(o.fo) || 0,
+    p: o.p || '', i: o.i || 'fade', o: o.o || 'same', w: o.w || 'none', e: EASE[o.e] ? o.e : 'smooth', c: !!o.c,
+    mx: Number(o.mx) || 0, my: Number(o.my) || 0, s0: Number(o.s0) || 100, s1: Number(o.s1) || 100, r: Number(o.r) || 0, fo: Number(o.fo) || 0, d: Number(o.d) || 0, at: o.at || '',
   }
 }
 
@@ -436,9 +624,113 @@ function away(kind, a, out, sign, t) {
 }
 const OUT_AS_IN = { from_start: 'to_start', from_end: 'to_end' }
 
+/** A block that plays by itself: app.css does the moving (.sc-t / .sc-in), numbers count here. */
+function playItem(it, on) {
+  const el = it.el
+  el.classList.toggle('sc-in', on)
+  if (on) el.removeAttribute('aria-hidden')
+  else el.setAttribute('aria-hidden', 'true')
+  if (!it.nums) return
+  cancelAnimationFrame(it.raf)
+  if (!on) return
+  const wait = Number(it.o.d) || 0
+  for (const n of it.nums) n.node.nodeValue = n.fill(0)
+  const t0 = performance.now() + wait
+  const step = (now) => {
+    const k = clamp((now - t0) / 1500)
+    const e = 1 - Math.pow(1 - k, 4)
+    for (const n of it.nums) n.node.nodeValue = k >= 1 ? n.text : n.fill(e)
+    if (k < 1) it.raf = requestAnimationFrame(step)
+  }
+  it.raf = requestAnimationFrame(step)
+}
+
+/** Each word (or letter) in a little window of its own, so it can rise into it. Texts stay readable: the block keeps its text as a label. */
+function maskWords(el, kind) {
+  if (el.__scMasked) return
+  el.__scMasked = true
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.nodeValue.trim() && !n.parentElement.closest('button, svg, style, script, .q-btn, .sc-w') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT) })
+  const nodes = []
+  while (walker.nextNode() && nodes.length < 60) nodes.push(walker.currentNode)
+  // Joined scripts (Arabic) can't be cut into letters.
+  const letters = kind === 'letters' && !/[\u0600-\u06ff]/.test(el.textContent)
+  // Cut up, Latin words would run backwards on a right-to-left page: a paragraph without Hebrew or Arabic goes left to right, on its own side.
+  for (const box of new Set(nodes.map((n) => n.parentElement.closest('h1, h2, h3, h4, h5, h6, p, li, div')))) {
+    if (!box || !/[a-z]/i.test(box.textContent) || /[\u0590-\u06ff]/.test(box.textContent)) continue
+    const css = getComputedStyle(box)
+    if (css.direction !== 'rtl') continue
+    const side = css.textAlign === 'start' ? 'right' : css.textAlign === 'end' ? 'left' : css.textAlign
+    box.style.direction = 'ltr'
+    box.style.textAlign = side
+  }
+  let i = 0
+  const heading = nodes[0]?.parentElement.closest('h1, h2, h3, h4, h5, h6')
+  if (letters && heading) heading.setAttribute('aria-label', heading.textContent.trim())
+  for (const n of nodes) {
+    const f = document.createDocumentFragment()
+    for (const part of n.nodeValue.split(/(\s+)/)) {
+      if (!part) continue
+      if (/^\s+$/.test(part)) { f.append(part); continue }
+      const w = document.createElement('span')
+      w.className = 'sc-w'
+      for (const bit of letters ? Array.from(part) : [part]) {
+        const s = document.createElement('span')
+        s.className = 'sc-wi'
+        s.style.setProperty('--wi', i++)
+        s.textContent = bit
+        w.append(s)
+      }
+      f.append(w)
+    }
+    n.replaceWith(f)
+  }
+  el.style.setProperty('--wn', i)
+}
+
+/**
+ * "Opens from a small circle to the full screen": before its start only a small round piece shows, on the spot of the block
+ * named in Open From (a small empty box in a line of text, for example). Then it grows until it fills the section.
+ */
+function drawOpen(it, p) {
+  const o = it.o
+  const el = it.el
+  if (!it.hole) {
+    const w = el.offsetWidth
+    const h = el.offsetHeight
+    let x = w / 2
+    let y = h / 2
+    let r = Math.min(w, h) * 0.05
+    const pin = el.closest('.sb-scene-pin')
+    const mark = o.at && pin ? pin.querySelector('#' + CSS.escape(o.at)) : null
+    if (mark) {
+      el.style.transform = ''
+      const a = mark.getBoundingClientRect()
+      const b = el.getBoundingClientRect()
+      if (a.width) { x = a.left - b.left + a.width / 2; y = a.top - b.top + a.height / 2; r = Math.min(a.width, a.height) / 2 }
+    }
+    it.hole = { w, h, x, y, r }
+  }
+  const { w, h, x, y, r } = it.hole
+  const k = clamp((p - o.f) / Math.max(0.01, o.t - o.f))
+  const e = k * k * (3 - 2 * k)
+  const cx = x + (w / 2 - x) * e
+  const cy = y + (h / 2 - y) * e
+  // Reaches the corners a little before its end.
+  const full = Math.hypot(w, h) / 2 + 4
+  const now = r * Math.pow(full / r, Math.pow(k, 0.92))
+  // The picture itself is further away while the circle is small.
+  const s = 0.42 + 0.58 * e
+  const shift = (v, half) => v - half * s
+  el.style.transformOrigin = '0 0'
+  el.style.transform = k >= 1 ? '' : `translate3d(${shift(cx, w / 2).toFixed(1)}px,${shift(cy, h / 2).toFixed(1)}px,0) scale(${s.toFixed(4)})`
+  el.style.clipPath = k >= 1 ? '' : `circle(${(now / s).toFixed(1)}px at 50% 50%)`
+  el.classList.toggle('sc-open-full', k >= 1)
+}
+
 function drawItem(it, p, sign) {
   const o = it.o
   const el = it.el
+  if (o.w === 'open') { drawOpen(it, p); return }
   const span = o.t - o.f
   const d = Math.min(0.08, span / 3)
   let k = 1
@@ -712,6 +1004,7 @@ export const vScene = {
     install()
     const s = new Scene(el, binding.value)
     scenes.add(s)
+    carryListeners()
     watchNear(el, s)
     schedule()
   },
@@ -719,7 +1012,7 @@ export const vScene = {
     const s = el.__scScene
     if (!s) return
     const next = JSON.stringify(binding.value || {})
-    if (next !== s.confText) { s.confText = next; s.conf = binding.value || {} }
+    if (next !== s.confText) { s.confText = next; s.conf = binding.value || {}; carryListeners() }
     s.soon()
   },
   unmounted(el) { el.__scScene?.destroy() },

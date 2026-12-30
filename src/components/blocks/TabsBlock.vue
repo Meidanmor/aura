@@ -1,11 +1,43 @@
 <template>
+  <!-- Tab Style "Pictures that open" (2026-12-30): tall pictures side by side, the open one is wide; phones: cards to swipe. -->
   <div
-      v-if="items.length"
+      v-if="items.length && strips"
+      ref="root"
+      class="tabs-strips"
+      :style="cssVars"
+      :data-n="items.length"
+      @pointerenter="hold(true)"
+      @pointerleave="hold(false)"
+      @focusin="hold(true)"
+      @focusout="hold(false)"
+  >
+    <div ref="row" class="tabs-strips__row" @scroll.passive="onRow">
+      <div v-for="(item, idx) in items" :key="idx" class="tabs-strips__item" :class="{ 'is-active': idx === active }">
+        <div class="tabs-strips__in"><SectionTemplate v-if="item.section" :data="item.section" :page="page" nested /><div v-else class="tabs-strips__text" v-html="sanitizeBuilderHtml(item.content)" /></div>
+        <button type="button" class="tabs-strips__open" :aria-expanded="idx === active ? 'true' : 'false'" :aria-label="item.title" :tabindex="idx === active ? -1 : 0" @click="pick(idx)">
+          <img v-if="info(item).image" :src="info(item).image" alt="" class="tabs-strips__icon" loading="lazy">
+          <span class="tabs-strips__name" aria-hidden="true">{{ item.title }}</span>
+          <span v-if="d.numbers" class="tabs-strips__no" aria-hidden="true">{{ two(idx + 1) }}</span>
+        </button>
+        <span v-if="autoOn && idx === active" :key="'bar' + active" class="tabs-strips__bar" :class="{ held }" aria-hidden="true"><i /></span>
+      </div>
+    </div>
+    <div class="tabs-strips__dots" role="group" :aria-label="t('Slides')">
+      <button v-for="(item, idx) in items" :key="idx" type="button" :class="{ on: idx === active }" :aria-label="item.title" :aria-current="idx === active ? 'true' : undefined" @click="toCard(idx)" />
+    </div>
+  </div>
+  <div
+      v-else-if="items.length"
+      ref="root"
       class="tabs-block"
-      :class="[`tabs-block--${d.style || 'underline'}`, { 'tabs-block--accordion-m': d.mobile_display !== 'tabs' && !single, 'tabs-block--single': single, 'tabs-block--sections': fromBlocks }, alignClasses]"
+      :class="[looks, `tabs-block--${d.style || 'underline'}`, { 'tabs-block--accordion-m': d.mobile_display !== 'tabs' && !single, 'tabs-block--single': single, 'tabs-block--sections': fromBlocks }, alignClasses]"
       :style="cssVars"
   >
-    <div v-if="!single" class="tabs-block__list" role="tablist" @keydown="onKeydown">
+    <div v-if="groups.length > 1" class="tabs-block__filters" role="group" :aria-label="t('Filter')">
+      <button v-for="g in ['', ...groups]" :key="g" type="button" :class="{ on: g === group }" :aria-pressed="g === group ? 'true' : 'false'" @click="setGroup(g)">{{ g || d.all_label || t('All') }}<small>{{ g ? items.filter((i) => info(i).group === g).length : items.length }}</small></button>
+    </div>
+    <div v-if="!single" class="tabs-block__bar">
+    <div ref="list" class="tabs-block__list" role="tablist" :aria-orientation="d.tabs_place === 'side' ? 'vertical' : undefined" @keydown="onKeydown">
       <button
           v-for="(item, idx) in items"
           :id="`${uid}-tab-${idx}`"
@@ -19,17 +51,27 @@
           :aria-selected="idx === active ? 'true' : 'false'"
           :aria-controls="`${uid}-panel-${idx}`"
           :tabindex="idx === active ? 0 : -1"
-          @click="select(idx)"
+          v-show="shown.includes(idx)"
+          @click="pick(idx)"
       >
-        {{ item.title }}
+        <img v-if="info(item).image && d.style === 'pictures'" :src="info(item).image" alt="" loading="lazy">
+        <small v-if="d.numbers" aria-hidden="true">{{ two(idx + 1) }}</small>
+        <span>{{ item.title }}</span>
       </button>
     </div>
+    <div v-if="d.arrows && shown.length > 1" class="tabs-block__arrows">
+      <button type="button" :aria-label="t('Previous')" @click="go(-1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" /></svg></button>
+      <button type="button" :aria-label="t('Next')" @click="go(1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5 16 12l-6.5 6.5" /></svg></button>
+    </div>
+    </div>
+    <div class="tabs-block__stage" @touchstart.passive="onTouch" @touchend.passive="onTouch">
 
     <div
         v-for="(item, idx) in items"
         :key="idx"
         class="tabs-block__item"
-        :class="{ 'is-active': idx === active, 'is-open': openItems.has(idx) }"
+        :class="{ 'is-active': idx === active, 'is-open': openItems.has(idx), 'was-active': idx === before }"
+        :inert="moves && idx !== active ? true : undefined"
     >
       <!-- Accordion header: only visible on mobile in accordion mode. -->
       <button
@@ -65,11 +107,13 @@
           v-html="sanitizeBuilderHtml(item.content)"
       />
     </div>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { useI18n } from 'src/i18n/index.js'
 import { sanitizeBuilderHtml } from 'src/utils/sanitizeHtml.js'
 import { resolveGlobalColor } from 'src/utils/resolve-global-color.js'
 import { inkOn } from 'src/utils/on-color.js'
@@ -106,8 +150,117 @@ const tabRefs = ref([])
 watch(() => items.value.length, (n) => { if (active.value >= n) active.value = 0 })
 
 function select(idx) {
+  if (idx === active.value) return
+  before.value = active.value
+  way.value = idx > active.value ? 1 : -1
   active.value = idx
 }
+
+/* ---------- Pictures as tabs, groups, arrows, pictures that open (2026-12-30) ---------- */
+const { t } = useI18n()
+const root = ref(null)
+const list = ref(null)
+const row = ref(null)
+const before = ref(-1)
+const way = ref(1)
+const two = (n) => String(n).padStart(2, '0')
+const strips = computed(() => d.value.style === 'strips')
+// Each tab's picture and group are found by the tab's name, so moving tabs around keeps them right.
+const infos = computed(() => Object.fromEntries((d.value.tab_info || []).filter((i) => i?.tab).map((i) => [String(i.tab).trim(), { image: i.image?.url || (typeof i.image === 'string' ? i.image : ''), group: String(i.group || '').trim() }])))
+const info = (item) => infos.value[String(item.title).trim()] || {}
+const groups = computed(() => [...new Set(items.value.map((i) => info(i).group).filter(Boolean))])
+const group = ref('')
+const shown = computed(() => items.value.map((i, n) => n).filter((n) => !group.value || info(items.value[n]).group === group.value))
+const moves = computed(() => ['fade', 'slide'].includes(d.value.change) && !strips.value)
+const looks = computed(() => [
+  `tabs-block--at-${['below', 'side'].includes(d.value.tabs_place) ? d.value.tabs_place : 'above'}`,
+  moves.value ? `tabs-block--moves tabs-block--${d.value.change}` : null,
+  way.value < 0 ? 'is-back' : null,
+  before.value < 0 ? 'is-first' : null,
+])
+function setGroup(g) {
+  group.value = g
+  if (!shown.value.includes(active.value) && shown.value.length) select(shown.value[0])
+}
+function pick(idx) {
+  select(idx)
+  // The chosen tab comes into view inside its own row (never moves the page).
+  nextTick(() => {
+    const l = list.value
+    const b = l?.children[idx]
+    if (!l || !b || l.scrollWidth <= l.clientWidth) return
+    const r = b.getBoundingClientRect()
+    const box = l.getBoundingClientRect()
+    l.scrollBy({ left: r.left + r.width / 2 - box.left - box.width / 2, behavior: 'smooth' })
+  })
+}
+function go(step) {
+  const at = shown.value.indexOf(active.value)
+  const n = shown.value.length
+  pick(shown.value[(at + step + n) % n])
+  way.value = step
+}
+// A sideways swipe on the open tab.
+let touch = null
+function onTouch(e) {
+  if (!moves.value || !d.value.arrows) return
+  const p = e.changedTouches[0]
+  if (e.type === 'touchstart') { touch = e.touches.length === 1 ? { x: p.clientX, y: p.clientY } : null; return }
+  if (!touch) return
+  const dx = p.clientX - touch.x
+  const dy = p.clientY - touch.y
+  touch = null
+  if (Math.abs(dx) < 46 || Math.abs(dx) < Math.abs(dy) * 1.6) return
+  const rtl = getComputedStyle(root.value).direction === 'rtl'
+  go((dx < 0) !== rtl ? 1 : -1)
+}
+// Phones: the pictures are a row of cards; the one in the middle is the open one.
+let rowRaf = 0
+function onRow() {
+  if (rowRaf) return
+  rowRaf = requestAnimationFrame(() => {
+    rowRaf = 0
+    const el = row.value
+    if (!el || el.scrollWidth <= el.clientWidth + 4) return
+    const mid = el.getBoundingClientRect().left + el.clientWidth / 2
+    let best = 0
+    let near = Infinity
+    ;[...el.children].forEach((c, i) => { const b = c.getBoundingClientRect(); const x = Math.abs(b.left + b.width / 2 - mid); if (x < near) { near = x; best = i } })
+    active.value = best
+  })
+}
+function toCard(idx) {
+  const el = row.value
+  const c = el?.children[idx]
+  if (!c) return
+  const b = c.getBoundingClientRect()
+  el.scrollBy({ left: b.left + b.width / 2 - el.getBoundingClientRect().left - el.clientWidth / 2, behavior: 'smooth' })
+}
+// "Next by itself": only while the block is on screen, and it waits while the mouse or the keyboard is on it.
+const held = ref(false)
+const hold = (on) => { held.value = on }
+const autoOn = ref(false)
+let io = null
+let timer = 0
+let spent = 0
+onMounted(() => {
+  const secs = Math.min(30, Math.max(0, Number(d.value.seconds) || 0))
+  if (!secs || !strips.value || typeof IntersectionObserver === 'undefined') return
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || window.innerWidth < 768) return
+  io = new IntersectionObserver(([e]) => {
+    autoOn.value = e.isIntersecting
+    clearInterval(timer)
+    if (!e.isIntersecting) return
+    timer = setInterval(() => {
+      if (held.value) return
+      spent += 200
+      if (spent >= secs * 1000) select((active.value + 1) % items.value.length)
+    }, 200)
+  }, { threshold: 0.45 })
+  io.observe(root.value)
+})
+watch(active, () => { spent = 0 })
+onBeforeUnmount(() => { io?.disconnect(); clearInterval(timer); cancelAnimationFrame(rowRaf) })
 
 function toggle(idx) {
   if (openItems.has(idx)) openItems.delete(idx)
@@ -117,12 +270,14 @@ function toggle(idx) {
 
 // Arrow keys / Home / End move between tabs (WAI-ARIA tabs pattern).
 function onKeydown(e) {
-  const n = items.value.length
-  const moves = { ArrowRight: 1, ArrowLeft: -1, Home: -Infinity, End: Infinity }
-  if (!(e.key in moves)) return
+  const n = shown.value.length
+  const rtl = getComputedStyle(e.currentTarget).direction === 'rtl' ? -1 : 1
+  const keys = { ArrowRight: rtl, ArrowLeft: -rtl, ArrowDown: 1, ArrowUp: -1, Home: -Infinity, End: Infinity }
+  if (!(e.key in keys)) return
   e.preventDefault()
-  const step = moves[e.key]
-  const next = step === -Infinity ? 0 : step === Infinity ? n - 1 : (active.value + step + n) % n
+  const step = keys[e.key]
+  const at = shown.value.indexOf(active.value)
+  const next = shown.value[step === -Infinity ? 0 : step === Infinity ? n - 1 : (at + step + n) % n]
   select(next)
   tabRefs.value[next]?.focus()
 }
@@ -143,6 +298,12 @@ const cssVars = computed(() => {
   // Text on the active pill / box: readable on the owner's colour (was always white).
   const onActive = inkOn(d.value.active_color)
   if (onActive) vars['--tb-on'] = onActive
+  const h = asResponsive(d.value.strip_height)
+  const len = (v) => (typeof v === 'string' && /^\d+(\.\d+)?(px|vh|vw|rem|em)$/.test(v.trim()) ? v.trim() : '')
+  if (len(h?.desktop)) vars['--tb-h'] = len(h.desktop)
+  if (len(h?.tablet)) vars['--tb-h-t'] = len(h.tablet)
+  if (len(h?.mobile)) vars['--tb-h-m'] = len(h.mobile)
+  if (Number(d.value.seconds)) vars['--tb-secs'] = `${Number(d.value.seconds)}s`
   const text = resolveGlobalColor(d.value.text_color)
   if (text) vars['--tb-text'] = text
   const content = resolveGlobalColor(d.value.content_color)
@@ -244,5 +405,117 @@ const cssVars = computed(() => {
     transition: transform 0.2s;
   }
   .tabs-block__item.is-open .tabs-block__chevron { transform: rotate(-135deg); }
+}
+
+/* ---------- Looks of 2026-12-30: pictures as tabs, tabs under / beside their content, moving change, pictures that open ---------- */
+.tabs-block__stage { display: contents; }
+.tabs-block { --tb-go: cubic-bezier(.16, 1, .3, 1); }
+.tabs-block__bar { position: relative; min-width: 0; }
+.tabs-block--at-below { display: flex; flex-direction: column; }
+.tabs-block--at-below > .tabs-block__bar { order: 2; }
+.tabs-block--at-side { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 0 clamp(32px, 6vw, 110px); align-items: start; }
+.tabs-block--at-side > .tabs-block__stage { grid-column: 2; }
+.tabs-block--at-side .tabs-block__list { flex-direction: column; gap: 0; overflow: visible; border: 0; }
+.tabs-block--at-side .tabs-block__tab { display: flex; align-items: center; gap: 18px; width: 100%; margin: 0; padding: 19px 4px; text-align: start; white-space: normal; border: 0; border-bottom: 1px solid color-mix(in srgb, currentColor 16%, transparent); font-weight: 500; opacity: .62; }
+.tabs-block--at-side .tabs-block__tab::after { content: ''; width: 9px; height: 9px; margin-inline: auto 8px; flex: none; border-inline-end: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; rotate: -45deg; opacity: 0; translate: -8px 0; transition: opacity .3s, translate .4s var(--tb-go); }
+[dir=rtl] .tabs-block--at-side .tabs-block__tab::after { rotate: 45deg; translate: 8px 0; }
+.tabs-block--at-side .tabs-block__tab.is-active { opacity: 1; border-bottom-color: var(--tb-active, currentColor); color: inherit; }
+.tabs-block--at-side .tabs-block__tab.is-active::after { opacity: 1; translate: 0 0; }
+.tabs-block__tab small { font-size: 11px; font-weight: 600; letter-spacing: .14em; opacity: .55; font-variant-numeric: tabular-nums; }
+.tabs-block__tab.is-active small { opacity: 1; color: var(--tb-active, currentColor); }
+
+.tabs-block__filters { display: inline-flex; gap: 2px; align-self: flex-start; padding: 4px; border-radius: 99px; background: color-mix(in srgb, currentColor 7%, transparent); }
+.tabs-block__filters button { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 17px; border: 0; border-radius: 99px; background: none; color: inherit; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; transition: background .3s, color .3s; }
+.tabs-block__filters button small { font-size: 11px; font-weight: 500; opacity: .55; }
+.tabs-block__filters button.on { background: var(--tb-active, #111); color: var(--tb-on, #fff); }
+.tabs-block__filters button:focus-visible { outline: 2px solid var(--tb-active, currentColor); outline-offset: 2px; }
+
+.tabs-block--pictures > .tabs-block__bar { display: flex; align-items: center; gap: 24px; }
+.tabs-block--pictures .tabs-block__list { flex: 1; min-width: 0; gap: 6px; }
+.tabs-block--pictures .tabs-block__tab { position: relative; flex: 1 1 0; min-width: 104px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 8px; padding: 14px 10px 12px; border-radius: 12px; font-size: 11.5px; letter-spacing: .08em; opacity: .5; }
+.tabs-block--pictures .tabs-block__tab img { width: min(96px, 100%); height: 48px; object-fit: contain; filter: grayscale(1); transition: filter .4s, transform .6s var(--tb-go); }
+.tabs-block--pictures .tabs-block__tab::after { content: ''; position: absolute; inset: auto 14% 0; height: 2px; border-radius: 2px; background: var(--tb-active, currentColor); transform: scaleX(0); transition: transform .6s var(--tb-go); }
+.tabs-block--pictures .tabs-block__tab:hover { opacity: .85; }
+.tabs-block--pictures .tabs-block__tab.is-active { opacity: 1; background: color-mix(in srgb, currentColor 5%, transparent); }
+.tabs-block--pictures .tabs-block__tab.is-active img { filter: none; transform: translateY(-3px) scale(1.06); }
+.tabs-block--pictures .tabs-block__tab.is-active::after { transform: none; }
+.tabs-block__arrows { display: flex; gap: 8px; direction: ltr; }
+[dir=rtl] .tabs-block__arrows { flex-direction: row-reverse; }
+.tabs-block__arrows button { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 50%; border: 1px solid color-mix(in srgb, currentColor 18%, transparent); background: none; color: inherit; cursor: pointer; transition: background .3s, color .3s; }
+.tabs-block__arrows svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+[dir=rtl] .tabs-block__arrows svg { transform: scaleX(-1); }
+@media (hover: hover) { .tabs-block__arrows button:hover { background: var(--tb-active, #111); color: var(--tb-on, #fff); } }
+.tabs-block__arrows button:focus-visible { outline: 2px solid var(--tb-active, currentColor); outline-offset: 3px; }
+
+/* The change: every tab sits in the same place, the new one's blocks come in one after another. */
+.tabs-block--moves > .tabs-block__stage { display: grid; min-width: 0; touch-action: pan-y pinch-zoom; }
+.tabs-block--moves .tabs-block__item { grid-area: 1 / 1; min-width: 0; }
+.tabs-block--moves .tabs-block__item > .tabs-block__panel { display: block; height: 100%; padding: 0; }
+.tabs-block--moves .tabs-block__item:not(.is-active) { visibility: hidden; opacity: 0; transition: opacity .28s ease, visibility 0s .28s; pointer-events: none; }
+.tabs-block--moves .tabs-block__item.is-active { opacity: 1; visibility: visible; }
+@media (prefers-reduced-motion: no-preference) {
+  .tabs-block--moves:not(.is-first) .tabs-block__item.is-active :deep(.sb-nested > .sb-inner > .sb-block:not(.sb-block--section)) { animation: tb-rise .8s var(--tb-go) backwards; }
+  .tabs-block--moves:not(.is-first) .tabs-block__item.is-active :deep(.sb-block:nth-child(2)) { animation-delay: .06s !important; }
+  .tabs-block--moves:not(.is-first) .tabs-block__item.is-active :deep(.sb-block:nth-child(3)) { animation-delay: .12s !important; }
+  .tabs-block--moves:not(.is-first) .tabs-block__item.is-active :deep(.sb-block:nth-child(n+4)) { animation-delay: .18s !important; }
+  .tabs-block--slide:not(.is-first) .tabs-block__item :deep(.image-block) { --tb-x: -1; transition: transform .45s ease-in, opacity .3s; }
+  .tabs-block--slide.is-back .tabs-block__item :deep(.image-block) { --tb-x: 1; }
+  [dir=rtl] .tabs-block--slide:not(.is-first) .tabs-block__item :deep(.image-block) { --tb-x: 1; }
+  [dir=rtl] .tabs-block--slide.is-back .tabs-block__item :deep(.image-block) { --tb-x: -1; }
+  .tabs-block--slide:not(.is-first) .tabs-block__item.is-active :deep(.image-block) { animation: tb-ride 1.05s var(--tb-go) backwards; }
+  .tabs-block--slide .tabs-block__item.was-active:not(.is-active) :deep(.image-block) { transform: translate3d(calc(var(--tb-x) * 22%), 0, 0) rotate(calc(var(--tb-x) * 3deg)); }
+}
+@keyframes tb-rise { from { opacity: 0; transform: translate3d(0, 26px, 0); } }
+@keyframes tb-ride { from { opacity: 0; transform: translate3d(calc(var(--tb-x) * -42%), 0, 0) rotate(calc(var(--tb-x) * -5deg)); } }
+
+/* Pictures that open */
+.tabs-strips { --tb-go: cubic-bezier(.22, 1, .36, 1); container-type: inline-size; }
+.tabs-strips__row { display: flex; gap: 12px; height: var(--tb-h, 600px); }
+.tabs-strips__item { position: relative; flex: 0 0 92px; min-width: 0; overflow: hidden; border-radius: var(--tb-r, 20px); transition: flex-grow .9s var(--tb-go); flex-grow: 0; }
+.tabs-strips__item.is-active { flex-grow: 1; }
+/* What's in a picture keeps the open width, so nothing is squeezed while it opens. */
+.tabs-strips__in { position: absolute; inset-block: 0; inset-inline-start: 50%; width: calc(100cqw - (var(--n, 6) - 1) * 104px); transform: translateX(-50%); }
+[dir=rtl] .tabs-strips__in { transform: translateX(50%); }
+.tabs-strips[data-n="2"] { --n: 2; } .tabs-strips[data-n="3"] { --n: 3; } .tabs-strips[data-n="4"] { --n: 4; } .tabs-strips[data-n="5"] { --n: 5; } .tabs-strips[data-n="6"] { --n: 6; } .tabs-strips[data-n="7"] { --n: 7; } .tabs-strips[data-n="8"] { --n: 8; }
+.tabs-strips__in > :deep(.sb-container) { height: 100%; }
+.tabs-strips__in :deep(.sb-inner > .sb-block) { opacity: 0; transform: translate3d(0, 22px, 0); transition: opacity .25s ease, transform .3s ease; }
+.tabs-strips__item.is-active .tabs-strips__in :deep(.sb-inner > .sb-block) { opacity: 1; transform: none; transition: opacity .7s ease .38s, transform .9s var(--tb-go) .38s; }
+.tabs-strips__open { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 14px; padding: 22px 0 24px; border: 0; background: linear-gradient(rgba(10, 10, 16, .28), rgba(10, 10, 16, .16) 40%, rgba(10, 10, 16, .82)); color: #fff; font: inherit; cursor: pointer; transition: opacity .35s ease, visibility 0s; }
+.tabs-strips__item.is-active .tabs-strips__open { opacity: 0; visibility: hidden; transition: opacity .3s ease, visibility 0s .3s; }
+.tabs-strips__icon { width: 40px; height: 40px; }
+.tabs-strips__name { flex: 1; writing-mode: vertical-rl; rotate: 180deg; display: flex; align-items: center; justify-content: flex-start; font-size: 17px; font-weight: 600; white-space: nowrap; text-align: start; }
+.tabs-strips__no { font-size: 12px; font-weight: 600; letter-spacing: .12em; opacity: .7; }
+.tabs-strips__open:focus-visible { outline: 2px solid var(--tb-active, #fff); outline-offset: -5px; border-radius: inherit; }
+@media (hover: hover) { .tabs-strips__item:not(.is-active):hover { flex-basis: 112px; } .tabs-strips__item { transition: flex-grow .9s var(--tb-go), flex-basis .6s var(--tb-go); } }
+.tabs-strips__bar { position: absolute; z-index: 4; inset: auto 28px 0; height: 2px; background: rgba(255, 255, 255, .22); overflow: hidden; }
+.tabs-strips__bar i { display: block; height: 100%; background: #fff; transform-origin: 0 50%; animation: tb-bar var(--tb-secs, 6s) linear both; }
+[dir=rtl] .tabs-strips__bar i { transform-origin: 100% 50%; }
+.tabs-strips__bar.held i { animation-play-state: paused; }
+@keyframes tb-bar { from { transform: scaleX(0); } }
+.tabs-strips__dots { display: none; }
+@media (max-width: 1023px) and (min-width: 768px) { .tabs-strips__row { height: var(--tb-h-t, var(--tb-h, 520px)); } }
+@media (max-width: 767px) {
+  .tabs-strips__row { height: var(--tb-h-m, var(--tb-h-t, 460px)); gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin-inline: calc(var(--tb-bleed, 20px) * -1); padding-inline: var(--tb-bleed, 20px); overscroll-behavior-x: contain; }
+  .tabs-strips__row::-webkit-scrollbar { display: none; }
+  .tabs-strips__item, .tabs-strips__item.is-active { flex: 0 0 84%; scroll-snap-align: center; transition: none; }
+  .tabs-strips__in { width: 100%; inset-inline-start: 0; transform: none; }
+  [dir=rtl] .tabs-strips__in { transform: none; }
+  .tabs-strips__in :deep(.sb-inner > .sb-block) { opacity: .0; }
+  .tabs-strips__open, .tabs-strips__bar { display: none; }
+  .tabs-strips__dots { display: flex; justify-content: center; gap: 2px; margin-top: 14px; }
+  .tabs-strips__dots button { width: 26px; height: 26px; padding: 0; border: 0; background: none; cursor: pointer; }
+  .tabs-strips__dots button::before { content: ''; display: block; width: 6px; height: 6px; margin: auto; border-radius: 9px; background: currentColor; opacity: .3; transition: width .35s var(--tb-go), opacity .3s, background .3s; }
+  .tabs-strips__dots button.on::before { width: 22px; opacity: 1; background: var(--tb-active, currentColor); }
+  .tabs-strips__dots button:focus-visible { outline: 2px solid currentColor; border-radius: 6px; }
+
+  .tabs-block--at-side { display: block; }
+  .tabs-block--pictures > .tabs-block__bar { display: block; }
+  .tabs-block--pictures .tabs-block__list { justify-content: flex-start; margin-inline: calc(var(--tb-bleed, 20px) * -1); padding-inline: var(--tb-bleed, 20px); overscroll-behavior-x: contain; }
+  .tabs-block--pictures .tabs-block__tab { flex: 0 0 104px; font-size: 11px; padding-inline: 6px; }
+  .tabs-block--pictures .tabs-block__arrows { display: none; } /* a swipe and the pictures do it */
+  .tabs-block__filters button { padding: 0 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tabs-strips__item, .tabs-strips__in :deep(.sb-block), .tabs-block__tab img, .tabs-block__tab::after { transition: none !important; }
 }
 </style>

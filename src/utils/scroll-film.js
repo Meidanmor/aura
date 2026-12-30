@@ -5,8 +5,12 @@
  * film stutters. Here the browser's own decoder (WebCodecs) makes the pictures ahead of the scroll, a piece at a time
  * (from one key frame to the next), and a canvas shows them: always the right one, in time. A small film mixes two
  * neighbours while moving; a sharp one never does (every edge would show twice), so it needs enough pictures: about one
- * per 8 px of scroll. When the shopper scrolls faster than this device decodes, only the key frames ahead are decoded
- * until they slow down, so it never stands still (a key frame every 5 pictures: ffmpeg -g 5).
+ * per 8 px of scroll.
+ *
+ * In a fast swipe (owner's phone, 2026-12-30: it stood still, then jumped 20 to 59 pictures) three things keep it even:
+ * the pictures on the way are decoded, not the ones where the scroll ends; when the device can't keep up, only the key
+ * frames on the way (every 5 pictures: ffmpeg -g 5); and the film never runs past what is ready, it slows down as the
+ * ready pictures run out. The decoder is never flushed between pieces: phones' own decoders take long for that.
  *
  * Needs an ordinary H.264 MP4 with a key frame every 24 pictures or less (ffmpeg -g 12 -movflags +faststart). Anything
  * else (an older browser, another format, far key frames, a file we may not read) → fail(), and the caller falls back to
@@ -19,7 +23,8 @@ const MAX_BYTES = 170e6
 const MAX_FILE = 90e6
 const EASE_MS = 90
 const MIX_WIDTH = 400 // wider films never mix two pictures
-const KEYS_AT_ONCE = 3
+const AT_ONCE = 14 // pictures inside the decoder at a time (a phone's decoder works on several at once)
+const AHEAD_MS = 110 // the film runs through what is ready in about this time, so it slows down instead of stopping
 
 export const canDrawFilm = () => typeof window !== 'undefined' && typeof window.VideoDecoder === 'function' && typeof window.createImageBitmap === 'function'
 
@@ -116,16 +121,13 @@ export function readTrack(v, moov) {
   return null
 }
 
-// Short pieces are joined: the decoder works on several pictures at once, one at a time is many times slower.
-const PIECE = 10
-
 /** The film in pieces, each starting at a key frame: [{ list (decoding order), first, end (its last byte) }]. */
 function pieces(frames) {
   const order = [...frames].sort((a, b) => a.time - b.time)
   order.forEach((f, i) => { f.no = i })
   const out = []
   for (const f of frames) {
-    if (!out.length || (f.key && out[out.length - 1].list.length >= PIECE)) out.push({ list: [], first: Infinity, end: 0 })
+    if (!out.length || f.key) out.push({ list: [], first: Infinity, end: 0 })
     const g = out[out.length - 1]
     g.list.push(f)
     g.first = Math.min(g.first, f.no)
@@ -148,7 +150,8 @@ export function scrollFilm(canvas, src, { ready, fail } = {}) {
   let got = 0
   let film = null
   let decoder = null
-  let working = false
+  const asked = new Map() // the time stamp of a picture inside the decoder → its number
+  let quiet = 0
   let goal = 0
   let cur = -1
   let way = 1
@@ -156,7 +159,10 @@ export function scrollFilm(canvas, src, { ready, fail } = {}) {
   let last = 0
   let rest = 0
   let drawn = ''
-  let rate = 200 // pictures a second this device decodes, measured as it goes
+  let shown = -1
+  let each = 5 // milliseconds this device needs per picture, measured as it goes
+  let lastOut = 0
+  let speed = 0 // pictures a second, now
 
   const giveUp = () => { if (dead) return; destroy(); fail?.() }
 
@@ -202,72 +208,82 @@ export function scrollFilm(canvas, src, { ready, fail } = {}) {
     if (dead) return
     canvas.width = track.width
     canvas.height = track.height
-    film = { ...track, parts, keys: track.frames.filter((f) => f.key).sort((a, b) => a.no - b.no), count: track.frames.length, room: Math.max(2, Math.floor(Math.min(48, MAX_BYTES / (track.width * track.height * 4)) / longest)) }
+    film = { ...track, parts, gap: longest, count: track.frames.length, room: Math.max(2 * longest, Math.floor(Math.min(48, MAX_BYTES / (track.width * track.height * 4)))) }
+    open1()
     wake()
   }
 
   const partOf = (no) => { let i = film.parts.length - 1; while (i > 0 && film.parts[i].first > no) i--; return i }
-  const has = (g) => g.list.every((f) => pics.has(f.no))
-
-  /** Pieces by how soon they're needed: this one, then two ahead for each one behind. */
-  function nearby(here) {
-    const out = [here]
-    for (let k = 1; out.length < film.room * 2; k++) out.push(here + (2 * k - 1) * way, here + 2 * k * way, here - k * way)
-    return out
+  /**
+   * What to decode, the soonest first: from the picture on screen along the way. `thin`: only the key frames (the scroll
+   * is faster than this device). What stays in memory is what this list holds.
+   */
+  function plan() {
+    const at = Math.max(0, Math.min(film.count - 1, Math.round(cur < 0 ? want() : cur)))
+    const here = partOf(at)
+    const to = partOf(Math.round(want()))
+    const thin = Math.abs(speed) > 700 / each && Math.abs(want() - cur) > film.gap * 2
+    const list = [] // { part, keyOnly }
+    let room = film.room
+    const add = (i, keyOnly) => { const g = film.parts[i]; if (!g) return; const n = keyOnly ? 1 : g.list.length; if (room >= n) { room -= n; list.push({ part: g, keyOnly }) } }
+    if (thin) {
+      add(here, true)
+      for (let i = here + way; way > 0 ? i <= to : i >= to; i += way) { if (room < film.room - 12) break; add(i, true) }
+      add(to, false)
+      return list
+    }
+    // Two pieces the way the shopper goes for each one behind.
+    add(here, false)
+    for (let k = 1; room >= film.gap && k < film.parts.length; k++) { add(here + (2 * k - 1) * way, false); add(here + 2 * k * way, false); add(here - k * way, false) }
+    return list
   }
 
-  /** How many pictures a second the scroll asks for now (the picture runs EASE_MS behind the finger). */
-  const asked = () => (cur < 0 ? 0 : Math.abs(want() - cur) * 1000 / EASE_MS)
-
-  /** The next key frames the way the shopper is going, or null when this device keeps up with every picture. */
-  function keysAhead() {
-    if (asked() < rate * 0.7) return null
-    const ahead = film.keys.filter((f) => (f.no - cur) * way >= 0)
-    if (way < 0) ahead.reverse()
-    return ahead.slice(0, KEYS_AT_ONCE * 2)
-  }
-
-  /** Decodes one piece after another, the one on screen first, then the way the shopper is going. */
-  async function work() {
-    if (working || dead || !film) return
-    working = true
+  /** Hands the decoder the next pieces. It isn't flushed in between (slow on phones), only when it keeps the last ones. */
+  function work() {
+    if (dead || !film || !bytes) return
+    const list = plan()
+    const keep = new Set(list.flatMap((x) => (x.keyOnly ? [x.part.first] : x.part.list.map((f) => f.no))))
+    for (const no of [Math.floor(cur), Math.round(cur), shown]) keep.add(no)
+    for (const [no, pic] of pics) if (!keep.has(no) && pics.size > film.room - film.gap) { pic.close(); pics.delete(no) }
+    const inside = new Set(asked.values())
     try {
-      for (;;) {
-        const here = partOf(Math.round(want()))
-        const near = nearby(here).filter((i) => film.parts[i]).slice(0, film.room)
-        const keys = keysAhead()
-        const quick = (keys || []).filter((f) => !pics.has(f.no) && f.at + f.size <= got).slice(0, KEYS_AT_ONCE)
-        const next = keys ? null : near.find((i) => !has(film.parts[i]) && film.parts[i].end <= got)
-        if ((next == null && !quick.length) || dead) break
-        const keep = new Set([...near.flatMap((i) => film.parts[i].list.map((f) => f.no)), ...(keys || []).map((f) => f.no), Math.round(cur)])
-        for (const [no, pic] of pics) if (!keep.has(no)) { pic.close(); pics.delete(no) }
-        await decode(quick.length ? { list: quick } : film.parts[next])
-        wake()
+      for (const x of list) {
+        if (asked.size >= AT_ONCE) break
+        const g = x.part
+        const frames = x.keyOnly ? [g.list[0]] : g.list
+        if (g.end > got || frames.every((f) => pics.has(f.no) || inside.has(f.no))) continue
+        // A piece that is half inside already (its key frame) is decoded again from its start: pictures need the ones before.
+        for (const f of frames) {
+          asked.set(f.time, f.no)
+          decoder.decode(new window.EncodedVideoChunk({ type: f.key ? 'key' : 'delta', timestamp: f.time, data: bytes.subarray(f.at, f.at + f.size) }))
+        }
       }
-    } catch { giveUp() }
-    working = false
+    } catch { giveUp(); return }
+    if (asked.size && !quiet) quiet = setTimeout(drain, 90)
   }
 
-  async function decode(part) {
-    const byTime = new Map(part.list.map((f) => [f.time, f.no]))
-    const waiting = []
-    const from = performance.now()
-    let bad = null
-    if (!decoder || decoder.state === 'closed') {
-      decoder = new window.VideoDecoder({ output: (pic) => decoder.__out(pic), error: (e) => decoder.__err(e) })
-      decoder.configure(film.config)
-    }
-    decoder.__out = (pic) => {
-      const no = byTime.get(pic.timestamp)
-      waiting.push(window.createImageBitmap(pic).then((b) => { if (dead || no == null || pics.has(no)) b.close(); else pics.set(no, b) }, (e) => { bad = e }).finally(() => pic.close()))
-    }
-    decoder.__err = (e) => { bad = e }
-    for (const f of part.list) decoder.decode(new window.EncodedVideoChunk({ type: f.key ? 'key' : 'delta', timestamp: f.time, data: bytes.subarray(f.at, f.at + f.size) }))
-    await decoder.flush()
-    await Promise.all(waiting)
-    if (dead) return
-    if (part.end) rate += (part.list.length * 1000 / Math.max(1, performance.now() - from) - rate) * 0.3
-    if (bad || !has(part)) throw bad || new Error('film')
+  /** Nothing came out for a while: this decoder waits for more before it gives the last pictures. */
+  function drain() {
+    quiet = 0
+    if (dead || !asked.size || decoder.state !== 'configured') return
+    if (performance.now() - lastOut < 80) { quiet = setTimeout(drain, 90); return }
+    decoder.flush().then(() => { if (!dead) { asked.clear(); work() } }, () => { if (!dead) giveUp() })
+  }
+
+  function open1() {
+    decoder = new window.VideoDecoder({
+      output: (pic) => {
+        const no = asked.get(pic.timestamp)
+        asked.delete(pic.timestamp)
+        const now = performance.now()
+        if (asked.size && now - lastOut < 100) each += (Math.max(1, now - lastOut) - each) * 0.08
+        lastOut = now
+        if (dead || no == null || pics.has(no)) { pic.close(); if (!dead) work(); return }
+        window.createImageBitmap(pic).then((b) => { if (dead || pics.has(no)) b.close(); else { pics.set(no, b); wake() } }, () => { if (!dead) giveUp() }).finally(() => { pic.close(); work() })
+      },
+      error: () => { if (!dead) giveUp() },
+    })
+    decoder.configure(film.config)
   }
 
   const want = () => (film ? goal * (film.count - 1) : 0)
@@ -279,6 +295,7 @@ export function scrollFilm(canvas, src, { ready, fail } = {}) {
     // Not decoded yet (a very fast jump): the nearest one that is.
     if (!pics.has(no)) { no = -1; let best = Infinity; for (const k of pics.keys()) if (Math.abs(k - cur) < best) { best = Math.abs(k - cur); no = k } }
     if (no < 0) return
+    shown = no
     const two = no === a && mix > 0.04 && pics.has(a + 1)
     const key = `${no}/${two ? mix.toFixed(2) : 0}`
     if (key === drawn) return
@@ -290,21 +307,37 @@ export function scrollFilm(canvas, src, { ready, fail } = {}) {
     if (first) ready?.()
   }
 
+  /** How far the film can go now: the last ready picture on the way with no hole wider than one piece. */
+  function edge(to) {
+    const dir = to > cur ? 1 : -1
+    let at = dir > 0 ? Math.floor(cur) : Math.ceil(cur)
+    for (let no = at + dir; dir > 0 ? no <= Math.ceil(to) : no >= Math.floor(to); no += dir) {
+      if (pics.has(no)) at = no
+      else if (Math.abs(no - at) > film.gap) break
+    }
+    return dir > 0 ? Math.min(to, at) : Math.max(to, at)
+  }
+
   function step(now) {
     raf = 0
     if (dead || !film) return
-    const dt = Math.min(100, now - (last || now))
+    const dt = Math.min(50, now - (last || now))
     last = now
     const to = want()
     if (cur < 0) cur = to
     rest = Math.abs(to - cur) < 0.5 ? rest + dt : 0
     const end = rest > 120 ? Math.round(to) : to
-    // A finger moves in jumps, the film doesn't.
-    cur += (end - cur) * (1 - Math.exp(-dt / EASE_MS))
+    // A finger moves in jumps, the film doesn't: it follows a little behind, and never past what is ready.
+    const move = (end - cur) * (1 - Math.exp(-dt / EASE_MS))
+    const free = edge(end) - cur
+    const most = Math.abs(free) * (1 - Math.exp(-dt / AHEAD_MS)) + (Math.abs(free) >= 1 ? 0.2 : 0)
+    const go = pics.size && Math.abs(end - cur) > 1 ? Math.sign(move) * Math.min(Math.abs(move), most) : move
+    speed += ((dt ? move * 1000 / dt : 0) - speed) * 0.4
+    cur += go
     if (Math.abs(end - cur) < 0.004) cur = end
     paint()
     if (cur !== to || rest <= 120) raf = requestAnimationFrame(step)
-    if (rest > 120 && cur === end) { cancelAnimationFrame(raf); raf = 0; last = 0 }
+    if (rest > 120 && cur === end) { cancelAnimationFrame(raf); raf = 0; last = 0; speed = 0 }
     work()
   }
   function wake() { if (!raf && !dead && film) raf = requestAnimationFrame(step) }
@@ -314,6 +347,7 @@ export function scrollFilm(canvas, src, { ready, fail } = {}) {
     dead = true
     stop.abort()
     cancelAnimationFrame(raf)
+    clearTimeout(quiet)
     try { if (decoder && decoder.state !== 'closed') decoder.close() } catch { /* closed already */ }
     for (const pic of pics.values()) pic.close()
     pics.clear()
@@ -326,12 +360,15 @@ export function scrollFilm(canvas, src, { ready, fail } = {}) {
     to(p) {
       const next = Math.min(1, Math.max(0, p))
       if (next !== goal) way = next > goal ? 1 : -1
+      // The scene glides, so a big step means it was off screen (a link, Back): start there, don't run through it all.
+      if (Math.abs(next - goal) > 0.25) cur = -1
       goal = next
       rest = 0
       wake()
     },
     destroy,
     /** For checks: which picture is shown and how many are ready. */
-    state: () => ({ cur, want: want(), ready: pics.size, count: film?.count || 0, here: film ? pics.has(Math.floor(cur)) : false, bytes: got }),
+    at: () => (film && cur >= 0 ? cur / (film.count - 1) : null),
+    state: () => ({ cur, shown, each, speed, inside: asked.size, want: want(), ready: pics.size, count: film?.count || 0, here: film ? pics.has(Math.floor(cur)) : false, bytes: got }),
   }
 }

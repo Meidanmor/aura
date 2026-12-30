@@ -142,6 +142,8 @@ export default {
   "Address *": "כתובת *",
   "Address is required": "יש להזין כתובת",
   "All": "הכול",
+  "Slides": "תמונות",
+  "Filter": "סינון",
   "All rights reserved.": "כל הזכויות שמורות.",
   "Made with Openly": "נבנה עם Openly",
   "and the": "ואת",

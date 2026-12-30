@@ -107,10 +107,12 @@ const zone = (side) => {
   const x = side === 'left' ? dock.cfg.edge : window.innerWidth - dock.cfg.edge - w
   return { left: x, right: x + w }
 }
+let midNow = 0
 function measure() {
   dock.phone = window.innerWidth < 600
   const { edge, gap } = dock.cfg
   const lift = { left: 0, right: 0 }
+  let mid = 0 // the same for the middle of the bottom (a story's skip button, app.css .sb-scene-skip)
   const zones = { left: zone('left'), right: zone('right') }
   for (const el of document.querySelectorAll(OBSTACLES)) {
     if (el.closest('[data-dock]')) continue
@@ -122,6 +124,7 @@ function measure() {
       r = { left: r.left, right: r.right, width: r.width, top: el.offsetTop, bottom: el.offsetTop + el.offsetHeight }
     }
     if (r.bottom < window.innerHeight - 160) continue
+    if (r.left < window.innerWidth / 2 + 90 && r.right > window.innerWidth / 2 - 90) mid = Math.max(mid, Math.round(window.innerHeight - r.top + gap - edge))
     // One gap above it, only on a side it really reaches (on a computer the cookie banner leaves the corners free).
     for (const side of ['left', 'right']) {
       if (r.left < zones[side].right + 8 && r.right > zones[side].left - 8) {
@@ -130,6 +133,7 @@ function measure() {
     }
   }
   if (lift.left !== dock.lift.left || lift.right !== dock.lift.right) dock.lift = lift
+  if (mid !== midNow) { midNow = mid; document.documentElement.style.setProperty('--dock-mid', `${mid}px`) }
 }
 
 /**

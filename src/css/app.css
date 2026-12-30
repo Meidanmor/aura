@@ -1459,6 +1459,13 @@ html.qa-editor .sb-aud-customers { outline: 1px dashed rgba(127, 127, 127, .6); 
 .sb-scene-dots { position: absolute !important; inset-inline-end: 18px; top: 50%; transform: translateY(-50%); display: grid; gap: 9px; z-index: 5; pointer-events: none; }
 .sb-scene-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--sc-pc, currentColor); opacity: .3; transition: opacity .25s, transform .25s; }
 .sb-scene-dots i.on { opacity: 1; transform: scale(1.35); }
+/* The skip button of a story: a pill in the middle of the bottom, on the floating buttons' line, clear of the cookie banner (--dock-mid). */
+.sb-scene-skip { position: absolute !important; z-index: 6 !important; inset-inline: 0; margin-inline: auto; width: max-content; bottom: calc(100lvh - 100dvh + 20px + var(--dock-mid, 0px)); translate: 0 12px; display: inline-flex; align-items: center; gap: 9px; height: 44px; padding: 0 20px; border: 0; border-radius: 99px; font: inherit; font-size: 14px; font-weight: 500; line-height: 1; white-space: nowrap; color: #fff; background: rgba(10, 10, 16, .42); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .32); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); cursor: pointer; opacity: 0; visibility: hidden; transition: opacity .45s ease, translate .45s ease, bottom .3s ease, background .25s, visibility 0s .45s; }
+.sb-scene-skip.is-on { opacity: 1; visibility: visible; translate: 0 0; transition: opacity .45s ease, translate .45s ease, bottom .3s ease, background .25s, visibility 0s; }
+.sb-scene-skip:hover { background: rgba(10, 10, 16, .64); }
+.sb-scene-skip:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.sb-scene-skip svg { flex: none; }
+.sb-scene.sc-off .sb-scene-skip { display: none; }
 .sb-scene.sc-off .sb-scene-line, .sb-scene.sc-off .sb-scene-dots,
 .sb-scene.sc-fits .sb-scene-line { display: none; }
 
@@ -1513,7 +1520,7 @@ html.qa-editor .sb-aud-customers { outline: 1px dashed rgba(127, 127, 127, .6); 
     .sb-scene--sideways.sc-ph-off > .sb-scene-pin > .sb-inner > .sb-block:not(.sb-has-w) { width: auto; }
     .sb-scene--sideways.sc-ph-off .sc-cards { width: auto !important; }
     .sb-scene--sideways.sc-ph-off .sc-cards :is(.product-grid-block__grid, .category-grid, .blog-posts-grid, .latest-posts-grid, .testimonials-grid) { grid-auto-flow: row !important; grid-template-columns: unset !important; }
-    .sb-scene.sc-ph-off .sb-scene-line, .sb-scene.sc-ph-off .sb-scene-dots { display: none; }
+    .sb-scene.sc-ph-off .sb-scene-line, .sb-scene.sc-ph-off .sb-scene-skip, .sb-scene.sc-ph-off .sb-scene-dots { display: none; }
 }
 /* A row that already fits the screen: no holding the page. */
 .sb-scene--sideways.sc-fits > .sb-scene-pin > .sb-inner { margin-inline: auto !important; transform: none !important; }
@@ -1526,6 +1533,98 @@ html.qa-editor .sb-aud-customers { outline: 1px dashed rgba(127, 127, 127, .6); 
 @media (prefers-reduced-motion: no-preference) {
     .sb-scene--story:not(.sc-live):not(.sc-off) .sc-later { opacity: 0; }
 }
+/* Blocks that play by themselves (Scroll story → Comes In: by itself / with the box around it): .sc-in is put on by the script. */
+@media (prefers-reduced-motion: no-preference) {
+    .sb-scene--story:not(.sc-off) .sc-t { --sc-go: cubic-bezier(.16, 1, .3, 1); opacity: 0; visibility: hidden; transition: opacity .32s ease, transform .5s ease, filter .4s ease, clip-path .5s ease, visibility 0s .5s; }
+    .sb-scene--story:not(.sc-off) .sc-t.sc-in { opacity: 1; visibility: visible; transform: none; filter: none; transition: opacity .9s ease var(--sc-dl, 0s), transform 1.15s var(--sc-go) var(--sc-dl, 0s), filter 1s ease var(--sc-dl, 0s), clip-path 1.1s var(--sc-go) var(--sc-dl, 0s), visibility 0s; }
+    .sb-scene--story:not(.sc-off) .sc-t--rise:not(.sc-in) { transform: translate3d(0, 34px, 0); }
+    .sb-scene--story:not(.sc-off) .sc-t--drop:not(.sc-in) { transform: translate3d(0, -34px, 0); }
+    .sb-scene--story:not(.sc-off) .sc-t--grow:not(.sc-in) { transform: scale(.86); }
+    .sb-scene--story:not(.sc-off) .sc-t--shrink:not(.sc-in) { transform: scale(1.18); }
+    .sb-scene--story:not(.sc-off) .sc-t--blur:not(.sc-in) { filter: blur(14px); }
+    .sb-scene--story:not(.sc-off) .sc-t--from_start:not(.sc-in) { transform: translate3d(-60px, 0, 0); }
+    .sb-scene--story:not(.sc-off) .sc-t--from_end:not(.sc-in) { transform: translate3d(60px, 0, 0); }
+    [dir=rtl] .sb-scene--story:not(.sc-off) .sc-t--from_start:not(.sc-in) { transform: translate3d(60px, 0, 0); }
+    [dir=rtl] .sb-scene--story:not(.sc-off) .sc-t--from_end:not(.sc-in) { transform: translate3d(-60px, 0, 0); }
+    .sb-scene--story:not(.sc-off) .sc-t--wipe_side { clip-path: inset(0 0 0 0); }
+    .sb-scene--story:not(.sc-off) .sc-t--wipe_side:not(.sc-in) { clip-path: inset(0 100% 0 0); transition: opacity .32s ease, clip-path 0s .4s, visibility 0s .4s; }
+    .sb-scene--story:not(.sc-off) .sc-t--wipe_side.sc-in { transition: opacity .15s ease var(--sc-dl, 0s), clip-path 1.1s var(--sc-go) var(--sc-dl, 0s), visibility 0s; }
+    [dir=rtl] .sb-scene--story:not(.sc-off) .sc-t--wipe_side:not(.sc-in) { clip-path: inset(0 0 0 100%); }
+    /* A box that only times what's in it (Appears at once): it waits for its blocks to leave. */
+    .sb-scene--story:not(.sc-off) .sc-t--none { transition: opacity 0s .4s, visibility 0s .4s; }
+    .sb-scene--story:not(.sc-off) .sc-t--none.sc-in { transition: none; }
+    /* Words / letters rise into place, each from behind its own edge. */
+    .sb-scene--story:not(.sc-off) .sc-t:is(.sc-t--words, .sc-t--letters) { transition: opacity .32s ease, visibility 0s .4s; }
+    .sb-scene--story:not(.sc-off) .sc-t:is(.sc-t--words, .sc-t--letters).sc-in { transition: none; }
+    .sb-scene--story:not(.sc-off) .sc-t .sc-wi { transform: translate3d(0, 112%, 0) rotate(4deg); transition: transform 0s .4s; }
+    .sb-scene--story:not(.sc-off) .sc-t.sc-in .sc-wi { transform: none; transition: transform 1.05s cubic-bezier(.16, 1, .3, 1) calc(var(--sc-dl, 0s) + var(--wi, 0) * 85ms); }
+    .sb-scene--story:not(.sc-off) .sc-t--letters.sc-in .sc-wi { transition-delay: calc(var(--sc-dl, 0s) + var(--wi, 0) * 26ms); }
+    /* If the script never comes, the texts do. */
+    .sb-scene--story:not(.sc-live):not(.sc-off) .sc-t { animation: sc-late .5s ease 6s forwards; }
+}
+/* Less motion (or the story is off): each stop is a screen of its own, one under the other, over the film's first picture. */
+.sb-scene--story.sc-off .sc-layers > .sc-t--none { min-height: 100svh; position: relative; display: grid; }
+@media (prefers-reduced-motion: reduce) {
+    .sb-scene--story .sc-layers > .sc-t--none { min-height: 100svh; position: relative; display: grid; }
+    .sb-scene--story .sc-layers > .sc-t--none ~ .sc-t--none { background-image: linear-gradient(rgba(11, 11, 16, .6), rgba(11, 11, 16, .6)); }
+    .sb-scene--story:has(.sc-layers > .sc-t--none) > .sb-scene-pin { background-size: auto 100svh !important; background-repeat: repeat-y !important; background-position: center top !important; }
+}
+@keyframes sc-late { to { opacity: 1; visibility: visible; transform: none; filter: none; clip-path: none; } }
+.sc-w { display: inline-block; overflow: clip; overflow-clip-margin: 0; vertical-align: top; padding: .12em .04em .16em; margin: -.12em -.04em -.16em; }
+.sc-wi { display: inline-block; transform-origin: 0 100%; will-change: transform; }
+
+/* Opens from a small circle (Scroll story → While Shown). */
+.sb-scene--story .sc-open { will-change: transform, clip-path; }
+.sb-scene--story:not(.sc-live):not(.sc-off) .sc-open { clip-path: circle(0); }
+@media (prefers-reduced-motion: reduce) { .sb-scene--story .sc-open { clip-path: none !important; } }
+
+/* An endless column (section → Its Blocks Move By): the box is as tall as its Minimum Height, the two sets run through it. */
+.sb-container:has(> .sb-flow) { height: var(--sb-minh, 640px); overflow: hidden; -webkit-mask-image: linear-gradient(transparent, #000 9%, #000 91%, transparent); mask-image: linear-gradient(transparent, #000 9%, #000 91%, transparent); }
+.sb-flow { --flow-gap: var(--sb-gap, 16px); flex: none !important; height: auto !important; justify-content: flex-start !important; animation: sb-flow-up var(--flow-secs, 40s) linear infinite; will-change: transform; }
+.sb-flow--down { animation-direction: reverse; }
+.sb-flow > .sb-block { flex: none; }
+.sb-container:has(> .sb-flow):is(:hover, :focus-within) > .sb-flow { animation-play-state: paused; }
+@keyframes sb-flow-up { to { transform: translate3d(0, calc(-50% - var(--flow-gap) / 2), 0); } }
+@media (max-width: 1023px) { .sb-container:has(> .sb-flow) { height: var(--sb-minh-t, var(--sb-minh, 640px)); } .sb-flow { --flow-gap: var(--sb-gap-t, var(--sb-gap, 16px)); } }
+@media (max-width: 767px) { .sb-container:has(> .sb-flow) { height: var(--sb-minh-m, var(--sb-minh-t, var(--sb-minh, 560px))); } .sb-flow { --flow-gap: var(--sb-gap-m, var(--sb-gap-t, var(--sb-gap, 16px))); } }
+@media (prefers-reduced-motion: reduce) { .sb-flow { animation: none; } .sb-container:has(> .sb-flow) { overflow-y: auto; } }
+
+/* Progress: chapters with names (SceneChapters.vue). */
+/* It stands on the far side; the names run towards the middle, so its
+   direction is the opposite of the page's (the build turns it round for Hebrew). */
+.sb-chapters { position: absolute !important; z-index: 6 !important; inset-inline-end: 40px; top: 50%; translate: 0 -50%; display: flex; flex-direction: column; align-items: flex-start; gap: 22px; height: min(62svh, 560px); color: #fff; direction: rtl; opacity: 0; visibility: hidden; transition: opacity .6s ease, visibility 0s .6s; }
+.sb-chapters.is-on { opacity: 1; visibility: visible; transition: opacity .6s ease .3s, visibility 0s; }
+.sb-chapters button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; padding: 0; }
+.sb-chapters__title { margin: 0; font-size: 10px; font-weight: 600; letter-spacing: .34em; opacity: .55; text-transform: uppercase; line-height: 1.6; }
+.sb-chapters__count { display: none; }
+.sb-chapters__rail { position: relative; flex: 1; width: 1px; background: rgba(255, 255, 255, .24); margin-inline-start: 4px; }
+.sb-chapters__fill { position: absolute; inset: 0; background: linear-gradient(rgba(255, 255, 255, 0), #fff); transform-origin: 0 0; transform: scaleY(var(--sc-ch, 0)); }
+.sb-chapters__rail > button { position: absolute; inset-inline-end: 0; top: calc(var(--at) * 100%); translate: 0 -50%; display: flex; align-items: center; gap: 12px; min-height: 32px; white-space: nowrap; opacity: .5; transition: opacity .3s; }
+.sb-chapters__rail > button:is(:hover, :focus-visible, .on) { opacity: 1; }
+.sb-chapters__rail > button i { width: 7px; height: 7px; margin-inline-start: -3px; border-radius: 50%; background: #0d0d14; box-shadow: 0 0 0 1px rgba(255, 255, 255, .7); transition: background .3s, box-shadow .3s, scale .3s; }
+.sb-chapters__rail > button.past i { background: #fff; }
+.sb-chapters__rail > button.on i { background: var(--sc-pc, #fff); scale: 1.35; box-shadow: 0 0 0 4px color-mix(in srgb, var(--sc-pc, #fff) 35%, transparent), 0 0 18px var(--sc-pc, #fff); }
+.sb-chapters__rail > button small { font-size: 10px; font-weight: 600; letter-spacing: .18em; opacity: .75; }
+.sb-chapters__rail > button span { font-size: 12px; font-weight: 600; letter-spacing: .16em; text-shadow: 0 1px 10px rgba(0, 0, 0, .35); }
+.sb-chapters__rail > b { display: none; }
+.sb-chapters__group { position: absolute; inset-inline-end: 20px; top: calc(var(--at) * 100% - 34px); font-size: 9.5px; font-weight: 600; letter-spacing: .3em; opacity: .5; white-space: nowrap; }
+.sb-chapters__clock { font-size: 10px; letter-spacing: .2em; opacity: .5; font-variant-numeric: tabular-nums; }
+.sb-chapters button.sb-chapters__skip { display: inline-flex; align-items: center; gap: 9px; height: 40px; padding: 0 18px; border-radius: 99px; font-size: 13.5px; font-weight: 500; background: rgba(10, 10, 16, .34); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .28); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); transition: background .25s; }
+.sb-chapters button.sb-chapters__skip:hover { background: rgba(10, 10, 16, .6); }
+.sb-chapters :is(button, .sb-chapters__skip):focus-visible { outline: 2px solid #fff; outline-offset: 4px; border-radius: 6px; }
+@media (max-width: 1023px) {
+    .sb-chapters { inset-inline-end: 11px; gap: 14px; height: 50svh; align-items: center; top: 46%; }
+    .sb-chapters__title, .sb-chapters__clock, .sb-chapters__group, .sb-chapters__rail > button span, .sb-chapters__rail > button small { display: none; }
+    .sb-chapters__count { display: block; /*rtl:ignore*/ direction: ltr; writing-mode: vertical-rl; rotate: 180deg; font-size: 11px; font-weight: 600; letter-spacing: .14em; opacity: .85; }
+    .sb-chapters__rail { margin: 0; }
+    .sb-chapters__rail > button { width: 32px; justify-content: center; margin-inline-start: -16px; opacity: 1; gap: 0; }
+    .sb-chapters__rail > button i { width: 5px; height: 5px; margin: 0; background: #fff; box-shadow: none; }
+    .sb-chapters button.sb-chapters__skip { writing-mode: vertical-rl; height: auto; width: 26px; padding: 13px 0; justify-content: center; font-size: 12px; gap: 7px; }
+    .sb-chapters__skip > span { rotate: 180deg; }
+}
+.sb-scene.sc-off .sb-chapters { display: none; }
+@media (prefers-reduced-motion: reduce) { .sb-chapters, .sb-scene-skip { display: none; } }
+
 .sb-scene--story.sc-off .sc-layers { display: flex !important; flex-direction: column; }
 .sb-scene--story.sc-off .sc-layers > .sb-block { grid-area: auto; }
 @media (max-width: 767px) {
