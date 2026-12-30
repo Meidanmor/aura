@@ -2,6 +2,7 @@ import { reactive, toRaw } from 'vue'
 import { t } from 'src/i18n/index.js'
 import { fetchWithToken } from 'src/composables/useApiFetch.js'
 import { isLoggedIn } from 'src/stores/user'
+import { slugOfPermalink } from 'src/utils/slug.js'
 import { matFavorite } from '@quasar/extras/material-icons'
 import { queueDeviceSync } from 'src/services/push/shared.js'
 import { sendPersonalizationEvent } from 'src/utils/personalization.js'
@@ -96,18 +97,6 @@ async function _getCachedProduct(productId) {
   return null
 }
 
-function _buildSlugFromPermalink(permalink) {
-  try {
-    const url = new URL(permalink)
-    return url.pathname
-        .replace(/^\/product/, '')
-        .replace(/\/$/, '')
-        .replace(/^\//, '')
-  } catch {
-    return ''
-  }
-}
-
 /* -------------------------
    Public API
    ------------------------- */
@@ -153,9 +142,7 @@ async function toggleWishlistItem(productId, $q = null) {
         state.items = state.items.filter(p => p.id !== productId)
       } else {
         const cachedProduct = await _getCachedProduct(productId)
-        const slug = cachedProduct?.permalink
-            ? _buildSlugFromPermalink(cachedProduct.permalink)
-            : ''
+        const slug = slugOfPermalink(cachedProduct?.permalink) || cachedProduct?.slug || ''
         const newItem = cachedProduct
             ? {
               id: cachedProduct.id,

@@ -38,6 +38,7 @@ import { generalIcons } from 'src/utils/builder-icons.js'
 import { gradientOf } from 'src/utils/gradient.js'
 import { textStyle } from 'src/utils/text-style.js'
 import { iconAlign } from 'src/utils/icon-align.js'
+import { productPath } from 'src/utils/slug.js'
 import { asResponsive, setResponsiveVar, toCssLength, alignToFlex, DEVICES } from 'src/composables/useSectionStyle.js'
 
 const props = defineProps({
@@ -93,7 +94,7 @@ async function addProduct() {
       return
     }
     if (product && (hasOptions || zero)) {
-      const path = product.permalink ? new URL(product.permalink, 'http://x').pathname : ''
+      const path = productPath(product)
       if (path) await router.push(path)
       return
     }

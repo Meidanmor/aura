@@ -491,5 +491,5 @@ function floatingOf(v) {
     const b = v.buttons?.[id]
     if (b && typeof b === 'object') buttons[id] = { place: ['start', 'end', 'own'].includes(b.place) ? b.place : undefined, order: n(b.order), move: b.move === true, phone: b.phone !== false }
   }
-  return { size: n(v.size), edge: n(v.edge), gap: n(v.gap), reset: n(v.reset) || 0, buttons }
+  return { size: n(v.size), edge: n(v.edge), gap: n(v.gap), align: ['top', 'center', 'bottom'].includes(v.align) ? v.align : undefined, reset: n(v.reset) || 0, buttons }
 }

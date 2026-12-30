@@ -56,6 +56,7 @@ import { textStyle, tsKeys } from 'src/utils/text-style.js'
 import { toCssLength } from 'src/composables/useSectionStyle.js'
 import { gradientOf } from 'src/utils/gradient.js'
 import { useI18n } from 'src/i18n/index.js'
+import { productPath } from 'src/utils/slug.js'
 
 /**
  * "Bought Together" (product page template): this product and the ones the owner
@@ -81,10 +82,9 @@ watch(ids, async (list) => {
 }, { immediate: true })
 onMounted(() => p?.loadExtras?.())
 
-const pathOf = (prod) => { try { return prod?.permalink ? new URL(prod.permalink, 'http://x').pathname : '' } catch { return '' } }
 const hasOptions = (prod) => ['variable', 'grouped', 'external'].includes(prod?.type) || prod?.has_options === true
 const toItem = (prod, main = false) => ({
-  id: prod.id, main, name: prod.name, url: pathOf(prod),
+  id: prod.id, main, name: prod.name, url: productPath(prod),
   image: prod.images?.[0]?.thumbnail || prod.images?.[0]?.src || '',
   prices: prod.prices, hasOptions: !main && hasOptions(prod),
   buyable: main || (!hasOptions(prod) && prod.is_in_stock !== false && prod.is_purchasable !== false),

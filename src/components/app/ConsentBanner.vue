@@ -68,8 +68,8 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
-import { dock, dockDrag, dockShow, dockStyle } from 'src/utils/floating-dock.js'
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { dock, dockDrag, dockRefresh, dockShow, dockStyle } from 'src/utils/floating-dock.js'
 import { loadPageConfig } from 'src/utils/config-loader.js'
 import { allowedNow, codeConfig, consentChoice, logConsent, saveConsent } from 'src/utils/custom-code.js'
 import { currentLang } from 'src/i18n/lang.js'
@@ -141,6 +141,8 @@ const fabPlace = computed(() => dockStyle('cookie'))
 const fabMovable = computed(() => !!dock.cfg.buttons.cookie?.move)
 const fabDrag = dockDrag('cookie')
 watch(fabShown, (on) => dockShow('cookie', on), { immediate: true })
+// The other floating buttons step above the banner, and back down when it closes.
+watch(view, () => nextTick(dockRefresh))
 
 const PRIVACY_PATHS = ['privacy-policy', 'privacy']
 async function findPrivacyPage() {

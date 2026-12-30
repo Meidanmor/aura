@@ -742,7 +742,7 @@ const initConnectivityListeners = () => {
   window.addEventListener('offline', () => updateOnlineStatus(false))
   // Catches physical network changes (WiFi toggle) that window events miss
 
-  navigator.serviceWorker.addEventListener('message', ({ data }) => {
+  navigator.serviceWorker?.addEventListener('message', ({ data }) => {
     if (data.type === 'OFFLINE') {
       updateOnlineStatus(false)
     } else if (data.type === 'ONLINE'){
@@ -815,9 +815,10 @@ onMounted(async () => {
     liveConfigUnsubscribers.push(subscribeToLiveConfig('preview_drawer', (id) => { previewDrawer.value = typeof id === 'string' ? id : '' }))
   }
 
-  if (!('serviceWorker' in navigator)) return
+  // Browsers without service workers (apps on iPhone that open links inside themselves, plain http): everything below still
+  // starts. Only the worker's own parts are skipped: until 2026-12-30 the menu, the cart drawer and every button stayed off there.
   const warm = () => {
-    navigator.serviceWorker.ready.then(registration => {
+    navigator.serviceWorker?.ready.then(registration => {
       registration.active?.postMessage({ type: 'UPDATE_SW' })
     })
   }
@@ -863,7 +864,7 @@ onMounted(async () => {
           checkNativePermission().then(initialPermissions => {
             permission.value = normalizePermission(initialPermissions)
           })
-        } else if ('Notification' in window) {
+        } else if ('Notification' in window && 'serviceWorker' in navigator) {
           const perm = normalizePermission(Notification.permission)
           permission.value = perm
           // If already granted, no need to show the banner or check incognito

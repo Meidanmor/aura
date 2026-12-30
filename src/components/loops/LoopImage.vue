@@ -86,6 +86,7 @@ import wishlist from 'src/stores/wishlist.js'
 import { useLoopItem, loopImage } from './loop-item.js'
 import { asResponsive, toCssLength, DEVICES } from 'src/composables/useSectionStyle.js'
 import { resolveGlobalColor } from 'src/utils/resolve-global-color.js'
+import { productPath } from 'src/utils/slug.js'
 import { vFitSizes, croppedSizes, ratioFromSrcset } from 'src/utils/responsive-image.js'
 
 // WordPress's own `sizes` says the full screen width: a card is a column of a grid.
@@ -224,7 +225,7 @@ async function toggleWish() {
 // The phone's share menu; elsewhere the product's address is copied.
 async function share() {
   const item = ctx.value?.item
-  const path = item?.permalink ? new URL(item.permalink, location.origin).pathname : location.pathname
+  const path = ctx.value?.type === 'product' ? productPath(item) || location.pathname : item?.permalink ? new URL(item.permalink, location.origin).pathname : location.pathname
   const url = location.origin + path
   try {
     if (navigator.share) { await navigator.share({ title: item?.name || '', url }); return }

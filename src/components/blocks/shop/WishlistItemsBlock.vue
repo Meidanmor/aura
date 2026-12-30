@@ -46,6 +46,7 @@ import { toCssLength } from 'src/composables/useSectionStyle.js'
 import { textStyle, tsKeys } from 'src/utils/text-style.js'
 import { isEditorMode } from 'src/utils/config-loader.js'
 import { sampleProducts } from 'src/utils/sample-items.js'
+import { productPath } from 'src/utils/slug.js'
 import { t } from 'src/i18n/index.js'
 
 /**
@@ -70,13 +71,6 @@ watch([ready, ids], async () => {
   products.value = ids.value ? await wishlistProducts() : []
 }, { immediate: true })
 
-const pathOf = (p) => {
-  try {
-    return p?.permalink ? new URL(p.permalink, 'http://x').pathname : ''
-  } catch {
-    return ''
-  }
-}
 const items = computed(() => {
   const saved = wishlist.state.items || []
   if (!saved.length && editor.value) {
@@ -92,7 +86,7 @@ const items = computed(() => {
       image,
       // No price: the owner's text, never '0 ₪' (2026-12-27).
       price: p?.extensions?.qwoo?.zero_price ? productPriceHtml(p) : p?.prices ? formatStoreAmount(p.prices, p.prices.price) : '',
-      to: pathOf(p) || s.slug || '',
+      to: productPath(p) || productPath(s),
       direct: p ? addsDirectly(p) : false,
       zero: p ? zeroPriceButton(p) : null,
       product: p || null,

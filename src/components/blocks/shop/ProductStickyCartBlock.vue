@@ -41,6 +41,7 @@ import { resolveGlobalColor } from 'src/utils/resolve-global-color.js'
 import { asResponsive, toCssLength } from 'src/composables/useSectionStyle.js'
 import { gradientOf } from 'src/utils/gradient.js'
 import { zeroPriceButton } from 'src/utils/zero-price.js'
+import { dockRefresh } from 'src/utils/floating-dock.js'
 import { isEditorMode } from 'src/utils/config-loader.js'
 import { useI18n } from 'src/i18n/index.js'
 
@@ -158,7 +159,7 @@ let padded = false
 function pad() {
   const el = bar.value
   const h = shown.value && position.value === 'bottom' && el && getComputedStyle(el).display !== 'none' ? el.offsetHeight : 0
-  // --qwoo-bottom-bar: the floating contact button sits above the bar (ContactButton.vue).
+  // --qwoo-bottom-bar: the bar's height, for custom code (the floating buttons measure the bar itself).
   if (h) {
     document.body.style.paddingBottom = `${h}px`
     document.documentElement.style.setProperty('--qwoo-bottom-bar', `${h}px`)
@@ -183,6 +184,8 @@ onBeforeUnmount(() => {
   shown.value = false
   pad()
 })
+// The floating buttons step above the bar as it comes in, and back down with it.
+watch(shown, () => nextTick(dockRefresh))
 // Another product (the template stays mounted), or the bar appearing / changing size.
 watch(() => p?.product?.id, () => { shown.value = false; nextTick(schedule) })
 watch([buyable, position, showOn, () => d.value.bar_padding], () => nextTick(schedule))

@@ -12,7 +12,7 @@
       <div class="q-mt-md"><q-btn to="/products/" color="secondary" unelevated no-caps :label="t('Shop now!')" @click="emit('toggle-wishlist')" /></div>
       </div>
       <div v-else-if="wishlist.state.items && wishlist.state.items.length > 0" v-for="product in wishlist.state.items" :key="product.id" class="relative-position q-pa-sm row full-width">
-        <router-link :to="`/product/${product.slug}/`" class="flex no-wrap q-pr-lg no-decoration text-secondary full-width">
+        <router-link :to="linkOf(product)" class="flex no-wrap q-pr-lg no-decoration text-secondary full-width">
           <img :src="product?.image || '/placeholder.svg'" :alt="product.name" style="width: 70px; height: 70px; object-fit: cover" />
           <div class="q-ml-sm column items-start">
             <div>{{ product.name }}</div>
@@ -34,6 +34,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import cart from 'src/stores/cart.js'
 import wishlist from 'src/stores/wishlist.js'
+import { productPath } from 'src/utils/slug.js'
 import { matClose } from '@quasar/extras/material-icons'
 import { addsDirectly, followZeroPrice, wishlistProducts } from 'src/utils/wishlist-cart.js'
 import { zeroPriceButton } from 'src/utils/zero-price.js'
@@ -60,6 +61,8 @@ async function loadProducts() {
 }
 onMounted(() => { mounted.value = true })
 watch([mounted, ids], () => { if (mounted.value) loadProducts() }, { immediate: true })
+// The store's own data first: an item saved before 2026-12-30 may hold a wrong address.
+const linkOf = (saved) => productPath(storeProduct(saved)) || productPath(saved) || '/products/'
 const storeProduct = (saved) => products.value.find((p) => Number(p.id) === Number(saved.id)) || null
 // No price: the owner's button (or none), like the product cards.
 const zeroOf = (saved) => {
@@ -83,7 +86,7 @@ async function addToCart(saved) {
     if (zero) return await followZeroPrice(zero, router)
     if (p && addsDirectly(p)) return await cart.add(p.id, 1, null, {}, null, p)
     if (p && canQuickChoose(p)) return openQuickOptions(p)
-    await router.push(`/product/${saved.slug}/`)
+    if (linkOf(saved)) await router.push(linkOf(saved))
   } finally {
     adding.value = 0
   }

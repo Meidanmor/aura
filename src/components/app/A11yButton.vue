@@ -80,17 +80,16 @@ const pointerY = ref(-200)
 
 // "Hide the button on phones" (Settings → Accessibility): the panel still opens from "#accessibility" links.
 const showButton = computed(() => cfg.value.on && !(dock.phone && cfg.value.phone === 'hide'))
-const place = computed(() => dockStyle('a11y'))
+// Phones: a smaller button (it sits over the content), in the middle of its place in the layout.
+const place = computed(() => dockStyle('a11y', dock.phone ? Math.max(40, dock.cfg.size - 12) : undefined))
 const side = computed(() => dock.pos.a11y?.side || (typeof document !== 'undefined' && document.documentElement.dir === 'rtl' ? 'left' : 'right'))
 const movable = computed(() => !!dock.cfg.buttons.a11y?.move)
 const drag = dockDrag('a11y')
 const reducedMotion = typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-// Phones: a smaller button (it sits over the content), stepping aside while the shopper scrolls down.
 // Any option differs from the defaults (the same test that keeps them in the browser, a11y-prefs.js).
 const anyOn = computed(() => !!(classesOf(prefs).length || prefs.guide || prefs.mask))
 const fabStyle = computed(() => ({
   ...place.value,
-  ...(dock.phone ? { '--dock-size': `${Math.max(40, dock.cfg.size - 12)}px` } : {}),
   // The layout's inline transition (bottom) plus the fade, unless dragging or reduced motion.
   ...(dock.phone && place.value && dock.dragging !== 'a11y' && !reducedMotion ? { transition: 'bottom .25s ease, opacity .2s ease, transform .2s ease' } : {}),
   '--a11y-color': color.value,
