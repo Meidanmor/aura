@@ -32,6 +32,16 @@ const ROBOTO_CSS = Object.keys(ROBOTO)
   .map((weight) => `@font-face{font-family:Roboto;font-style:normal;font-weight:${weight};font-display:optional;src:url(${robotoSrc(weight)}) format("woff2")}`)
   .join('')
 
+/**
+ * Fonts that draw the shekel sign as the word "שח" (all 149 fonts of the catalogue looked at, 2026-12-30): prices in a heading read
+ * "שח 590" next to "₪ 590" elsewhere (owner). In these, the sign alone comes from Rubik, at a weight that sits well beside them. A store
+ * that wants the word chooses it in Store details (then the store sends the word itself).
+ */
+const SIGN_AS_WORD = { 'Secular One': 700, 'Suez One': 700, 'Miriam Libre': 500 }
+/** After the font's own faces (the last one wins for a letter) and at the same weights, or the browser would not pair them. */
+const signFaces = (faces, url) => Object.entries(SIGN_AS_WORD).map(([family, weight]) => [...new Set(faces.filter((f) => f.family === family).map((f) => String(f.weight)))]
+  .map((w) => `@font-face{font-family:${quote(family)};font-style:normal;font-weight:${w};font-display:swap;src:url(${url(`/fonts/sheqel/rubik-sheqel-${weight}.woff2`)}) format("woff2");unicode-range:U+20AA}`).join('')).join('')
+
 const quote = (family) => `"${family}"`
 
 /** Whether the store chose a text font (then Roboto is never drawn). */
@@ -58,9 +68,10 @@ export function brandFontsCss(fonts, { remote = false, url = (src) => src } = {}
   const vars = fonts.vars && typeof fonts.vars === 'object' ? fonts.vars : {}
   const families = fonts.families && typeof fonts.families === 'object' ? fonts.families : {}
 
-  const faces = (Array.isArray(fonts.faces) ? fonts.faces : [])
+  const good = (Array.isArray(fonts.faces) ? fonts.faces : [])
     .filter((f) => f && FAMILY_RE.test(f.family || '') && WEIGHT_RE.test(String(f.weight || '')) && RANGE_RE.test(f.range || '')
       && (LOCAL_SRC_RE.test(f.src || '') || (remote && REMOTE_SRC_RE.test(f.src || ''))))
+  const faces = good
     .map((f) => `@font-face{font-family:${quote(f.family)};font-style:normal;font-weight:${f.weight};font-display:swap;src:url(${url(f.src)}) format("woff2");unicode-range:${f.range}}`)
 
   const decls = []
@@ -76,7 +87,7 @@ export function brandFontsCss(fonts, { remote = false, url = (src) => src } = {}
   }
 
   // html:root outranks app.css's defaults wherever this ends up in the page.
-  return roboto + faces.join('') + (decls.length ? `html:root{${decls.join('')}}` : '')
+  return roboto + faces.join('') + signFaces(good, url) + (decls.length ? `html:root{${decls.join('')}}` : '')
 }
 
 /**

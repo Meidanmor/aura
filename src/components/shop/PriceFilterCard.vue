@@ -50,7 +50,10 @@ function money(value) {
   if (!Number.isFinite(n)) return ''
   const m = (mounted.value && storeMoney()) || {}
   const text = decimals.value ? (Number.isInteger(n) ? String(n) : n.toFixed(2)) : String(Math.round(n))
-  return `${m.currency_prefix ?? ''}${text}${m.currency_suffix ?? ''}`.replace(/ /g, ' ')
+  // The thousands mark of every other price ("12,800", not "12800").
+  const [whole, frac] = text.split('.')
+  const num = whole.replace(/\B(?=(\d{3})+(?!\d))/g, m.currency_thousand_separator ?? ',') + (frac ? `${m.currency_decimal_separator ?? '.'}${frac}` : '')
+  return `${m.currency_prefix ?? ''}${num}${m.currency_suffix ?? ''}`.replace(/ /g, ' ')
 }
 </script>
 

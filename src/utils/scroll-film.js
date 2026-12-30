@@ -3,8 +3,10 @@
  *
  * Moving a <video> with the scroll means a jump (seek) per picture: phones take long and uneven time for each, so the
  * film stutters. Here the browser's own decoder (WebCodecs) makes the pictures ahead of the scroll, a piece at a time
- * (from one key frame to the next), and a canvas shows them: always the right one, in time. While moving, two neighbours
- * are mixed (never a made-up picture between them); at rest it settles on one.
+ * (from one key frame to the next), and a canvas shows them: always the right one, in time. A small film mixes two
+ * neighbours while moving; a sharp one never does (every edge would show twice), so it needs enough pictures: about one
+ * per 8 px of scroll. When the shopper scrolls faster than this device decodes, only the key frames ahead are decoded
+ * until they slow down, so it never stands still (a key frame every 5 pictures: ffmpeg -g 5).
  *
  * Needs an ordinary H.264 MP4 with a key frame every 24 pictures or less (ffmpeg -g 12 -movflags +faststart). Anything
  * else (an older browser, another format, far key frames, a file we may not read) → fail(), and the caller falls back to
@@ -16,6 +18,8 @@ import { uploadsHere } from './uploads-address.js'
 const MAX_BYTES = 170e6
 const MAX_FILE = 90e6
 const EASE_MS = 90
+const MIX_WIDTH = 400 // wider films never mix two pictures
+const KEYS_AT_ONCE = 3
 
 export const canDrawFilm = () => typeof window !== 'undefined' && typeof window.VideoDecoder === 'function' && typeof window.createImageBitmap === 'function'
 
@@ -152,10 +156,15 @@ export function scrollFilm(canvas, src, { ready, fail } = {}) {
   let last = 0
   let rest = 0
   let drawn = ''
+  let rate = 200 // pictures a second this device decodes, measured as it goes
 
   const giveUp = () => { if (dead) return; destroy(); fail?.() }
 
   async function load() {
+    // A browser with no H.264 at all: known before the film is fetched, not after (the <video> would fetch it again).
+    const any = await window.VideoDecoder.isConfigSupported({ codec: 'avc1.64001f', codedWidth: 720, codedHeight: 1280 })
+    if (dead) return
+    if (!any?.supported) throw new Error('film')
     const res = await fetch(uploadsHere(src), { signal: stop.signal })
     const size = Number(res.headers.get('content-length')) || 0
     if (!res.ok || !res.body || size > MAX_FILE) throw new Error('film')
@@ -193,7 +202,7 @@ export function scrollFilm(canvas, src, { ready, fail } = {}) {
     if (dead) return
     canvas.width = track.width
     canvas.height = track.height
-    film = { ...track, parts, count: track.frames.length, room: Math.max(2, Math.floor(Math.min(48, MAX_BYTES / (track.width * track.height * 4)) / longest)) }
+    film = { ...track, parts, keys: track.frames.filter((f) => f.key).sort((a, b) => a.no - b.no), count: track.frames.length, room: Math.max(2, Math.floor(Math.min(48, MAX_BYTES / (track.width * track.height * 4)) / longest)) }
     wake()
   }
 
@@ -207,6 +216,17 @@ export function scrollFilm(canvas, src, { ready, fail } = {}) {
     return out
   }
 
+  /** How many pictures a second the scroll asks for now (the picture runs EASE_MS behind the finger). */
+  const asked = () => (cur < 0 ? 0 : Math.abs(want() - cur) * 1000 / EASE_MS)
+
+  /** The next key frames the way the shopper is going, or null when this device keeps up with every picture. */
+  function keysAhead() {
+    if (asked() < rate * 0.7) return null
+    const ahead = film.keys.filter((f) => (f.no - cur) * way >= 0)
+    if (way < 0) ahead.reverse()
+    return ahead.slice(0, KEYS_AT_ONCE * 2)
+  }
+
   /** Decodes one piece after another, the one on screen first, then the way the shopper is going. */
   async function work() {
     if (working || dead || !film) return
@@ -215,11 +235,13 @@ export function scrollFilm(canvas, src, { ready, fail } = {}) {
       for (;;) {
         const here = partOf(Math.round(want()))
         const near = nearby(here).filter((i) => film.parts[i]).slice(0, film.room)
-        const next = near.find((i) => !has(film.parts[i]) && film.parts[i].end <= got)
-        if (next == null || dead) break
-        const keep = new Set(near.flatMap((i) => film.parts[i].list.map((f) => f.no)))
+        const keys = keysAhead()
+        const quick = (keys || []).filter((f) => !pics.has(f.no) && f.at + f.size <= got).slice(0, KEYS_AT_ONCE)
+        const next = keys ? null : near.find((i) => !has(film.parts[i]) && film.parts[i].end <= got)
+        if ((next == null && !quick.length) || dead) break
+        const keep = new Set([...near.flatMap((i) => film.parts[i].list.map((f) => f.no)), ...(keys || []).map((f) => f.no), Math.round(cur)])
         for (const [no, pic] of pics) if (!keep.has(no)) { pic.close(); pics.delete(no) }
-        await decode(film.parts[next])
+        await decode(quick.length ? { list: quick } : film.parts[next])
         wake()
       }
     } catch { giveUp() }
@@ -229,6 +251,7 @@ export function scrollFilm(canvas, src, { ready, fail } = {}) {
   async function decode(part) {
     const byTime = new Map(part.list.map((f) => [f.time, f.no]))
     const waiting = []
+    const from = performance.now()
     let bad = null
     if (!decoder || decoder.state === 'closed') {
       decoder = new window.VideoDecoder({ output: (pic) => decoder.__out(pic), error: (e) => decoder.__err(e) })
@@ -243,6 +266,7 @@ export function scrollFilm(canvas, src, { ready, fail } = {}) {
     await decoder.flush()
     await Promise.all(waiting)
     if (dead) return
+    if (part.end) rate += (part.list.length * 1000 / Math.max(1, performance.now() - from) - rate) * 0.3
     if (bad || !has(part)) throw bad || new Error('film')
   }
 
@@ -250,10 +274,10 @@ export function scrollFilm(canvas, src, { ready, fail } = {}) {
 
   function paint() {
     const a = Math.floor(cur)
-    const mix = cur - a
-    let no = a
+    const mix = film.width > MIX_WIDTH ? 0 : cur - a
+    let no = film.width > MIX_WIDTH ? Math.round(cur) : a
     // Not decoded yet (a very fast jump): the nearest one that is.
-    if (!pics.has(no)) { no = -1; let best = Infinity; for (const k of pics.keys()) if (Math.abs(k - a) < best) { best = Math.abs(k - a); no = k } }
+    if (!pics.has(no)) { no = -1; let best = Infinity; for (const k of pics.keys()) if (Math.abs(k - cur) < best) { best = Math.abs(k - cur); no = k } }
     if (no < 0) return
     const two = no === a && mix > 0.04 && pics.has(a + 1)
     const key = `${no}/${two ? mix.toFixed(2) : 0}`

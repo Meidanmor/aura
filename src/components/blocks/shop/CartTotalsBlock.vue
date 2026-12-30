@@ -31,10 +31,10 @@
       <div v-else class="text-caption">{{ t('Enter your address at checkout to see shipping options') }}</div>
     </template>
     <div class="q-mt-md">
-      <div v-if="d.line_subtotal">{{ t('Subtotal') }}: <span dir="ltr">{{ formatCurrency(c.displayCart?.totals?.total_items || '0') }}</span></div>
+      <div v-if="d.line_subtotal">{{ t('Subtotal') }}: <span>{{ formatCurrency(c.displayCart?.totals?.total_items || '0') }}</span></div>
       <DealLines :rows="c.dealRows" />
       <div v-if="Number(c.codesDiscount) > 0">{{ t('Total discount: {amount}', { amount: formatCurrency(c.codesDiscount) }) }}</div>
-      <div v-if="shippingLine">{{ t('Shipping') }}: <span dir="ltr">{{ shippingLine }}</span></div>
+      <div v-if="shippingLine">{{ t('Shipping') }}: <span>{{ shippingLine }}</span></div>
       <GiftCardsApplied :cashback="cashbackOpts" />
       <DealHints :hints="c.dealHints" :notes="c.dealNotes" />
       <div class="text-h6">{{ t('Total: {amount}', { amount: formatCurrency(c.cartTotal) }) }}</div>

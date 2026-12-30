@@ -74,7 +74,7 @@
       ]
     },
     {
-      "source": "/fonts/roboto/:file(.+\\.woff2)",
+      "source": "/fonts/:folder(roboto|sheqel)/:file(.+\\.woff2)",
       "headers": [
         {
           "key": "Cache-Control",

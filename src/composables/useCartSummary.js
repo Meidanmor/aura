@@ -11,7 +11,7 @@ import { typedCoupons, dealRows as rowsOfDeals, codesDiscount as discountOfCodes
  */
 const memberNote = (rate) => {
     const v = (rate.meta_data || []).find(m => m.key === 'qwoo_member_price')?.value
-    return v !== undefined && v !== '' ? ` · ${t('{price} for signed-in shoppers', { price: `⁦${formatCurrency(String(v))}⁩` })}` : ''
+    return v !== undefined && v !== '' ? ` · ${t('{price} for signed-in shoppers', { price: formatCurrency(String(v)) })}` : ''
 }
 
 export function useCartSummary(cartOf = () => cart) {
@@ -78,7 +78,7 @@ export function useCartSummary(cartOf = () => cart) {
             // Name and price each in its own direction island (2026-11-30): a name mixing English and
             // Hebrew pulled the price into the Hebrew run ("Standard delivery₪30 – משלוח עד הבית").
             // A discount for signed-in shoppers (the store's qwoo_member_pct): visitors see that price beside theirs.
-            label: `⁨${String(rate.name || '').trim()}⁩ – ⁦${formatCurrency(rate.price)}⁩` + memberNote(rate),
+            label: `⁨${String(rate.name || '').trim()}⁩ – ${formatCurrency(rate.price)}` + memberNote(rate),
             value: rate.rate_id,
             // Local pickup's address (Settings → Shipping in the dashboard).
             address: (rate.meta_data || []).find(m => m.key === 'qwoo_pickup_address')?.value || '',

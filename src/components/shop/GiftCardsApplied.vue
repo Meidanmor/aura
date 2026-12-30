@@ -2,12 +2,12 @@
   <!-- Cashback (Qwoo_Cashback): the note / "Use my credit" tick, once per page, and the credit line. -->
   <CreditBox :opts="cashback" />
   <div v-if="mode === 'lines' && creditUsed > 0" class="gc-applied gc-applied--lines">
-    <div class="gc-applied__row"><span>{{ t('Credit') }}</span><span class="gc-applied__amount" dir="ltr">−{{ formatCurrency(String(creditUsed)) }}</span></div>
+    <div class="gc-applied__row"><span>{{ t('Credit') }}</span><span class="gc-applied__amount">{{ signed(`−${formatCurrency(String(creditUsed))}`) }}</span></div>
   </div>
   <div v-if="cards.length" class="gc-applied" :class="`gc-applied--${mode}`">
     <div v-for="c in cards" :key="c.code" class="gc-applied__row">
       <span>{{ t('Gift card ••••{last4}', { last4: c.last4 }) }}</span>
-      <span class="gc-applied__amount" dir="ltr">−{{ formatCurrency(c.amount) }}</span>
+      <span class="gc-applied__amount">{{ signed(`−${formatCurrency(c.amount)}`) }}</span>
       <q-btn v-if="mode === 'chips'" flat dense no-caps color="negative" :label="t('Remove')" :loading="removing === c.code" @click="remove(c.code)" />
     </div>
     <div v-if="mode === 'chips'" class="gc-applied__left">
@@ -20,7 +20,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import cart from 'src/stores/cart'
-import { formatCurrency } from 'src/utils/formatters.js'
+import { formatCurrency, signed } from 'src/utils/formatters.js'
 import { t } from 'src/i18n/index.js'
 import CreditBox from './CreditBox.vue'
 

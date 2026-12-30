@@ -5,7 +5,7 @@
     <template v-else>
       <div class="my-credit__card">
         <span class="my-credit__label">{{ t('Your credit') }}</span>
-        <span class="my-credit__balance" dir="ltr">{{ cr.state.balance }}</span>
+        <span class="my-credit__balance">{{ signed(cr.state.balance) }}</span>
         <span v-if="cr.state.next" class="my-credit__meta">{{ t('{amount} of it is valid until {date}', { amount: cr.state.next.amount, date: cr.state.next.date }) }}</span>
         <span v-if="cr.state.on" class="my-credit__meta">{{ t('You get credit back on every order once it\'s completed, and it\'s used at checkout.') }}</span>
       </div>
@@ -13,7 +13,7 @@
         <li v-for="(e, i) in cr.state.history" :key="i">
           <span class="my-credit__date">{{ e.date }}</span>
           <span class="my-credit__what">{{ label(e) }}</span>
-          <b dir="ltr">{{ e.amount }}</b>
+          <b>{{ signed(e.amount) }}</b>
         </li>
       </ul>
       <p v-else class="my-credit__meta">{{ t('No credit yet.') }}</p>
@@ -25,6 +25,7 @@
 import { onMounted, ref } from 'vue'
 import { t } from 'src/i18n/index.js'
 import { useMyCredit } from 'src/composables/useMyCredit.js'
+import { signed } from 'src/utils/formatters.js'
 
 /** My account → Credit: the balance, when part of it ends, and the history (cashback, used, added by the store). */
 const cr = useMyCredit()

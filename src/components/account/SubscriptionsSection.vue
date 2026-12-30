@@ -11,7 +11,7 @@
           <span class="my-subs__status" :class="`is-${s.status}`">{{ t(STATUS[s.status] || s.status) }}</span>
         </div>
         <span>
-          <bdi>{{ s.amount_text }}</bdi> {{ s.period_text }}
+          <span>{{ s.amount_text }}</span> {{ s.period_text }}
           <template v-if="s.next_text"> · {{ s.status === 'trial' ? t('First charge on {date}', { date: s.next_text }) : t('Next charge on {date}', { date: s.next_text }) }}</template>
         </span>
         <span v-if="s.payments_total" class="my-subs__meta">{{ t('{made} of {total} payments', { made: s.payments_made, total: s.payments_total }) }}</span>

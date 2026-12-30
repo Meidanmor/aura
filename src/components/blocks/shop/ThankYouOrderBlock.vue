@@ -51,7 +51,7 @@
           </div>
           <div v-else><strong>{{ t('Subtotal:') }}</strong> {{ money(order.totals.subtotal, totalsUnit) }}</div>
           <!-- Deals the order got (Qwoo_Deals): each by its label, never as a code. -->
-          <div v-for="deal in deals" :key="deal.key" class="ty-order__deal"><strong>{{ deal.label }}<template v-if="deal.amount">:</template></strong>{{ ' ' }}<span v-if="deal.amount" :dir="deal.shipping ? undefined : 'ltr'">{{ deal.amount }}</span></div>
+          <div v-for="deal in deals" :key="deal.key" class="ty-order__deal"><strong>{{ deal.label }}<template v-if="deal.amount">:</template></strong>{{ ' ' }}<span v-if="deal.amount">{{ deal.amount }}</span></div>
           <div><strong>{{ t('Shipping:') }}</strong> {{ money(order.totals.total_shipping, totalsUnit) }}</div>
           <div v-if="order.extensions?.qwoo_pickup?.address" class="ty-pickup"><strong>{{ t('Pickup address') }}:</strong> {{ order.extensions.qwoo_pickup.address }}</div>
           <!-- HFD pickup point and the courier's tracking (Qwoo_Couriers). -->

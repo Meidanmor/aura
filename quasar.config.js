@@ -506,6 +506,8 @@ devServer: {
           'brand-fonts/**',
           // Roboto too: only stores without their own text font use it.
           'fonts/roboto/**',
+          // The shekel sign for the few fonts that draw it as a word (brand-fonts.js).
+          'fonts/sheqel/**',
           'manifest.json',
         ]
       },

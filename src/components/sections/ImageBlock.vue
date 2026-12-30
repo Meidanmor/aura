@@ -1,5 +1,5 @@
 <template>
-  <div v-if="images.length" class="image-block" :class="[layoutClasses, hoverClass]" :style="cssVars">
+  <div v-if="images.length" ref="rootEl" class="image-block" :class="[layoutClasses, hoverClass]" :style="cssVars">
     <figure
         v-for="(img, idx) in images"
         :key="idx"
@@ -79,13 +79,14 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { t } from 'src/i18n/index.js'
 import { usePriorityBlock } from 'src/composables/usePriorityBlock.js'
 import { RouterLink } from 'vue-router'
 import ProductTags from './ProductTags.vue'
 import BuilderSvg from '../blocks/BuilderSvg.vue'
 import { safeSvg } from 'src/utils/inline-svg.js'
+import { replaySvg } from 'src/utils/replay-svg.js'
 import { srcsetOf, LAZY_SIZES, AUTO_SIZES, vFitSizes, blockImageSizes } from 'src/utils/responsive-image.js'
 import { webpSrcsetOf } from 'src/utils/webp.js'
 import { resolveGlobalColor } from 'src/utils/resolve-global-color.js'
@@ -103,6 +104,12 @@ const RATIOS = new Set(['1/1', '4/3', '3/2', '16/9', '3/4', '2/3'])
 const FITS = new Set(['cover', 'contain', 'fill', 'none'])
 
 const d = computed(() => props.data.data || {})
+
+// Style → SVG "Play a moving SVG again".
+const rootEl = ref(null)
+let stopReplay = () => {}
+onMounted(() => watch(() => d.value.svg_replay, (how) => { stopReplay(); stopReplay = replaySvg(rootEl.value, how) }, { immediate: true }))
+onBeforeUnmount(() => stopReplay())
 const svgColor = computed(() => (d.value.svg_inline ? resolveGlobalColor(d.value.svg_color) : ''))
 const captionText = computed(() => textStyle(d.value, tsKeys('caption')))
 

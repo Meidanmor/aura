@@ -2,7 +2,7 @@
   <!-- A row per applied deal (Qwoo_Deals): its label and what it took off, never a code. -->
   <div v-for="row in rows" :key="row.key" class="deal-row">
     <span class="deal-row__label">{{ row.label }}</span>
-    <span class="deal-row__amount" :dir="row.shipping ? undefined : 'ltr'">{{ row.amount }}</span>
+    <span class="deal-row__amount">{{ row.amount }}</span>
   </div>
 </template>
 

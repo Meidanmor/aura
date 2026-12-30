@@ -53,6 +53,8 @@ function drawAll() {
   for (const w of watchers) if (w.near) w.update()
 }
 let fallback = 0
+const FILM_MS = 7000 // the shortest time a film that follows the scroll may take from end to end
+
 function schedule() {
   // A frame asked for while the tab was in the background (or a throttled frame) may never come: ask again
   // after a moment, and draw from a timer if no frame came at all, so a scene never stays at a stale point.
@@ -228,6 +230,9 @@ class Scene {
     if (c.video) this.takeVideo()
     this.bg = c.bgm && c.bgm !== 'none' ? c.bgm : ''
     this.p = -1
+    // Drawn at once: a frame later is one frame with every text of the story on screen (seen as a flash, and the
+    // closing heading counted as the page's main content in speed tests, 2026-12-30).
+    this.update()
   }
 
   reset() {
@@ -248,9 +253,28 @@ class Scene {
     return clamp((this.header - top) / this.run)
   }
 
+  /**
+   * A drawn film never runs faster than this (owner, 2026-12-30): after a hard flick the whole scene, its cards too,
+   * glides to where the scroll is instead of racing there. The page itself scrolls as always: never slow the finger.
+   * Off screen (a link, Back, a reload further down) it is there at once.
+   */
+  glide(to) {
+    const now = performance.now()
+    const dt = Math.min(100, now - (this.glideAt || now))
+    this.glideAt = now
+    const box = this.pin.getBoundingClientRect()
+    if (!this.video?.filmTo || this.p < 0 || box.bottom <= 0 || box.top >= window.innerHeight) { this.glideAt = 0; return to }
+    const left = to - this.p
+    // A little faster the further behind it is.
+    const most = (dt / FILM_MS) * (1 + 2 * Math.abs(left))
+    if (Math.abs(left) <= most) { this.glideAt = 0; return to }
+    schedule()
+    return this.p + Math.sign(left) * most
+  }
+
   update() {
     if (this.off || !this.inner) return
-    const p = this.progress()
+    const p = this.glide(this.progress())
     if (Math.abs(p - this.p) < 0.0005) return
     this.p = p
     this.el.style.setProperty('--sc-p', p.toFixed(4))

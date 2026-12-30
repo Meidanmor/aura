@@ -6,6 +6,13 @@ import { hasMoney, rememberMoney, storeMoney } from 'src/utils/store-money.js'
 const escHtml = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
 
 /**
+ * An amount with a sign in front ("−250 ₪"). Amounts follow the page's direction, never dir="ltr": forced left to right, a Hebrew
+ * page put the currency before the number, unlike every other price (owner, 2026-12-30). The invisible mark keeps the minus on the
+ * number's left there too.
+ */
+export const signed = (text) => (/^[−+-]/.test(String(text ?? '')) ? `\u200e${text}` : text)
+
+/**
  * An amount in the store's smallest unit, written the way the store writes prices
  * (`prices` = a Store API product's prices: separators, prefix, suffix). No locale
  * formatting: the server and the browser must match. Returns escaped HTML, '' when

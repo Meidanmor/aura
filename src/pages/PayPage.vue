@@ -16,8 +16,8 @@
     <template v-else>
       <h1 class="payp__h">{{ t('Pay for order #{n}', { n: order.number }) }}</h1>
       <ul class="payp__items">
-        <li v-for="(i, k) in order.items" :key="k"><span>{{ i.name }}<template v-if="i.qty > 1"> × {{ i.qty }}</template></span><bdi>{{ i.total }}</bdi></li>
-        <li class="payp__total"><b>{{ t('Total') }}</b><b><bdi>{{ order.total }}</bdi></b></li>
+        <li v-for="(i, k) in order.items" :key="k"><span>{{ i.name }}<template v-if="i.qty > 1"> × {{ i.qty }}</template></span><span>{{ i.total }}</span></li>
+        <li class="payp__total"><b>{{ t('Total') }}</b><b>{{ order.total }}</b></li>
       </ul>
       <p v-if="order.subscription" class="payp__note">{{ t('Subscription: {amount} {period}. Paying keeps it going.', { amount: order.subscription.amount_text, period: order.subscription.period_text }) }}</p>
 

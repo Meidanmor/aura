@@ -4,7 +4,7 @@
  * `totals.total_discount`. A deal is never shown as a code the shopper typed, and can't be removed:
  * these helpers split the two. The cart's `extensions.qwoo_deals` has the deals' labels and amounts.
  */
-import { formatCurrency } from 'src/utils/formatters.js'
+import { formatCurrency, signed } from 'src/utils/formatters.js'
 import { t } from 'src/i18n/index.js'
 
 export const DEAL_PREFIX = 'qwoo-deal-'
@@ -37,7 +37,7 @@ export function dealRows(cartArray) {
   for (const d of applied) {
     const label = String(d?.label || '').trim() || t('Deal')
     if (d?.shipping) out.push({ key: `deal-${d.id}`, label, amount: t('Free shipping'), shipping: true })
-    else if (Number(d?.amount) > 0) out.push({ key: `deal-${d.id}`, label, amount: `−${formatCurrency(String(d.amount))}`, shipping: false })
+    else if (Number(d?.amount) > 0) out.push({ key: `deal-${d.id}`, label, amount: signed(`−${formatCurrency(String(d.amount))}`), shipping: false })
     // A gift deal takes its gift's price off: with nothing taken off (yet) there is no row.
   }
   return out
@@ -84,7 +84,7 @@ export function orderDealRows(order, money) {
   return list.map((d, i) => ({
     key: d?.code || `deal-${i}`,
     label: String(d?.label || '').trim() || t('Deal'),
-    amount: d?.shipping ? t('Free shipping') : (Number(d?.amount) > 0 ? `−${money(d.amount)}` : ''),
+    amount: d?.shipping ? t('Free shipping') : (Number(d?.amount) > 0 ? signed(`−${money(d.amount)}`) : ''),
     shipping: !!d?.shipping,
   }))
 }

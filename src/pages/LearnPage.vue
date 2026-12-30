@@ -23,7 +23,7 @@
           <template v-else-if="lesson.locked === 'no_access'">
             <p>{{ t('This lesson is for the course\'s students.') }}</p>
             <div v-if="course.products.length" class="learn__buy">
-              <router-link v-for="p in course.products" :key="p.id" class="learn__btn" :to="`/product/${p.slug}`">{{ t('Join: {name}', { name: p.name }) }} · <span dir="ltr">{{ p.price }}</span></router-link>
+              <router-link v-for="p in course.products" :key="p.id" class="learn__btn" :to="`/product/${p.slug}`">{{ t('Join: {name}', { name: p.name }) }} · <span>{{ p.price }}</span></router-link>
             </div>
           </template>
           <p v-else-if="lesson.locked === 'later'">{{ t('This lesson opens on {date}.', { date: fmtDay(lesson.opens) }) }}</p>

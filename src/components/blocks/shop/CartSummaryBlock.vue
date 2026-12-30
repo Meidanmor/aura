@@ -3,12 +3,12 @@
   <div v-if="c && !c.cart.state.offline && c.cart.hasItems.value && ready" class="relative-position cart-summary" :class="`cart-summary--${layout}`">
     <div v-if="c.cart.state.loading.cart" class="blockUi"></div>
     <div v-for="line in lines" :key="line.key" class="cart-summary__line" :class="linesText.class" :style="linesText.style">
-      <span>{{ line.label }}</span><span :dir="line.shipping ? undefined : 'ltr'">{{ line.amount }}</span>
+      <span>{{ line.label }}</span><span>{{ line.amount }}</span>
     </div>
     <GiftCardsApplied v-if="d.show_giftcards !== false || d.cashback" :cashback="cashbackOpts" />
     <DealHints :hints="c.dealHints" :notes="c.dealNotes" />
     <div class="cart-summary__line cart-summary__total text-h6" :class="totalText.class" :style="totalText.style">
-      <span>{{ d.total_label || t('Total') }}</span><span dir="ltr">{{ formatCurrency(c.cartTotal) }}</span>
+      <span>{{ d.total_label || t('Total') }}</span><span>{{ formatCurrency(c.cartTotal) }}</span>
     </div>
     <div v-if="d.note" class="cart-summary__note text-caption" :class="noteText.class" :style="noteText.style">{{ d.note }}</div>
   </div>
@@ -16,7 +16,7 @@
 
 <script setup>
 import { computed, inject, onMounted, ref } from 'vue'
-import { formatCurrency } from 'src/utils/formatters.js'
+import { formatCurrency, signed } from 'src/utils/formatters.js'
 import { textStyle, tsKeys } from 'src/utils/text-style.js'
 import GiftCardsApplied from 'src/components/shop/GiftCardsApplied.vue'
 import DealHints from 'src/components/shop/DealHints.vue'
@@ -41,7 +41,7 @@ const lines = computed(() => {
   // Discounts: a row per deal with its label (Qwoo_Deals), then what the typed codes took off.
   if (d.value.show_discount !== false) {
     out.push(...(c?.dealRows || []))
-    if (Number(c?.codesDiscount) > 0) out.push({ key: 'disc', label: t('Discount'), amount: `−${formatCurrency(c.codesDiscount)}` })
+    if (Number(c?.codesDiscount) > 0) out.push({ key: 'disc', label: t('Discount'), amount: signed(`−${formatCurrency(c.codesDiscount)}`) })
   }
   // Shipping is known once the store worked out a rate (an address or a single zone).
   const rates = c?.displayCart?.shipping_rates?.[0]?.shipping_rates || []

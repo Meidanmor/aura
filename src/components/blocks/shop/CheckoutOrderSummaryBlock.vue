@@ -8,7 +8,7 @@
     <button type="button" class="co-sum__head" :aria-expanded="state === 'auto' ? undefined : String(state === 'open')" :aria-controls="bodyId" @click="toggle">
       <span class="co-sum__title text-h6" :class="titleText.class" :style="titleText.style">{{ d.title || t('Order summary') }}</span>
       <q-icon :name="matExpandMore" size="22px" class="co-sum__arrow" />
-      <span v-if="d.show_total !== false" class="co-sum__head-total" :class="totalText.class" :style="totalText.style" dir="ltr">{{ formatCurrency(c.cartTotal) }}</span>
+      <span v-if="d.show_total !== false" class="co-sum__head-total" :class="totalText.class" :style="totalText.style">{{ formatCurrency(c.cartTotal) }}</span>
     </button>
 
     <div :id="bodyId" class="co-sum__body">
@@ -27,7 +27,7 @@
             <DealLineNote :item="item" />
             <div v-for="(variation, index) in item.variation || []" :key="index" class="text-caption">{{ variation.attribute }}: {{ optionLabel(variation) }}</div>
           </div>
-          <div class="co-sum__amount" dir="ltr">{{ formatCurrency(item.totals?.line_total ?? (parseInt(toRaw(item.prices)?.price || 0) * item.quantity).toString()) }}</div>
+          <div class="co-sum__amount">{{ formatCurrency(item.totals?.line_total ?? (parseInt(toRaw(item.prices)?.price || 0) * item.quantity).toString()) }}</div>
         </div>
       </div>
 
@@ -36,13 +36,13 @@
       <div v-if="d.show_lines !== false || d.show_grand !== false" class="co-sum__lines">
         <template v-if="d.show_lines !== false">
           <div v-for="line in lines" :key="line.key" class="co-sum__line">
-            <span>{{ line.label }}</span><span :dir="line.shipping ? undefined : 'ltr'">{{ line.amount }}</span>
+            <span>{{ line.label }}</span><span>{{ line.amount }}</span>
           </div>
           <GiftCardsApplied :cashback="cashbackOpts" />
         </template>
         <DealHints :hints="c.dealHints" :notes="c.dealNotes" />
         <div v-if="d.show_grand !== false" class="co-sum__line co-sum__total text-h6" :class="totalText.class" :style="totalText.style">
-          <span>{{ t('Total') }}</span><span dir="ltr">{{ formatCurrency(c.cartTotal) }}</span>
+          <span>{{ t('Total') }}</span><span>{{ formatCurrency(c.cartTotal) }}</span>
         </div>
       </div>
      </div>
@@ -54,7 +54,7 @@
 import { optionLabel } from 'src/utils/option-label'
 import { computed, inject, onBeforeUnmount, onMounted, ref, toRaw, useId, watch } from 'vue'
 import { matExpandMore } from '@quasar/extras/material-icons'
-import { formatCurrency } from 'src/utils/formatters.js'
+import { formatCurrency, signed } from 'src/utils/formatters.js'
 import { textStyle, tsKeys } from 'src/utils/text-style.js'
 import { toCssLength } from 'src/composables/useSectionStyle.js'
 import GiftLineDetails from 'src/components/shop/GiftLineDetails.vue'
@@ -129,7 +129,7 @@ const lines = computed(() => {
   }
   // Discounts: a row per deal with its label (Qwoo_Deals), then what the typed codes took off.
   out.push(...(c?.dealRows || []))
-  if (Number(c?.codesDiscount) > 0) out.push({ key: 'disc', label: t('Discount'), amount: `−${formatCurrency(c.codesDiscount)}` })
+  if (Number(c?.codesDiscount) > 0) out.push({ key: 'disc', label: t('Discount'), amount: signed(`−${formatCurrency(c.codesDiscount)}`) })
   return out
 })
 </script>

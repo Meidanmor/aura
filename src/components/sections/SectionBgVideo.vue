@@ -69,6 +69,7 @@ const filmEl = ref(null)
 // This film can't be drawn here (an older browser, another format): the <video> takes over.
 const noFilm = ref(false)
 let film = null
+let waiting = null
 let seen = null
 let queries = []
 let resizeObserver = null
@@ -76,6 +77,26 @@ let resizeObserver = null
 const scrubNow = computed(() => props.video?.kind === 'file' && (props.scrub === 'all' || (props.scrub === 'wide' && !mobileNow.value)))
 
 const filmNow = computed(() => scrubNow.value && !noFilm.value && canDrawFilm())
+
+/**
+ * The page first, then its film (2026-12-30): a video of some megabytes used to load together with the page's own
+ * scripts and pictures. It waits for the page to finish, or for the first scroll or touch; the poster shows until then.
+ */
+function afterPage(run) {
+  if (document.readyState === 'complete') { run(); return () => {} }
+  const signs = ['scroll', 'touchstart', 'pointerdown', 'wheel', 'keydown']
+  let timer = 0
+  const clean = () => {
+    clearTimeout(timer)
+    window.removeEventListener('load', soon)
+    signs.forEach((n) => window.removeEventListener(n, go, true))
+  }
+  const go = () => { clean(); run() }
+  const soon = () => { timer = setTimeout(go, 300) }
+  window.addEventListener('load', soon)
+  signs.forEach((n) => window.addEventListener(n, go, { capture: true, passive: true }))
+  return clean
+}
 
 function endFilm() { film?.destroy(); film = null }
 function startFilm() {
@@ -143,7 +164,10 @@ async function start() {
   el.play?.().catch(() => { /* blocked (e.g. low-power mode): the poster stays */ })
 }
 
-onMounted(() => {
+onMounted(() => { waiting = afterPage(begin) })
+
+function begin() {
+  waiting = null
   queries = ['(prefers-reduced-motion: reduce)', '(max-width: 767px)']
       .map((q) => window.matchMedia(q))
   queries.forEach((mq) => mq.addEventListener?.('change', decide))
@@ -160,8 +184,9 @@ onMounted(() => {
     near.value = true
   }
   decide()
-})
+}
 onUnmounted(() => {
+  waiting?.()
   seen?.disconnect()
   queries.forEach((mq) => mq.removeEventListener?.('change', decide))
   resizeObserver?.disconnect()

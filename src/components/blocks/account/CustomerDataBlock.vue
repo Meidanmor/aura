@@ -33,7 +33,7 @@ const SAMPLE = { phone: '050-000-0000', city: 'Tel Aviv', orders: 3, since: '202
 const d = computed(() => props.data.data || {})
 const kind = computed(() => String(props.data.type || '').replace('customer_', ''))
 const tag = computed(() => (TAGS.has(d.value.tag) ? d.value.tag : 'div'))
-const ltr = computed(() => ['email', 'phone', 'credit'].includes(kind.value))
+const ltr = computed(() => ['email', 'phone'].includes(kind.value))
 
 const { known } = useAccount()
 const { user } = useAccountView()
