@@ -55,6 +55,7 @@ import { useFieldIds } from 'src/utils/field-id.js'
 import { computed, inject, onMounted, ref } from 'vue'
 import { formatCurrency } from 'src/utils/formatters.js'
 import { resolveGlobalColor } from 'src/utils/resolve-global-color.js'
+import { toCssLength } from 'src/composables/useSectionStyle.js'
 import GiftCardsApplied from 'src/components/shop/GiftCardsApplied.vue'
 import DealLines from 'src/components/shop/DealLines.vue'
 import DealHints from 'src/components/shop/DealHints.vue'
@@ -82,7 +83,7 @@ const shippingLine = computed(() => {
   if (!rates.length || totals.total_shipping == null) return ''
   return Number(totals.total_shipping) > 0 ? formatCurrency(totals.total_shipping) : t('Free')
 })
-const buttonColors = computed(() => ({ ...(buttonBg.value ? { background: buttonBg.value } : {}), ...(d.value.button_text ? { color: resolveGlobalColor(d.value.button_text) } : {}) }))
+const buttonColors = computed(() => ({ ...(buttonBg.value ? { background: buttonBg.value } : {}), ...(d.value.button_text ? { color: resolveGlobalColor(d.value.button_text) } : {}), ...(toCssLength(d.value.button_radius) ? { borderRadius: toCssLength(d.value.button_radius) } : {}) }))
 </script>
 
 <style scoped>

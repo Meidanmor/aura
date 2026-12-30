@@ -144,10 +144,10 @@ export function setAbsoluteVars(vars, s = {}) {
   return { 'sb-abs-d': on.desktop, 'sb-abs-t': on.tablet, 'sb-abs-m': on.mobile }
 }
 
-/** Advanced → Overflow on a section, per screen size: classes sb-clip-d/-t/-m. */
+/** Advanced → Overflow on a section, per screen size: classes sb-clip-d/-t/-m, and sb-swipe-… for a row you swipe sideways. */
 function overflowClasses(value) {
   const v = asResponsive(value)
-  return { 'sb-clip-d': v.desktop === 'hidden', 'sb-clip-t': v.tablet === 'hidden', 'sb-clip-m': v.mobile === 'hidden' }
+  return { 'sb-clip-d': v.desktop === 'hidden', 'sb-clip-t': v.tablet === 'hidden', 'sb-clip-m': v.mobile === 'hidden', 'sb-swipe-d': v.desktop === 'scroll', 'sb-swipe-t': v.tablet === 'scroll', 'sb-swipe-m': v.mobile === 'scroll' }
 }
 
 /**

@@ -31,7 +31,7 @@
         </div>
       </div>
 
-      <CheckoutCouponBlock v-if="d.show_coupon" class="co-sum__coupon" :data="{ data: { show_title: false, field_look: d.field_look } }" :block-id="`${blockId}-coupon`" page="checkout" />
+      <CheckoutCouponBlock v-if="d.show_coupon" class="co-sum__coupon" :data="{ data: { show_title: false, field_look: d.field_look, field_radius: d.field_radius } }" :block-id="`${blockId}-coupon`" page="checkout" />
 
       <div v-if="d.show_lines !== false || d.show_grand !== false" class="co-sum__lines">
         <template v-if="d.show_lines !== false">

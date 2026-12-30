@@ -112,6 +112,7 @@ export default {
   "You confirmed you're coming.": "אישרת שאת/ה מגיע/ה.",
   "Thanks! See you then.": "תודה! נתראה.",
   "Product photos": "תמונות המוצר",
+  "Show more": "עוד",
   "Show photo {n}": "הצגת תמונה {n}",
   "In stock only": "רק מה שבמלאי",
   "From {price}": "החל מ־{price}",

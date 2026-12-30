@@ -3,6 +3,8 @@ import { ref } from 'vue'
 // Module-level (shared) so the fetch only ever happens once no matter how
 // many times the component using it gets mounted.
 export const contactMethods = ref([])
+// { title, text, when: section | button | soon }: the small bubble next to the button, or null.
+export const contactBubble = ref(null)
 
 let loaded = false
 
@@ -21,6 +23,7 @@ export async function loadContactOptions() {
         // the button should never render on "configured but empty" data.
         if (data?.enabled && Array.isArray(data.methods)) {
             contactMethods.value = data.methods.filter(m => m && m.href)
+            contactBubble.value = data.bubble && (data.bubble.title || data.bubble.text) ? data.bubble : null
         }
     } catch (err) {
         console.warn('Failed to load contact options', err)

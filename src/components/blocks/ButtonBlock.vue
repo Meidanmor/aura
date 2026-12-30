@@ -9,7 +9,7 @@
         :loading="adding || wishlistAdding"
         @click="run && run()"
         class="btn-block__btn"
-        :class="[`btn-block__btn--${variant}`, `btn-block__btn--${size}`, labelText.class, paddingVars.cls, iconPlace.cls, { 'has-icon-gap': hasIconGap }]"
+        :class="[`btn-block__btn--${variant}`, `btn-block__btn--${size}`, labelText.class, paddingVars.cls, iconPlace.cls, { 'has-icon-gap': hasIconGap, 'icon-edge': !!btnIcon && !!d.icon_edge, 'btn-block__btn--glass': !!d.glass }]"
         :style="btnVars"
         :label="buttonText || undefined"
         :outline="variant === 'outline'"
@@ -208,7 +208,8 @@ const btnVars = computed(() => {
     vars['border-color'] = bg
   }
   // !important: Quasar's text-* color classes are !important themselves.
-  if (txt) vars.color = `${txt} !important`
+  // In a header that matches the section under it (app.css .header-match) an unfilled button's text follows it.
+  if (txt) vars.color = ['outline', 'flat', 'link'].includes(variant.value) ? `var(--hdr-ink, ${txt}) !important` : `${txt} !important`
   const radius = toCssLength(d.value.border_radius)
   if (radius) vars['border-radius'] = radius
   const font = brandFontVar(d.value.font, 'buttons')
@@ -284,6 +285,7 @@ const paddingVars = computed(() => {
   .bp-b-m { padding-bottom: var(--bp-bottom-m, var(--bp-bottom-t, var(--bp-bottom))) !important; min-height: 0; }
   .bp-l-m { padding-left: var(--bp-left-m, var(--bp-left-t, var(--bp-left))) !important; }
 }
+.btn-block__btn--glass { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 40%, transparent); }
 .btn-block__btn--link { text-decoration: underline; text-underline-offset: 6px; padding-left: 0; padding-right: 0; }
 .btn-block__btn--link :deep(.q-focus-helper) { display: none; }
 /* Logical margins: they replace Quasar's .on-left / .on-right margin on either text direction. */
@@ -292,5 +294,8 @@ const paddingVars = computed(() => {
 @media (max-width: 767px) { .has-icon-gap { --btn-gap-now: var(--btn-icon-gap-m, var(--btn-icon-gap-t, var(--btn-icon-gap, 12px))); } }
 .has-icon-gap :deep(.q-icon.on-left) { margin-inline: 0 var(--btn-gap-now); }
 .has-icon-gap :deep(.q-icon.on-right) { margin-inline: var(--btn-gap-now) 0; }
+/* Content → Icon at the button's edge: the text in the middle of a wide button, the icon at its end. */
+.icon-edge :deep(.q-btn__content) { flex-wrap: nowrap; justify-content: space-between; }
+.icon-edge :deep(.q-btn__content > span) { flex: 1; text-align: center; }
 .btn-block__btn :deep(.q-icon) { font-size: var(--btn-icon-size, 1.4em); color: var(--btn-icon-color, inherit); }
 </style>

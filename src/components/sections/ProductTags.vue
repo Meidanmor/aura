@@ -14,7 +14,7 @@
           class="ptag__dot"
           :aria-label="tag.product ? t('Show {name}', { name: tag.product.name }) : t('Show product')"
           :aria-expanded="openKey === tag.key ? 'true' : 'false'"
-          @click.stop="toggle(tag.key, $event)"
+          @click.stop="press(tag, $event)"
       ><span class="ptag__pulse" aria-hidden="true" /></button>
       <router-link
           v-if="tag.product"
@@ -43,11 +43,13 @@
  * and the products' current prices), so nothing shifts the page.
  */
 import { computed, ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
+import { useRouter } from 'vue-router'
 import productsStore from 'src/stores/products'
 import { formatCurrency } from 'src/utils/formatters.js'
 import { useI18n } from 'src/i18n/index.js'
 
 const { t } = useI18n()
+const router = useRouter()
 
 const props = defineProps({
   // [{ product, x, y, tx, ty, mx, my }] (tablet / phone spots: '' = inherit)
@@ -147,14 +149,15 @@ function priceOf(p) {
 
 let hoverTimer = null
 const canHover = () => window.matchMedia?.('(hover: hover)').matches
-function toggle(key, e) {
-  // With a mouse the label is already open from hovering: a click keeps it open (detail 0 = the keyboard).
-  if (e?.detail && canHover()) {
-    clearTimeout(hoverTimer)
-    openKey.value = key
-    return
-  }
-  openKey.value = openKey.value === key ? '' : key
+/** The first press shows the product, the next one opens its page, like its name and price do (owner, 2026-12-30).
+    With a mouse it already shows from hovering, so a click opens the page. A press anywhere else, or Escape, closes it. */
+function press(tag, e) {
+  clearTimeout(hoverTimer)
+  if (openKey.value !== tag.key) { openKey.value = tag.key; return }
+  if (!tag.product) return
+  const to = `/product/${tag.product.slug}`
+  if (e.ctrlKey || e.metaKey) window.open(router.resolve(to).href, '_blank', 'noopener')
+  else router.push(to)
 }
 function hoverOpen(key) {
   if (!canHover()) return
@@ -165,7 +168,8 @@ function hoverClose(key) {
   if (!canHover()) return
   hoverTimer = setTimeout(() => { if (openKey.value === key) openKey.value = '' }, 250)
 }
-const onDocClick = (e) => { if (openKey.value && !layer.value?.contains(e.target)) openKey.value = '' }
+// pointerup, not click: iPhones send no click for a tap on plain text or a picture. A scroll ends in pointercancel, so it closes nothing.
+const onPressAway = (e) => { if (openKey.value && !layer.value?.contains(e.target)) openKey.value = '' }
 const onKey = (e) => { if (e.key === 'Escape') openKey.value = '' }
 
 /* ---------- keeping the open label inside the picture ---------- */
@@ -237,14 +241,14 @@ onMounted(() => {
     }
   })
   phoneQuery.addEventListener?.('change', measure)
-  document.addEventListener('click', onDocClick)
+  document.addEventListener('pointerup', onPressAway)
   document.addEventListener('keydown', onKey)
   loadProducts()
 })
 onUnmounted(() => {
   resizeObs?.disconnect()
   phoneQuery?.removeEventListener?.('change', measure)
-  document.removeEventListener('click', onDocClick)
+  document.removeEventListener('pointerup', onPressAway)
   document.removeEventListener('keydown', onKey)
   clearTimeout(hoverTimer)
 })

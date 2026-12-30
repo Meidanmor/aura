@@ -140,13 +140,23 @@ const easing = ref(false)
 // Fixed: solid unless it floats over the hero; sticky: solid once scrolled.
 const solid = computed(() => props.stickyHeader && (fixed.value ? !overHero.value || scrolled.value : scrolled.value))
 
-const solidText = computed(() => (solid.value ? resolveGlobalColor(settings.value.solid_text) : ''))
+/**
+ * "Match the section under it" (solid_match): once solid, the header is frosted glass in the colour of the section it's over,
+ * with dark or white text to suit; over a picture or a film it's dark glass. Off: the after-scrolling colours, as always.
+ */
+const match = computed(() => props.stickyHeader && !!settings.value.solid_match)
+const tone = ref(null) // { bg, light }
+const matched = computed(() => match.value && solid.value && !!tone.value)
+
+const solidText = computed(() => (solid.value && !matched.value ? resolveGlobalColor(settings.value.solid_text) : ''))
 const headerClasses = computed(() => ({
   sticky: props.stickyHeader,
   'header-fixed': fixed.value,
   'header-over': overHero.value,
   'header-solid': solid.value,
   'header-solid-text': !!solidText.value,
+  'header-match': matched.value,
+  'header-on-light': matched.value && tone.value.light,
   'header-story': !!phase.value,
   'header-ease': easing.value,
 }))
@@ -163,7 +173,8 @@ const headerStyle = computed(() => {
   })
   if (sides.some((v) => v !== '0')) style.padding = sides.join(' ')
   const own = resolveGlobalColor(settings.value.bg)
-  if (solid.value) style.backgroundColor = resolveGlobalColor(settings.value.solid_bg) || own || 'var(--q-bg)'
+  if (matched.value) style.backgroundColor = tone.value.bg
+  else if (solid.value) style.backgroundColor = resolveGlobalColor(settings.value.solid_bg) || own || 'var(--q-bg)'
   else if (!fixed.value) style.backgroundColor = own || 'var(--q-bg)'
   else style.backgroundColor = own || 'transparent'
   if (solidText.value) style['--header-solid-text'] = solidText.value
@@ -204,6 +215,44 @@ let opening = null
 function findOpening() {
   opening = [...document.querySelectorAll('.q-page-container :is(.sb-scene, .sb-section):not(.sb-scene *)')].find((el) => el.offsetHeight > 0) || null
 }
+// What the header is over: the topmost thing there that's as wide as the screen (cards and small pictures don't count).
+const rgba = (v) => { const m = /rgba?\(([^)]+)\)/.exec(v || ''); if (!m) return null; const p = m[1].split(/[\s,/]+/).filter(Boolean).map(Number); return { r: p[0], g: p[1], b: p[2], a: p[3] ?? 1 } }
+const luma = (c) => 0.299 * c.r + 0.587 * c.g + 0.114 * c.b
+// Over a picture or a film the section's own text says which it is: dark words mean a light picture.
+const glass = (el) => { const c = rgba(getComputedStyle(el.closest('.sb-container') || el).color); return c && luma(c) < 90 ? { bg: 'rgba(255, 255, 255, .72)', light: true } : { bg: 'rgba(12, 12, 16, .58)', light: false } }
+// Waiting to come in (an entrance animation): not there yet for the eye.
+const unseen = (el) => { for (let e = el; e && e !== document.body; e = e.parentElement) if (Number(getComputedStyle(e).opacity) < 0.4) return true; return false }
+let toneAt = 0
+let toneTimer = 0
+function readTone() {
+  clearTimeout(toneTimer)
+  toneAt = performance.now()
+  if (!match.value || !solid.value || phase.value === 'away' || !inner.value) return
+  const w = document.documentElement.clientWidth
+  const y = Math.max(2, inner.value.getBoundingClientRect().bottom + 2) // just under its edge: what the eye joins it to
+  let found = null
+  for (const el of document.elementsFromPoint(w / 2, y)) {
+    if (el.closest('.q-header, .q-drawer, .q-dialog, .q-menu') || el.classList.contains('q-drawer__backdrop')) continue
+    if (el.offsetWidth < w * 0.92 || (el.offsetHeight < window.innerHeight * 0.3 && el !== document.body)) continue
+    if (unseen(el)) continue
+    if (/^(IMG|VIDEO|CANVAS)$/.test(el.tagName)) { found = glass(el); break }
+    const cs = getComputedStyle(el)
+    if (/url\(/.test(cs.backgroundImage)) { found = glass(el); break }
+    const c = /gradient/.test(cs.backgroundImage) ? rgba(cs.backgroundImage) : rgba(cs.backgroundColor)
+    if (!c || c.a < 0.6) continue
+    found = { bg: `rgba(${c.r}, ${c.g}, ${c.b}, .84)`, light: luma(c) > 150 }
+    break
+  }
+  if (found && (found.bg !== tone.value?.bg || found.light !== tone.value?.light)) tone.value = found
+}
+/** At most ten times a second, once more when the scroll rests, and after what came in there has settled. */
+function followTone() {
+  if (!match.value) return
+  clearTimeout(toneTimer)
+  if (performance.now() - toneAt > 100) nextTick(readTone)
+  toneTimer = setTimeout(() => { readTone(); toneTimer = setTimeout(readTone, 800) }, 130)
+}
+watch([solid, match], () => nextTick(readTone))
 let easeTimer = 0
 let awayTimer = 0
 let awayUntil = 0
@@ -242,6 +291,7 @@ function leaveStory() {
   if (inner.value) inner.value.style.translate = ''
 }
 const onScroll = () => {
+  followTone()
   if (overHero.value) {
     if (!opening?.isConnected || !opening.offsetHeight) findOpening()
     // (.sc-off: a shopper who turned animations off sees a normal section.)
@@ -265,6 +315,7 @@ onUnmounted(() => {
   window.removeEventListener('scroll', onScroll)
   clearTimeout(awayTimer)
   clearTimeout(easeTimer)
+  clearTimeout(toneTimer)
   resizeObserver?.disconnect()
 })
 

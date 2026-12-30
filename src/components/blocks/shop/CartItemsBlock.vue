@@ -98,8 +98,9 @@ const vars = computed(() => {
 .ci__pic:active .ci__img { opacity: .7; }
 @media (hover: hover) { .ci__pic:hover .ci__img { opacity: .88; } }
 .ci__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.ci__top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
-.ci__name { font-size: 16px; font-weight: 700; line-height: 1.3; color: inherit; min-width: 0; overflow-wrap: anywhere; }
+/* A long word stays whole: the price moves under the name instead. */
+.ci__top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 2px 10px; }
+.ci__name { font-size: 16px; font-weight: 700; line-height: 1.3; color: inherit; flex: 1 1 0; min-width: min-content; max-width: 100%; overflow-wrap: break-word; }
 .ci__price { font-size: 16px; font-weight: 700; white-space: nowrap; }
 .ci__meta { font-size: 13px; opacity: .8; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .ci__actions { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 10px; margin-top: 6px; }

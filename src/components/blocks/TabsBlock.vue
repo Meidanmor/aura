@@ -19,6 +19,7 @@
           <span class="tabs-strips__name" aria-hidden="true">{{ item.title }}</span>
           <span v-if="d.numbers" class="tabs-strips__no" aria-hidden="true">{{ two(idx + 1) }}</span>
         </button>
+        <span class="tabs-strips__top" aria-hidden="true"><small v-if="d.numbers" dir="ltr">{{ two(idx + 1) }} / {{ two(items.length) }}</small><img v-if="info(item).image" :src="info(item).image" alt="" loading="lazy"></span>
         <span v-if="autoOn && idx === active" :key="'bar' + active" class="tabs-strips__bar" :class="{ held }" aria-hidden="true"><i /></span>
       </div>
     </div>
@@ -30,7 +31,7 @@
       v-else-if="items.length"
       ref="root"
       class="tabs-block"
-      :class="[looks, `tabs-block--${d.style || 'underline'}`, { 'tabs-block--accordion-m': d.mobile_display !== 'tabs' && !single, 'tabs-block--single': single, 'tabs-block--sections': fromBlocks }, alignClasses]"
+      :class="[looks, `tabs-block--${d.style || 'underline'}`, { 'tabs-block--accordion-m': d.mobile_display !== 'tabs' && !single, 'tabs-block--single': single, 'tabs-block--plus': d.phone_mark === 'plus', 'tabs-block--few': few, 'tabs-block--sections': fromBlocks }, alignClasses]"
       :style="cssVars"
   >
     <div v-if="groups.length > 1" class="tabs-block__filters" role="group" :aria-label="t('Filter')">
@@ -70,8 +71,8 @@
         v-for="(item, idx) in items"
         :key="idx"
         class="tabs-block__item"
-        :class="{ 'is-active': idx === active, 'is-open': openItems.has(idx), 'was-active': idx === before }"
-        :inert="moves && idx !== active ? true : undefined"
+        :class="{ 'is-active': idx === active, 'is-open': openItems.has(idx), 'was-active': idx === before, 'is-later': few && idx >= first }"
+        :inert="moves && idx !== active && (d.mobile_display === 'tabs' || single) ? true : undefined"
     >
       <!-- Accordion header: only visible on mobile in accordion mode. -->
       <button
@@ -83,7 +84,8 @@
           :aria-controls="`${uid}-panel-${idx}`"
           @click="toggle(idx)"
       >
-        <span>{{ item.title }}</span>
+        <small v-if="d.numbers" aria-hidden="true">{{ two(idx + 1) }}</small>
+        <span class="tabs-block__acc-title">{{ item.title }}</span>
         <span class="tabs-block__chevron" aria-hidden="true" />
       </button>
       <!-- "Blocks" content: the tab's own section (its name is the tab's title). -->
@@ -108,6 +110,7 @@
       />
     </div>
     </div>
+    <button v-if="few" type="button" class="tabs-block__more" @click="showAll">{{ d.phone_more || t('Show more') }}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></button>
   </div>
 </template>
 
@@ -144,7 +147,15 @@ const tabText = computed(() => textStyle(d.value, tsKeys('tab', { color: null })
 const contentText = computed(() => textStyle(d.value, tsKeys('content', { color: null })))
 
 const active = ref(0)
-const openItems = reactive(new Set([0]))
+const openItems = reactive(new Set(props.data.data?.phone_closed ? [] : [0]))
+// Phones, as an accordion: only the first few, and a button for the rest.
+const first = computed(() => Math.max(0, Number(d.value.phone_first) || 0))
+const all = ref(false)
+const few = computed(() => first.value > 0 && !all.value && d.value.mobile_display !== 'tabs' && items.value.length > first.value)
+function showAll() {
+  all.value = true
+  nextTick(() => root.value?.querySelectorAll('.tabs-block__acc-header')[first.value]?.focus({ preventScroll: true }))
+}
 const tabRefs = ref([])
 
 watch(() => items.value.length, (n) => { if (active.value >= n) active.value = 0 })
@@ -260,6 +271,8 @@ onMounted(() => {
   io.observe(root.value)
 })
 watch(active, () => { spent = 0 })
+// A name in Latin letters is written from the left, also in a Hebrew store.
+onMounted(() => root.value?.querySelectorAll('.tabs-block--slide h3, :scope.tabs-block--slide h3').forEach((h) => { if (!/[\u0590-\u08FF]/.test(h.textContent)) h.dataset.latin = '' }))
 onBeforeUnmount(() => { io?.disconnect(); clearInterval(timer); cancelAnimationFrame(rowRaf) })
 
 function toggle(idx) {
@@ -298,6 +311,8 @@ const cssVars = computed(() => {
   // Text on the active pill / box: readable on the owner's colour (was always white).
   const onActive = inkOn(d.value.active_color)
   if (onActive) vars['--tb-on'] = onActive
+  const inv = inkOn(d.value.text_color)
+  if (inv) vars['--tb-inv'] = inv
   const h = asResponsive(d.value.strip_height)
   const len = (v) => (typeof v === 'string' && /^\d+(\.\d+)?(px|vh|vw|rem|em)$/.test(v.trim()) ? v.trim() : '')
   if (len(h?.desktop)) vars['--tb-h'] = len(h.desktop)
@@ -465,6 +480,13 @@ const cssVars = computed(() => {
   .tabs-block--slide:not(.is-first) .tabs-block__item.is-active :deep(.image-block) { animation: tb-ride 1.05s var(--tb-go) backwards; }
   .tabs-block--slide .tabs-block__item.was-active:not(.is-active) :deep(.image-block) { transform: translate3d(calc(var(--tb-x) * 22%), 0, 0) rotate(calc(var(--tb-x) * 3deg)); }
 }
+@media (prefers-reduced-motion: no-preference) {
+  /* The name is written from its first letter. */
+  .tabs-block--slide:not(.is-first) .tabs-block__item.is-active :deep(h3) { animation: tb-write .75s steps(10) .1s backwards; }
+  .tabs-block--slide:not(.is-first) .tabs-block__item.is-active :deep(h3[data-latin]) { animation-name: tb-write-latin; }
+}
+@keyframes tb-write-latin { from { clip-path: inset(-10% 100% -10% 0); } to { clip-path: inset(-10% 0 -10% 0); } }
+@keyframes tb-write { from { clip-path: inset(-10% 0 -10% 100%); } to { clip-path: inset(-10% 0 -10% 0); } }
 @keyframes tb-rise { from { opacity: 0; transform: translate3d(0, 26px, 0); } }
 @keyframes tb-ride { from { opacity: 0; transform: translate3d(calc(var(--tb-x) * -42%), 0, 0) rotate(calc(var(--tb-x) * -5deg)); } }
 
@@ -503,7 +525,7 @@ const cssVars = computed(() => {
   .tabs-strips__in :deep(.sb-inner > .sb-block) { opacity: .0; }
   .tabs-strips__open, .tabs-strips__bar { display: none; }
   .tabs-strips__dots { display: flex; justify-content: center; gap: 2px; margin-top: 14px; }
-  .tabs-strips__dots button { width: 26px; height: 26px; padding: 0; border: 0; background: none; cursor: pointer; }
+  .tabs-strips__dots button { width: 26px; height: 26px; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
   .tabs-strips__dots button::before { content: ''; display: block; width: 6px; height: 6px; margin: auto; border-radius: 9px; background: currentColor; opacity: .3; transition: width .35s var(--tb-go), opacity .3s, background .3s; }
   .tabs-strips__dots button.on::before { width: 22px; opacity: 1; background: var(--tb-active, currentColor); }
   .tabs-strips__dots button:focus-visible { outline: 2px solid currentColor; border-radius: 6px; }
@@ -514,6 +536,35 @@ const cssVars = computed(() => {
   .tabs-block--pictures .tabs-block__tab { flex: 0 0 104px; font-size: 11px; padding-inline: 6px; }
   .tabs-block--pictures .tabs-block__arrows { display: none; } /* a swipe and the pictures do it */
   .tabs-block__filters button { padding: 0 14px; }
+}
+/* Phones: the accordion's numbers, the round button with +, and "more". */
+.tabs-strips__top, .tabs-block__more { display: none; }
+@media (max-width: 767px) {
+  .tabs-strips__top { position: absolute; z-index: 2; inset: 0 0 auto; height: 45%; padding: 20px; display: flex; align-items: flex-start; justify-content: space-between; flex-direction: row-reverse; color: #fff; background: linear-gradient(rgba(8, 8, 14, .5), transparent); pointer-events: none; }
+  .tabs-strips__top small { margin-block: 12px; font-size: 12px; font-weight: 600; letter-spacing: .1em; opacity: .8; }
+  .tabs-strips__top img { width: 44px; height: 44px; padding: 11px; border-radius: 50%; background: rgba(255, 255, 255, .14); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2); }
+  .tabs-block--accordion-m .tabs-block__acc-header small { flex: none; font-size: 12px; font-weight: 600; letter-spacing: .1em; opacity: .5; transition: color .3s, opacity .3s; }
+  .tabs-block--accordion-m .is-open .tabs-block__acc-header small { opacity: 1; color: var(--tb-active, currentColor); }
+  .tabs-block__acc-title { flex: 1; }
+  .tabs-block--plus .tabs-block__acc-header { padding: 15px 0; text-align: start; }
+  .tabs-block--plus .tabs-block__item.is-open .tabs-block__acc-header { border-bottom-color: transparent; }
+  .tabs-block--plus .tabs-block__chevron { position: relative; flex: none; width: 38px; height: 38px; border: 0; border-radius: 50%; transform: none; background: color-mix(in srgb, currentColor 9%, transparent); transition: background .35s, color .35s, rotate .5s var(--tb-go); }
+  .tabs-block--plus .tabs-block__chevron::before, .tabs-block--plus .tabs-block__chevron::after { content: ''; position: absolute; inset: 0; margin: auto; width: 13px; height: 1.6px; border-radius: 2px; background: currentColor; }
+  .tabs-block--plus .tabs-block__chevron::after { width: 1.6px; height: 13px; }
+  .tabs-block--plus .is-open .tabs-block__chevron { transform: none; rotate: 135deg; background: var(--tb-text, #111); color: var(--tb-inv, #fff); }
+  .tabs-block--plus .is-open .tabs-block__panel { padding: 4px 0 20px !important; }
+  .tabs-block--few .is-later { display: none; }
+  .tabs-block__more { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 52px; margin-top: 18px; padding: 0 22px; border: 0; border-radius: 99px; background: color-mix(in srgb, currentColor 10%, transparent); color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+  .tabs-block__more svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  /* A moving change is for the tabs of a computer: as an accordion every question stands in its place. */
+  .tabs-block--moves.tabs-block--accordion-m > .tabs-block__stage { display: block; }
+  .tabs-block--moves.tabs-block--accordion-m .tabs-block__item, .tabs-block--moves.tabs-block--accordion-m .tabs-block__item:not(.is-active) { visibility: visible; opacity: 1; pointer-events: auto; transition: none; }
+  .tabs-block--moves.tabs-block--accordion-m .tabs-block__item:not(.is-open) > .tabs-block__panel { display: none; }
+  .tabs-block--moves.tabs-block--accordion-m .tabs-block__item > .tabs-block__panel { height: auto; }
+  .tabs-block__more:focus-visible { outline: 2px solid var(--tb-active, currentColor); outline-offset: 2px; }
+}
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  .tabs-block--plus .is-open .tabs-block__panel { animation: tb-rise .55s var(--tb-go); }
 }
 @media (prefers-reduced-motion: reduce) {
   .tabs-strips__item, .tabs-strips__in :deep(.sb-block), .tabs-block__tab img, .tabs-block__tab::after { transition: none !important; }

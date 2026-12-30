@@ -355,6 +355,8 @@ html.q-document--prevent-scroll:has(.qwoo-popup) body { position: fixed !importa
   inset-inline-end: 8px;
   z-index: 2;
 }
+/* The dialog library holds every popup at 560px on computers. A Max Width the owner set wins over it. */
+.q-dialog__inner--minimized > .qwoo-popup__card.qp-maxw { max-width: var(--qp-maxw-now, 100%); }
 /* A screen with no value of its own takes the bigger screen's; with none at all the
    variable is invalid and the card's own fallback (560px / 100%) applies. */
 @media (min-width: 1024px) {

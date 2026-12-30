@@ -47,7 +47,7 @@
             :alt="img.alt || ''"
             :width="img.width || undefined"
             :height="img.height || undefined"
-            loading="lazy"
+            loading="eager" fetchpriority="low"
             decoding="async"
         />
         <!-- Hover Effect "Show the second image": loaded lazily, never in the page's first paint. -->

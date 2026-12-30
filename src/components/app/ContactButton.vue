@@ -3,11 +3,12 @@
       v-if="contactMethods.length && place"
       ref="wrapEl"
       class="qwoo-contact-btn-wrap"
-      :class="{ 'dock-movable': movable }"
+      :class="{ 'dock-movable': movable, 'is-waiting': waiting }"
       :style="place"
       data-dock
       @pointerdown="drag.down($event, wrapEl)"
       @click.capture="drag.click"
+      @click="go"
       @contextmenu="movable && $event.preventDefault()"
   >
     <!-- Multiple methods: the options open above the toggle when it's the top button of its corner,
@@ -18,7 +19,7 @@
           v-show="expanded"
           :key="method.type + method.href"
           :href="method.href"
-          target="_blank"
+          :target="own(method) ? undefined : '_blank'"
           rel="noopener"
           class="qwoo-contact-option"
           :class="`qwoo-contact-option--${method.type}`"
@@ -40,7 +41,7 @@
     <a
         v-if="contactMethods.length === 1"
         :href="contactMethods[0].href"
-        target="_blank"
+        :target="own(contactMethods[0]) ? undefined : '_blank'"
         rel="noopener"
         class="qwoo-contact-fab"
         :class="`qwoo-contact-fab--${contactMethods[0].type}`"
@@ -67,12 +68,24 @@
     >
       <span class="qwoo-contact-icon" v-html="expanded ? icons.close : icons.chat"></span>
     </button>
+
+    <!-- The small bubble (Store builder → Contact): a way in for shoppers who don't notice the button. Closed once, it stays closed for the visit. -->
+    <Transition name="qwoo-contact-say">
+      <div v-if="contactBubble && saying && !expanded" class="qwoo-contact-bubble" :style="bubbleStyle" role="status" @pointerdown.stop>
+        <component :is="contactMethods.length > 1 ? 'button' : 'a'" class="qwoo-contact-bubble__go" v-bind="bubbleGo" @click="openBubble">
+          <strong v-if="contactBubble.title">{{ contactBubble.title }}</strong>
+          <span v-if="contactBubble.text">{{ contactBubble.text }}</span>
+        </component>
+        <button type="button" class="qwoo-contact-bubble__x" :aria-label="t('Close')" @click.stop="hush"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg></button>
+      </div>
+    </Transition>
   </div>
 </template>
 
 <script setup>
 import { computed, ref, onMounted, onBeforeUnmount, watch } from 'vue'
-import { contactMethods, loadContactOptions } from 'src/composables/useContactOptions.js'
+import { useRouter } from 'vue-router'
+import { contactBubble, contactMethods, loadContactOptions } from 'src/composables/useContactOptions.js'
 import { useI18n } from 'src/i18n/index.js'
 import { dock, dockDrag, dockShow, dockStyle } from 'src/utils/floating-dock.js'
 
@@ -96,7 +109,66 @@ watch(() => contactMethods.value.length, (n) => dockShow('contact', n > 0), { im
 onMounted(() => {
   loadContactOptions()
 })
-onBeforeUnmount(() => dockShow('contact', false))
+onBeforeUnmount(() => { dockShow('contact', false); unwatchFirst() })
+
+/* ---------- Links to the store's own pages stay in this tab ---------- */
+const router = useRouter()
+const own = (m) => String(m?.href || '').startsWith('/') && !String(m.href).startsWith('//')
+function go(e) {
+  const a = e.target.closest?.('a[href]')
+  const to = a?.getAttribute('href') || ''
+  if (a && saying.value) hush()
+  if (!own({ href: to }) || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey) return
+  e.preventDefault()
+  expanded.value = false
+  router.push(to)
+}
+
+/* ---------- The bubble (2026-12-30) ---------- */
+const SAID = 'qwoo-contact-bubble'
+const ready = ref(false)   // its time came
+const closed = ref(false)
+const past = ref(false)    // the page's first section is behind
+const waiting = computed(() => contactBubble.value?.when === 'button' && !past.value)
+const cookies = ref(false) // the cookie question comes first: both sit at the bottom
+const saying = computed(() => ready.value && !closed.value && !cookies.value && (contactBubble.value?.when === 'soon' || past.value))
+const bubbleStyle = computed(() => (dock.pos.contact ? { [dock.pos.contact.side]: `calc(100% + ${dock.cfg.gap}px)` } : {}))
+const bubbleGo = computed(() => (contactMethods.value.length > 1 ? { type: 'button' } : { href: contactMethods.value[0]?.href, target: own(contactMethods.value[0]) ? undefined : '_blank', rel: 'noopener' }))
+function hush() {
+  closed.value = true
+  try { sessionStorage.setItem(SAID, '1') } catch { /* private mode */ }
+}
+function openBubble() {
+  if (contactMethods.value.length > 1) { expanded.value = true; hush() }
+}
+// On a phone it covers what is under it: said once, it goes by itself. The button stays.
+watch(saying, (on) => { if (on && window.innerWidth < 768) setTimeout(() => { if (saying.value) hush() }, 9000) })
+let tick = 0
+let timer = 0
+let watching = false
+function lookFirst() {
+  if (tick) return
+  tick = requestAnimationFrame(() => {
+    tick = 0
+    cookies.value = !!document.querySelector('.ckb-banner')
+    // The first section of the page now shown; a page without sections counts as past it.
+    const first = document.querySelector('#main-content .sb-container')
+    past.value = !first || first.getBoundingClientRect().bottom < window.innerHeight * 0.35
+  })
+}
+function unwatchFirst() {
+  clearTimeout(timer)
+  cancelAnimationFrame(tick)
+  window.removeEventListener('scroll', lookFirst)
+}
+watch(contactBubble, (b) => {
+  if (!b || watching) return
+  watching = true
+  try { closed.value = sessionStorage.getItem(SAID) === '1' } catch { /* private mode */ }
+  timer = setTimeout(() => { ready.value = true }, b.when === 'soon' ? 6000 : 1500)
+  window.addEventListener('scroll', lookFirst, { passive: true })
+  setTimeout(lookFirst, b.when === 'soon' ? 5900 : 0)
+}, { immediate: true })
 
 const labels = {
   whatsapp: t('WhatsApp'),
@@ -150,6 +222,19 @@ const icons = {
 .qwoo-contact-fab--phone    { background: #2563eb; color: #fff; }
 .qwoo-contact-fab--email    { background: #6b7280; color: #fff; }
 .qwoo-contact-fab--telegram { background: #229ED9; color: #fff; }
+
+.qwoo-contact-btn-wrap.is-waiting { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .3s, visibility 0s .3s; }
+.qwoo-contact-btn-wrap:not(.is-waiting) { transition: opacity .4s; }
+.qwoo-contact-bubble { position: absolute; bottom: 0; width: max-content; max-width: min(260px, calc(100vw - 120px)); min-height: 100%; display: flex; border-radius: 18px; background: #fff; color: #111; box-shadow: 0 10px 34px rgba(0, 0, 0, .22); font-size: 13.5px; line-height: 1.4; text-align: start; }
+.qwoo-contact-bubble__go { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; padding: 11px 16px 12px; padding-inline-end: 38px; border: 0; background: none; color: inherit; font: inherit; text-align: start; text-decoration: none; cursor: pointer; }
+.qwoo-contact-bubble__go strong { font-size: 14.5px; font-weight: 700; }
+.qwoo-contact-bubble__go span { color: #555; }
+.qwoo-contact-bubble__x { position: absolute; inset-block-start: 0; inset-inline-end: 0; width: 40px; height: 40px; border: 0; background: none; color: #666; cursor: pointer; }
+.qwoo-contact-bubble__x svg { display: block; width: 16px; height: 16px; margin: auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.qwoo-contact-say-enter-active { transition: opacity .4s, transform .5s cubic-bezier(.16, 1, .3, 1); }
+.qwoo-contact-say-leave-active { transition: opacity .2s; }
+.qwoo-contact-say-enter-from { opacity: 0; transform: translateY(12px) scale(.96); }
+.qwoo-contact-say-leave-to { opacity: 0; }
 
 .qwoo-contact-options {
   position: absolute;

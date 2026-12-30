@@ -253,6 +253,7 @@ export async function createScrollModel(host, src, opts = {}) {
   const glowNodes = []
   gltf.scene.traverse((o) => { if (/^glow/.test(o.name)) glowNodes.push(o) })
   const spot = new Vector3()
+  const pinned = {}
   const lit = []
   if (powerNode) {
     const seenMats = new Set()
@@ -388,6 +389,12 @@ export async function createScrollModel(host, src, opts = {}) {
       const k = Math.max(0, Math.min(1, powerNode.position.x))
       return { k, at: k ? glowNodes.map((o) => { o.getWorldPosition(spot).project(camera); return [(spot.x + 1) / 2, (1 - spot.y) / 2] }) : [] }
     },
+    /** Where a place in the model's own space, or a node of it (it moves with its part), is on the canvas: [x, y] in shares, depth. After setView. */
+    project(x, y, z) { spot.set(x, y, z).project(camera); return [(spot.x + 1) / 2, (1 - spot.y) / 2, spot.z] },
+    pin(name) { const o = pinned[name] === undefined ? (pinned[name] = gltf.scene.getObjectByName(name) || null) : pinned[name]; if (!o) return null; o.updateWorldMatrix(true, false); o.getWorldPosition(spot).project(camera); return [(spot.x + 1) / 2, (1 - spot.y) / 2, spot.z] },
+    floor,
+    reach: Math.max(size.x, size.z) / 2,
+    middle: [center.x, center.y, center.z],
     /** Everything the page will show, made ready before it is shown (a color made mid-scroll is a visible stop). */
     async prepare(variants, lights) {
       await Promise.all([...new Set(lights)].map(loadLight))

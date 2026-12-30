@@ -60,7 +60,7 @@ const opened = ref(false)
 const LOOKS = new Set(['filled', 'outlined', 'standard', 'borderless'])
 const look = computed(() => { const l = LOOKS.has(d.value.field_look) ? d.value.field_look : 'filled'; return l === 'standard' ? {} : { [l]: true } })
 const buttonBg = computed(() => resolveGlobalColor(d.value.button_bg))
-const buttonColors = computed(() => ({ ...(buttonBg.value ? { background: buttonBg.value } : {}), ...(d.value.button_text ? { color: resolveGlobalColor(d.value.button_text) } : {}) }))
+const buttonColors = computed(() => ({ ...(buttonBg.value ? { background: buttonBg.value } : {}), ...(d.value.button_text ? { color: resolveGlobalColor(d.value.button_text) } : {}), ...(d.value.button_radius ? { borderRadius: 'var(--co-btn-r)' } : {}) }))
 </script>
 
 <style scoped>

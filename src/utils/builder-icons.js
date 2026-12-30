@@ -56,6 +56,12 @@ export const generalIcons = {
   globe: matPublic,
 }
 
+/** Thin line icons, our own drawing (Quasar's "path@@style&&path" form). */
+const thin = (...paths) => paths.map((p) => `${p}@@fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;`).join('&&')
+const thinMenu = thin('M4 6.5h16M4 12h16M4 17.500h16')
+const thinBag = thin('M5.500 7.500h13a1.500 1.500 0 0 1 1.500 1.500v10a2 2 0 0 1-2 2h-12a2 2 0 0 1-2-2v-10a1.500 1.500 0 0 1 1.500-1.500z', 'M4.600 8l2.400-5h10l2.400 5', 'M8.800 11.500a3.200 3.200 0 0 0 6.400 0')
+const thinPerson = thin('M8 7.500a4 4 0 1 0 8 0a4 4 0 1 0-8 0', 'M4.500 20.500c.6-4 3.700-6 7.500-6s6.900 2 7.500 6')
+
 /**
  * The header widgets' button icons (CART_ICONS, WISHLIST_ICONS, MENU_ICONS
  * in class-sb-constants.php). "custom" is the owner's own image.
@@ -67,6 +73,7 @@ export const cartIcons = {
   bag_outline: outlinedShoppingBag,
   basket: matShoppingBasket,
   tote: matLocalMall,
+  bag_thin: thinBag,
 }
 export const wishlistIcons = {
   heart_outline: matFavoriteBorder,
@@ -80,6 +87,7 @@ export const accountIcons = {
   person: matPerson,
   account_circle: matAccountCircle,
   login: matLogin,
+  person_thin: thinPerson,
 }
 export const searchIcons = {
   search: matSearch,
@@ -92,6 +100,7 @@ export const menuIcons = {
   short: matSegment,
   dots: matMoreVert,
   grid: matApps,
+  thin: thinMenu,
 }
 
 /** icon + official brand color + how to turn the admin's value into a link. */

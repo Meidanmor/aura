@@ -17,7 +17,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 import { slimConfig } from '../../src/utils/slim-config.js'
-import { sharedState } from '../shared-state.js'
+import { earlierState, sharedState } from '../shared-state.js'
 import { allLangs } from '../../src/i18n/lang.js'
 import { bkFetch, bkJson } from './platform.js'
 import { BOOKINGS_SHOP, here, mediaPath } from './tenant.js'
@@ -432,7 +432,7 @@ export function siteContentMiddleware({ publicDir }) {
 
     const shared = req.path.match(/^\/__site\/s\/([a-f0-9]{20,40})\/([a-z]{2,3}(?:-[A-Za-z]{2,4})?)\.js$/)
     if (shared) {
-      const state = s && shared[1] === s.version && allLangs().includes(shared[2]) ? sharedState(s, shared[2]) : null
+      const state = s && allLangs().includes(shared[2]) ? (shared[1] === s.version ? sharedState(s, shared[2]) : earlierState(shared[1], shared[2])) : null
       if (!state) {
         res.setHeader('Cache-Control', 'no-store')
         res.setHeader('Vercel-CDN-Cache-Control', 'no-store')

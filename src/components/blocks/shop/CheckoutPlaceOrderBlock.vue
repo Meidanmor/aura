@@ -34,6 +34,7 @@ import { consentLine } from 'src/utils/subscription.js'
 import { formatCurrency } from 'src/utils/formatters.js'
 import DealLines from 'src/components/shop/DealLines.vue'
 import { resolveGlobalColor } from 'src/utils/resolve-global-color.js'
+import { toCssLength } from 'src/composables/useSectionStyle.js'
 import { useI18n } from 'src/i18n/index.js'
 import LegalPagePopup from 'components/checkout/LegalPagePopup.vue'
 
@@ -43,7 +44,7 @@ const { t } = useI18n()
 const c = inject('checkoutPage', null)
 const d = computed(() => props.data.data || {})
 const buttonBg = computed(() => resolveGlobalColor(d.value.button_bg))
-const buttonColors = computed(() => ({ ...(buttonBg.value ? { background: buttonBg.value } : {}), ...(d.value.button_text ? { color: resolveGlobalColor(d.value.button_text) } : {}) }))
+const buttonColors = computed(() => ({ ...(buttonBg.value ? { background: buttonBg.value } : {}), ...(d.value.button_text ? { color: resolveGlobalColor(d.value.button_text) } : {}), ...(toCssLength(d.value.button_radius) ? { borderRadius: toCssLength(d.value.button_radius) } : {}), ...(toCssLength(d.value.button_height) ? { minHeight: toCssLength(d.value.button_height) } : {}) }))
 
 const subConsent = computed(() => (c?.lastStep ? (c.cartItems || []).filter((i) => i.sub).map((i) => consentLine(i.sub, i.prices || {}, i.sub.price, c.paymentMethod)) : []))
 const asLine = computed(() => d.value.terms_look === 'line')

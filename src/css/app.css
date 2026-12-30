@@ -652,14 +652,23 @@ html.qwoo-reveal-wait main *, html.qwoo-reveal-wait main *::before, html.qwoo-re
 @media (min-width: 1024px) {
     .sb-block.sb-abs-d { position: absolute; z-index: var(--sb-az, 5); top: var(--sb-at, auto); bottom: var(--sb-ab, auto); inset-inline-start: var(--sb-as, auto); inset-inline-end: var(--sb-ae, auto); }
     .sb-clip-d { overflow: hidden; overflow: clip; }
+    .sb-swipe-d > .sb-inner { overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; scrollbar-width: none; overscroll-behavior-x: contain; flex-wrap: nowrap !important; justify-content: flex-start !important; }
+    .sb-swipe-d > .sb-inner::-webkit-scrollbar { display: none; }
+    .sb-swipe-d > .sb-inner > * { flex-shrink: 0 !important; scroll-snap-align: start; }
 }
 @media (min-width: 768px) and (max-width: 1023px) {
     .sb-block.sb-abs-t { position: absolute; z-index: var(--sb-az, 5); top: var(--sb-at-t, var(--sb-at, auto)); bottom: var(--sb-ab-t, var(--sb-ab, auto)); inset-inline-start: var(--sb-as-t, var(--sb-as, auto)); inset-inline-end: var(--sb-ae-t, var(--sb-ae, auto)); }
     .sb-clip-t { overflow: hidden; overflow: clip; }
+    .sb-swipe-t > .sb-inner { overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; scrollbar-width: none; overscroll-behavior-x: contain; flex-wrap: nowrap !important; justify-content: flex-start !important; }
+    .sb-swipe-t > .sb-inner::-webkit-scrollbar { display: none; }
+    .sb-swipe-t > .sb-inner > * { flex-shrink: 0 !important; scroll-snap-align: start; }
 }
 @media (max-width: 767px) {
     .sb-block.sb-abs-m { position: absolute; z-index: var(--sb-az, 5); top: var(--sb-at-m, var(--sb-at-t, var(--sb-at, auto))); bottom: var(--sb-ab-m, var(--sb-ab-t, var(--sb-ab, auto))); inset-inline-start: var(--sb-as-m, var(--sb-as-t, var(--sb-as, auto))); inset-inline-end: var(--sb-ae-m, var(--sb-ae-t, var(--sb-ae, auto))); }
     .sb-clip-m { overflow: hidden; overflow: clip; }
+    .sb-swipe-m > .sb-inner { overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; scrollbar-width: none; overscroll-behavior-x: contain; flex-wrap: nowrap !important; justify-content: flex-start !important; }
+    .sb-swipe-m > .sb-inner::-webkit-scrollbar { display: none; }
+    .sb-swipe-m > .sb-inner > * { flex-shrink: 0 !important; scroll-snap-align: start; }
 }
 
 @media (min-width: 1024px) {
@@ -1219,6 +1228,18 @@ header.header-solid-text .header-inner,
 header.header-solid-text .header-inner :not(.q-badge) {
     color: var(--header-solid-text) !important;
 }
+/* "Match the section under it" (AppHeader readTone): frosted glass in the section's colour. Filled buttons keep their own colours. */
+header.header-match .header-inner { color: #fff; -webkit-backdrop-filter: blur(16px) saturate(1.3); backdrop-filter: blur(16px) saturate(1.3); transition: background-color .35s ease, translate .55s cubic-bezier(.22, .8, .3, 1); }
+header.header-match .header-inner { --hdr-ink: #fff; }
+header.header-match.header-on-light .header-inner { --hdr-ink: #0d0d12; color: #0d0d12; box-shadow: 0 1px 0 rgba(13, 13, 18, .06); }
+header.header-match .header-inner :not(.q-badge, .q-badge *, .q-btn--unelevated, .q-btn--unelevated *) { color: inherit !important; }
+header.header-match .header-inner :is(a, button, .q-btn, .q-icon) { transition: color .3s ease; }
+/* One picture is for dark, the solid one for light. */
+header.header-match:not(.header-on-light) .image-block__frame.has-solid .image-block__img:not(.image-block__img--solid) { display: block; }
+header.header-match:not(.header-on-light) .image-block__frame.has-solid img.image-block__img--solid { display: none; }
+/* Outlined buttons in a header: a fine line and a breath of glass. */
+header.header-over .btn-block__btn--outline, header.header-match .btn-block__btn--outline { background: color-mix(in srgb, currentColor 9%, transparent); }
+header.header-over .btn-block__btn--outline::before, header.header-match .btn-block__btn--outline::before { border-color: color-mix(in srgb, currentColor 34%, transparent); }
 .q-drawer .cart-details.sticky {
     position: sticky;
     bottom: 0;
@@ -1459,12 +1480,15 @@ html.qa-editor .sb-aud-customers { outline: 1px dashed rgba(127, 127, 127, .6); 
 .sb-scene-dots { position: absolute !important; inset-inline-end: 18px; top: 50%; transform: translateY(-50%); display: grid; gap: 9px; z-index: 5; pointer-events: none; }
 .sb-scene-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--sc-pc, currentColor); opacity: .3; transition: opacity .25s, transform .25s; }
 .sb-scene-dots i.on { opacity: 1; transform: scale(1.35); }
-/* The skip button of a story: a pill in the middle of the bottom, on the floating buttons' line, clear of the cookie banner (--dock-mid). */
-.sb-scene-skip { position: absolute !important; z-index: 6 !important; inset-inline: 0; margin-inline: auto; width: max-content; bottom: calc(100lvh - 100dvh + 20px + var(--dock-mid, 0px)); translate: 0 12px; display: inline-flex; align-items: center; gap: 9px; height: 44px; padding: 0 20px; border: 0; border-radius: 99px; font: inherit; font-size: 14px; font-weight: 500; line-height: 1; white-space: nowrap; color: #fff; background: rgba(10, 10, 16, .42); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .32); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); cursor: pointer; opacity: 0; visibility: hidden; transition: opacity .45s ease, translate .45s ease, bottom .3s ease, background .25s, visibility 0s .45s; }
-.sb-scene-skip.is-on { opacity: 1; visibility: visible; translate: 0 0; transition: opacity .45s ease, translate .45s ease, bottom .3s ease, background .25s, visibility 0s; }
-.sb-scene-skip:hover { background: rgba(10, 10, 16, .64); }
-.sb-scene-skip:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
-.sb-scene-skip svg { flex: none; }
+/* The skip button of a story: a thin upright tab on the end edge of the screen, clear of the floating buttons and the cookie banner. */
+/* A thin tab on the side edge, out of the way of the film and its words (owner, 2026-12-30: "too bold and too central" as a pill in the middle). */
+.sb-scene-skip { position: absolute !important; z-index: 6 !important; inset-inline-end: 0; bottom: calc(100lvh - 100dvh + 30svh); display: inline-flex; align-items: center; gap: 8px; width: 28px; padding: 14px 0; justify-content: center; writing-mode: vertical-rl; border: 0; border-radius: 9px 0 0 9px; font: inherit; font-size: 12px; font-weight: 400; letter-spacing: .02em; line-height: 1; white-space: nowrap; color: rgba(255, 255, 255, .92); background: rgba(10, 10, 16, .3); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); cursor: pointer; opacity: 0; visibility: hidden; transition: opacity .5s ease, background .25s, visibility 0s .5s; }
+.sb-scene-skip::before { content: ''; position: absolute; inset: -8px 0; inset-inline-start: -18px; }
+.sb-scene-skip.is-on { opacity: 1; visibility: visible; transition: opacity .5s ease, background .25s, visibility 0s; }
+.sb-scene-skip:hover { background: rgba(10, 10, 16, .55); }
+.sb-scene-skip:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+.sb-scene-skip > span { rotate: 180deg; }
+.sb-scene-skip svg { flex: none; width: 10px; height: 10px; opacity: .8; }
 .sb-scene.sc-off .sb-scene-skip { display: none; }
 .sb-scene.sc-off .sb-scene-line, .sb-scene.sc-off .sb-scene-dots,
 .sb-scene.sc-fits .sb-scene-line { display: none; }

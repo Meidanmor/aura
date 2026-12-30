@@ -26,7 +26,7 @@ import { join } from 'node:path'
 import { createHmac } from 'node:crypto'
 import { slimConfig } from '../src/utils/slim-config.js'
 import { BACKEND_USER_AGENT } from './uploads.js'
-import { sharedState } from './shared-state.js'
+import { earlierState, sharedState } from './shared-state.js'
 import { allLangs } from '../src/i18n/lang.js'
 // The backend and its secret, read when needed (one store per deployment; per request in the demos build).
 import { PER_REQUEST, backendUrl, proxySecret, tenantKey, fallbackName } from './backend.js'
@@ -690,7 +690,7 @@ export function siteContentMiddleware({ publicDir }) {
     // The header, footer and branding configs pages link instead of carrying (shared-state.js).
     const shared = req.path.match(/^\/__site\/s\/([a-f0-9]{20,40})\/([a-z]{2,3}(?:-[A-Za-z]{2,4})?)\.js$/)
     if (shared) {
-      const state = s && shared[1] === s.version && allLangs().includes(shared[2]) ? sharedState(s, shared[2]) : null
+      const state = s && allLangs().includes(shared[2]) ? (shared[1] === s.version ? sharedState(s, shared[2]) : earlierState(shared[1], shared[2])) : null
       if (!state) {
         // Another version (this server instance hasn't caught up, or a very old page): never kept,
         // the browser asks for the configs itself (src/boot/shared-state.js).

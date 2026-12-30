@@ -102,24 +102,46 @@ function carryListeners() {
 }
 const carryScene = () => { for (const s of scenes) if (s.near && !s.off && s.conf.carry) { const top = s.el.getBoundingClientRect().top - s.header; if (top <= 2 && top > -s.run - 2) return s } return null }
 function stopGlide() { if (gliding) { cancelAnimationFrame(gliding.raf); gliding = null } }
-/** A story's skip button: past the whole story, the next section right under the header. At once: the film would race by. */
+/** A story's skip button: the page glides on to what comes after the story. The film doesn't race by: the picture on screen
+    stands still and slides away, as if the story ended right here (owner, 2026-12-30). Any touch, wheel or key stops the glide. */
 export function skipScene(e) {
   const box = e.currentTarget.closest('.sb-scene')
+  const s = [...scenes].find((x) => x.el === box)
   if (!box) return
   stopGlide()
-  window.scrollTo({ top: window.scrollY + box.getBoundingClientRect().bottom - (document.querySelector('header.header-over')?.firstElementChild?.offsetHeight || 0), behavior: 'instant' })
-  // A header that opens a second row once the story is over covers more: the last bit follows it, once it stands still.
-  const y = window.scrollY
-  let was = -1
-  let left = 15
-  const settle = () => {
-    if (Math.abs(window.scrollY - y) > 3) return
-    const low = document.querySelector('header.header-over')?.firstElementChild?.getBoundingClientRect().bottom || 0
-    if ((low !== was || left > 11) && left--) { was = low; setTimeout(settle, 120); return }
-    const d = box.getBoundingClientRect().bottom - low
-    if (Math.abs(d) > 3 && Math.abs(d) < 200) window.scrollBy({ top: d, behavior: 'smooth' })
+  const top = () => window.scrollY + box.getBoundingClientRect().top
+  if (s) {
+    s.held = true
+    s.skip?.classList.remove('is-on')
+    s.chapters?.classList.remove('is-on')
+    window.scrollTo({ top: Math.ceil(top() - s.header + s.run), behavior: 'instant' })
   }
-  settle()
+  const from = window.scrollY
+  // Under the whole header, with a row that only opens after the story (AppHeader.vue measures it).
+  const under = document.querySelector('header.header-over') ? parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--qwoo-header-stuck')) || 0 : 0
+  const to = top() + box.offsetHeight - under
+  const g = { raf: 0, way: 1, at: performance.now() }
+  gliding = g
+  const stops = ['wheel', 'touchstart', 'keydown']
+  const end = () => {
+    if (gliding === g) stopGlide()
+    for (const n of stops) window.removeEventListener(n, end)
+    // The story catches up with the scroll once it's out of sight, or when the shopper takes over.
+    if (s) { s.held = false; s.p = -1 }
+    schedule()
+  }
+  for (const n of stops) window.addEventListener(n, end, { passive: true })
+  const time = 1250
+  const start = performance.now()
+  const step = (now) => {
+    if (gliding !== g) return
+    const k = clamp((now - start) / time)
+    const y = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(2 - 2 * k, 3) / 2
+    window.scrollTo({ top: from + (to - from) * y, behavior: 'instant' })
+    if (k < 1) g.raf = requestAnimationFrame(step)
+    else end()
+  }
+  g.raf = requestAnimationFrame(step)
 }
 function glideTo(s, p) {
   stopGlide()
@@ -422,7 +444,7 @@ class Scene {
   }
 
   update() {
-    if (this.off || !this.inner) return
+    if (this.off || !this.inner || this.held) return
     const p = this.glide(this.progress())
     if (Math.abs(p - this.p) < 0.0005) return
     this.p = p
@@ -757,6 +779,8 @@ function drawItem(it, p, sign) {
     case 'shrink': t.s *= 1 - 0.1 * q; break
     case 'zoom_out': t.s *= 2.2 + (1 - 2.2) * q; break
     case 'turn': t.r += 12 * q; break
+    // Draws itself from the start side as the page scrolls; a first piece is there before the story begins.
+    case 'draw': t.clip = `inset(0 ${sign > 0 ? `${(78 * (1 - q)).toFixed(1)}% 0 0` : `0 0 ${(78 * (1 - q)).toFixed(1)}%`})`; break
     case 'custom':
       t.x += o.mx * q * sign; t.y += o.my * q
       t.s *= (o.s0 + (o.s1 - o.s0) * q) / 100

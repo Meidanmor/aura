@@ -1,6 +1,7 @@
 <template>
+  <Model3dStage v-if="byHand && src" :key="src" :d="d" :src="src" :poster="poster" :alt="String(d.alt || '').trim() || p?.product?.name || t('3D model')" />
   <div
-      v-if="src || editor"
+      v-else-if="src || editor"
       ref="rootEl"
       class="m3d"
       :class="[`m3d--${mode}`, `m3d-look-${lookClass}`, mode === 'travel' ? `m3d-ly-${layer}` : null, editor ? 'm3d--edit' : null, { 'm3d--ready': shown, 'm3d--closeups': closeups, 'm3d--picking': picking, 'm3d--open': openPoint >= 0 }]"
@@ -48,7 +49,7 @@
 </template>
 
 <script setup>
-import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { t } from 'src/i18n/index.js'
 import { setResponsiveVar, toCssLength } from 'src/composables/useSectionStyle.js'
 import { resolveGlobalColor } from 'src/utils/resolve-global-color.js'
@@ -77,6 +78,9 @@ import {
 const props = defineProps({ data: { type: Object, required: true }, blockId: { type: String, default: '' }, page: { type: String, default: '' } })
 const p = inject('productPage', null)
 const d = computed(() => props.data.data || {})
+// "Turned by hand, with labels" is its own small part (Model3dStage.vue).
+const Model3dStage = defineAsyncComponent(() => import('components/blocks/Model3dStage.vue'))
+const byHand = computed(() => d.value.mode === 'hand')
 
 const productModel = computed(() => {
   const m = p?.product?.extensions?.qwoo?.model_3d || p?.product?.model_3d

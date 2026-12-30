@@ -64,11 +64,19 @@ export function sharedState(site, lang) {
         state = { json, script }
     }
 
-    // Only the live version's entries are worth keeping (each store's own, in the demos build).
-    for (const k of cache.keys()) if (k.startsWith(`${tk}|`) && !k.startsWith(`${tk}|${site.version}|`)) cache.delete(k)
+    // Kept: the live version's entries and the one before it (each store's own, in the demos build). See earlierState().
+    const before = [...new Set([...cache.keys()].filter((k) => k.startsWith(`${tk}|`)).map((k) => k.split('|')[1]))].filter((v) => v !== site.version)
+    for (const v of before.slice(0, -1)) for (const k of cache.keys()) if (k.startsWith(`${tk}|${v}|`)) cache.delete(k)
     cache.set(key, state)
     return state
 }
+
+/**
+ * The script of the version before the live one, while this instance still has it, or null: a page made a moment
+ * before a publish asks for its own version just after it. With the new configs instead, its header no longer
+ * fitted its own HTML (2026-12-30: the phone menu opened up over the header).
+ */
+export const earlierState = (version, lang) => cache.get(`${tenantKey()}|${version}|${lang}`) || null
 
 /** The shared script's address for a page. */
 export const sharedScriptPath = (site, lang) => `/__site/s/${site.version}/${encodeURIComponent(lang)}.js`
