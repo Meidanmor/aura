@@ -4,6 +4,7 @@ import cart from 'src/stores/cart.js'
 import wishlist from 'src/stores/wishlist.js'
 import productsStore from 'src/stores/products'
 import { zeroPriceButton } from 'src/utils/zero-price.js'
+import { needsOwnPage } from 'src/utils/own-page.js'
 import { t } from 'src/i18n/index.js'
 
 /**
@@ -21,7 +22,7 @@ export async function wishlistProducts() {
 
 /** Whether a product goes in the cart as it is (no options to choose, for sale). */
 export function addsDirectly(product) {
-  if (!product) return false
+  if (!product || needsOwnPage(product)) return false
   if (['variable', 'grouped', 'external'].includes(product.type) || product.has_options === true) return false
   if (product.is_purchasable === false || product.is_in_stock === false) return false
   return !zeroPriceButton(product)

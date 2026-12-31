@@ -24,6 +24,7 @@
 
 <script setup>
 import { zeroPriceButton } from 'src/utils/zero-price.js'
+import { needsOwnPage } from 'src/utils/own-page.js'
 import { useAriaLabel } from 'src/utils/aria-label.js'
 import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -85,7 +86,7 @@ async function addProduct() {
   try {
     if (useCurrent.value) return await addCurrent()
     const product = await fetchProductById(cartProductId.value).catch(() => null)
-    const hasOptions = ['variable', 'grouped', 'external'].includes(product?.type) || product?.has_options === true
+    const hasOptions = ['variable', 'grouped', 'external'].includes(product?.type) || product?.has_options === true || needsOwnPage(product)
     // No price or 0, not for sale (the store's setting): the owner's link, else the product's page.
     const zero = zeroPriceButton(product)
     if (zero && !zero.hide) {

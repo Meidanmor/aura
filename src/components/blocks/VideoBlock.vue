@@ -1,7 +1,7 @@
 <template>
   <!-- Plays with the scroll (2026-12-14): a tall box, the video held under the header while it scrolls by;
        the scroll sets the video's time, scrolling up plays it back. -->
-  <div v-if="scrub" ref="rootEl" class="video-block video-block--scrub" :class="[fillClasses, { 'vb-alpha': alpha, 'vb-lined': line }]" :style="cssVars">
+  <div v-if="scrub" ref="rootEl" class="video-block video-block--scrub" :class="[fillClasses, { 'vb-alpha': alpha, 'vb-lined': line, 'vb-still': calm && !captions.length }]" :style="cssVars">
     <div class="vb-stage">
       <div class="video-block__frame">
         <video
@@ -19,7 +19,7 @@
              drawn here. The cover image stands in until the first one (and where the browser can't draw). -->
         <template v-if="alpha">
           <img v-if="posterSrc && !drawn" :src="posterSrc" alt="" class="vb-alpha__pic" decoding="async" />
-          <canvas :key="fileSrc" ref="canvasEl" class="vb-alpha__pic" aria-hidden="true" />
+          <canvas v-show="!(calm && posterSrc)" :key="fileSrc" ref="canvasEl" class="vb-alpha__pic" aria-hidden="true" />
         </template>
       </div>
       <div v-if="captions.length || line" class="vb-caps" :class="`vb-look-${capLook}`">
@@ -65,11 +65,12 @@
       <!-- Uploaded file or direct file URL -->
       <video
           v-else
+          ref="plainEl"
           class="video-block__media"
           :src="fileSrc"
           :poster="posterSrc || undefined"
           :controls="d.controls !== false"
-          :autoplay="!!d.autoplay"
+          :autoplay="!!d.autoplay && !calm"
           :muted="!!d.autoplay"
           :loop="!!d.loop"
           playsinline
@@ -156,9 +157,15 @@ const bodyText = computed(() => textStyle(d.value, tsKeys('body')))
 const rootEl = ref(null)
 const videoEl = ref(null)
 const canvasEl = ref(null)
+const plainEl = ref(null)
 const lineEl = ref(null)
 const drawn = ref(false)
 let painter = null
+// Less motion (the device's setting, or Stop animations in the accessibility tool): the film stands on its cover, or its first picture.
+// Owner, 2026-12-31: the device's setting counts again (from 2026-12-15 the film moved with the scroll anyway).
+const calm = ref(false)
+let motion = null
+const calmNow = () => { calm.value = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches }
 const active = ref(0)
 let header = 0
 let want = -1 // the time the scroll asks for; set when the last seek finished (no pile of seeks)
@@ -203,7 +210,7 @@ function onSeeked() {
 }
 function paint() {
   const v = videoEl.value
-  if (!painter || !v) return
+  if (!painter || !v || (calm.value && posterSrc.value)) return
   if (painter.draw(v)) drawn.value = true
 }
 // The frame a seek lands on may reach the screen a moment after "seeked": drawn again when it does.
@@ -223,8 +230,7 @@ function update() {
   const prog = run > 0 ? Math.min(1, Math.max(0, (header - root.getBoundingClientRect().top) / run)) : 0
   const n = captions.value.length
   if (n) active.value = Math.min(n - 1, Math.floor(prog * n))
-  // Also for visitors who asked for less motion (owner, 2026-12-15): nothing moves by itself, their own scroll does it.
-  want = prog
+  want = calm.value ? 0 : prog
   if (lineEl.value) lineEl.value.style.width = `${(prog * 100).toFixed(2)}%`
   seek()
 }
@@ -269,11 +275,25 @@ function end() {
   primed = false
   seeking = false
 }
-onMounted(() => { measure(); start() })
+onMounted(() => {
+  calmNow()
+  motion = window.matchMedia?.('(prefers-reduced-motion: reduce)') || null
+  motion?.addEventListener?.('change', calmNow)
+  measure()
+  start()
+})
+// Stop animations pressed (or taken back) while the page is open.
+watch(calm, (on) => {
+  if (on && d.value.autoplay) playing.value = false
+  if (!scrub.value) { if (on && d.value.autoplay) plainEl.value?.pause?.(); return }
+  if (on && posterSrc.value) drawn.value = false
+  if (!on) loadBlob(scrubSrc.value)
+  nextTick(() => { measure(); cur = -1; update() })
+})
 // One watcher for all three: the canvas is drawn fresh each time (a used one can't start over).
 watch(line, (on) => { if (on) nextTick(update) })
 watch([scrub, alpha, fileSrc], ([on]) => { end(); if (on) nextTick(() => { measure(); start() }) })
-onBeforeUnmount(() => { end(); dropBlob() })
+onBeforeUnmount(() => { motion?.removeEventListener?.('change', calmNow); end(); dropBlob() })
 
 // The whole clip in memory once it's near: seeking inside a blob is instant (over the network each seek may wait
 // for bytes). Clips over 60 MB stay streamed.
@@ -288,7 +308,7 @@ function dropBlob() {
 async function loadBlob(src) {
   dropBlob()
   playSrc.value = src
-  if (!src || typeof window === 'undefined' || !window.fetch) return
+  if (!src || typeof window === 'undefined' || !window.fetch || calm.value) return
   try {
     const res = await fetch(src, { credentials: 'omit' })
     const size = Number(res.headers.get('content-length') || 0)
@@ -396,6 +416,7 @@ video.video-block__media { object-fit: contain; }
 
 /* Plays with the scroll */
 .video-block--scrub { display: block; height: calc((100svh - var(--qwoo-header-stuck, 0px)) * var(--vb-len, 3.5)); }
+.video-block--scrub.vb-still { height: calc(100svh - var(--qwoo-header-stuck, 0px)); }
 .vb-stage {
   position: sticky;
   top: var(--qwoo-header-stuck, 0px);

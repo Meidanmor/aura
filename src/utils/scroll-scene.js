@@ -11,6 +11,8 @@
  * No animation library: GSAP's licence forbids tools that let people build animations without code, and the
  * native CSS scroll timelines are too new (Firefox 159, iOS 26) and can't count numbers or move videos.
  *
+ * Less motion (the device's setting, or "Stop animations" in the accessibility tool): a story's stops become screens one under
+ * the other, each with the film's picture of that stop (story-still.js).
  * Off (the section is just a normal section, everything visible): visitors who asked for less motion, phones
  * when the owner chose "A normal section", and a sideways row on phones with "Simpler" (a swipe row, app.css).
  * The server's HTML and visitors without scripts get the CSS state, never a blank.
@@ -19,6 +21,7 @@
  * message (scene_preview) and the "Tilt toward the mouse" hover effect (installTilt).
  */
 import { isEditorMode, isEditorMessage } from './config-loader.js'
+import { filmOf, stillStory } from './story-still.js'
 
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v)
 const reduced = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -147,7 +150,10 @@ function swipeOn(s) {
   }
 }
 /** Is there something that way: another stop, or (down) the section after the story? */
-const canCarry = (s, way) => s.nextStop(way) != null || (way > 0 && s.progress() < 0.999)
+/** A short story (Length ÷ Steps under a third of a screen) ends at its last stop: from there the page scrolls on as usual, by the shopper's own
+    hand (owner, 2026-12-31: "after it's done, the user will be able to continue the scroll normally"). A longer one is carried on to the next section. */
+const freeEnd = (s) => s.run / s.steps() < window.innerHeight * 0.34
+const canCarry = (s, way) => s.nextStop(way) != null || (way > 0 && !freeEnd(s) && s.progress() < 0.999)
 /** To the next stop that way; from the last one on to the section after the story. Asked again on the way: one stop further once most of the way is done, or back. */
 function carryOn(s, way) {
   const g = gliding
@@ -158,7 +164,7 @@ function carryOn(s, way) {
     next = next == null ? s.nextStop(way) : next < 0 ? 0 : next > s.steps() - 1 ? null : next / s.steps()
   } else next = s.nextStop(way)
   if (next != null) glideTo(s, next)
-  else if (way > 0) glideOut(s)
+  else if (way > 0 && !freeEnd(s)) glideOut(s)
 }
 /** Where the section after a story starts, right under the header (with the row that only opens after the story: AppHeader.vue measures it). */
 function afterScene(el) {
@@ -169,8 +175,9 @@ function glideOut(s) { glideY(s, afterScene(s.el), null) }
 function stopGlide() { if (gliding) { cancelAnimationFrame(gliding.raf); gliding = null } }
 /** A story's skip button: the page glides on to what comes after the story. The film doesn't race by: the picture on screen
     stands still and slides away, as if the story ended right here (owner, 2026-12-30). Any touch, wheel or key stops the glide. */
-export function skipScene(e) {
-  const box = e.currentTarget.closest('.sb-scene')
+export function skipScene(e) { skipStory(e.currentTarget.closest('.sb-scene')) }
+/** The same for a link inside a story to a section further down (useAnchorSpy.js): `target` is that section, `under` what stays on screen above it. */
+export function skipStory(box, target = null, under = 0) {
   const s = [...scenes].find((x) => x.el === box)
   if (!box) return
   stopGlide()
@@ -182,7 +189,8 @@ export function skipScene(e) {
     window.scrollTo({ top: Math.ceil(top() - s.header + s.run), behavior: 'instant' })
   }
   const from = window.scrollY
-  const to = afterScene(box)
+  const after = afterScene(box)
+  const to = target ? Math.max(after, target.getBoundingClientRect().top + window.scrollY - under) : after
   const g = { raf: 0, way: 1, at: performance.now() }
   gliding = g
   const stops = ['wheel', 'touchstart', 'keydown']
@@ -278,8 +286,8 @@ function onKey(e) {
 }
 function onTouch(e) {
   touching = e.type === 'touchstart' || (e.type === 'touchmove') || e.touches?.length > 0
-  // A finger on the story doesn't stop the ride (its next swipe says where to); anywhere else it does.
-  if (e.type === 'touchstart') { if (!gliding?.s || !gliding.s.el.contains(e.target)) stopGlide(); clearTimeout(idle) }
+  // A finger on the story doesn't stop the ride (its next swipe says where to); anywhere else, or on the way out of it, it does.
+  if (e.type === 'touchstart') { if (!gliding?.s || !gliding.s.el.contains(e.target) || carryScene() !== gliding.s) stopGlide(); clearTimeout(idle) }
   if (!touching) { clearTimeout(idle); idle = setTimeout(settle, 90) }
 }
 
@@ -419,13 +427,31 @@ class Scene {
     const rtl = getComputedStyle(el).direction === 'rtl'
     const header = headerOffset(el)
     const stage = off || el.classList.contains('sc-off') ? 0 : this.pin.offsetHeight
+    // A story without motion: its stops one under the other. Built once; measured again only when something in it changed.
+    const still = off && !hidden && c.mode === 'story' && reduced() && !(phone && c.phone === 'off') && this.inner.classList.contains('sc-layers')
+    const layers = still ? [...this.inner.querySelectorAll(':scope > .sb-block:not([aria-hidden=true])')] : []
+    const film = still && c.video ? filmOf(this.pin) : { src: '', poster: '' }
+    const key = still ? JSON.stringify([film, this.steps(), !!c.carry, layers.map((n) => n.dataset.sc || '')]) : ''
+    if (still && this.still?.key === key) return
     this.reset()
     this.video = null
     this.off = off
     el.classList.toggle('sc-off', off)
+    el.classList.toggle('sc-still', still)
+    el.classList.toggle('sc-still-film', still && !!(film.src || film.poster))
     // From here the script draws every block; the CSS-only first state (later blocks hidden) stops.
     el.classList.toggle('sc-live', !off)
-    if (off) { el.style.removeProperty('--sc-run'); return }
+    if (off) {
+      el.style.removeProperty('--sc-run')
+      if (this.watched) { this.ro?.unobserve(this.watched); this.watched = null }
+      if (still) {
+        const n = this.steps()
+        this.still = stillStory(this.inner, [...this.inner.querySelectorAll(':scope > .sb-block')].map((box) => ({ el: box, ...(box.dataset.sc ? parseItem(box.dataset.sc) : { f: 0, t: 1 }) })), Array.from({ length: n }, (x, i) => (c.carry ? i : i + 0.5) / n), film)
+        this.still.key = key
+        if (this.near) this.still.draw()
+      }
+      return
+    }
     this.rtl = rtl
     this.header = header
     this.stage = stage || this.pin.offsetHeight || window.innerHeight
@@ -463,7 +489,9 @@ class Scene {
       this.skipTo = Math.min(0.92, Math.max(0, ...all.filter((it) => it.o.t >= 1 && it.o.f > 0.5).map((it) => it.o.f)) || 0.92)
       this.watch(this.pin)
     }
-    el.style.setProperty('--sc-run', `${this.run}px`)
+    // A short story that carries on by itself lets go of the screen right at its last stop (freeEnd): no stretch where nothing moves.
+    const held = c.carry && c.mode === 'story' && freeEnd(this) ? Math.round(this.run * (this.steps() - 1) / this.steps()) : this.run
+    el.style.setProperty('--sc-run', `${held}px`)
     if (c.video) this.takeVideo()
     this.bg = c.bgm && c.bgm !== 'none' ? c.bgm : ''
     this.p = -1
@@ -492,7 +520,12 @@ class Scene {
     else setTimeout(next, 120)
   }
 
+  /** Near the screen (the page's one observer says so). */
+  onNear(on) { if (on) this.still?.draw() }
+
   reset() {
+    this.still?.destroy()
+    this.still = null
     if (this.inner) this.inner.style.transform = ''
     for (const it of this.items || []) {
       it.el.style.opacity = ''; it.el.style.transform = ''; it.el.style.filter = ''; it.el.style.clipPath = ''

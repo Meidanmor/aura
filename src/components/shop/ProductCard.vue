@@ -65,8 +65,8 @@
               </div>
               <div v-if="product.status && product.status === 'draft'"><b>{{ t('This is a draft product. It\'s shown for admins only!') }}</b></div>
               <template v-else-if="zero"><q-btn v-if="!zero.hide" class="btn-big loop-add-to-cart-btn" style="line-height: 1" :label="zero.label" :disable="!!zero.disabled" color="secondary" @click="followZero" /></template>
-              <q-btn class="btn-big loop-add-to-cart-btn" :aria-label="t('Add to cart')" style="line-height: 1" v-else-if="product.is_in_stock && product.type !== 'variable'" :label="t('Add to Cart')" color="secondary" @click.prevent="addToCart(product)" />
-              <q-btn class="btn-big loop-add-to-cart-btn" :aria-label="t('Choose options')" style="line-height: 1" v-else-if="product.is_in_stock && product.type === 'variable'" :label="t('Choose options')" color="secondary" @click="chooseOptions" />
+              <q-btn class="btn-big loop-add-to-cart-btn" :aria-label="t('Add to cart')" style="line-height: 1" v-else-if="product.is_in_stock && product.type !== 'variable' && !needsOwnPage(product)" :label="t('Add to Cart')" color="secondary" @click.prevent="addToCart(product)" />
+              <q-btn class="btn-big loop-add-to-cart-btn" :aria-label="t('Choose options')" style="line-height: 1" v-else-if="product.is_in_stock" :label="t('Choose options')" color="secondary" @click="chooseOptions" />
               <div v-else>{{ t('Out of stock') }}</div>
               </div>
           </q-card>
@@ -79,6 +79,7 @@ import { keepHyphen } from 'src/utils/keep-hyphen.js'
 import { matFavorite, matFavoriteBorder } from '@quasar/extras/material-icons'
 import cart from 'src/stores/cart.js'
 import { zeroPriceButton } from 'src/utils/zero-price.js'
+import { needsOwnPage } from 'src/utils/own-page.js'
 import { isSampleProduct } from 'src/utils/sample-product.js'
 import { dealBadge } from 'src/utils/deals.js'
 import { canQuickChoose, openQuickOptions } from 'src/composables/useQuickOptions.js'

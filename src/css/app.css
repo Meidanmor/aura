@@ -1601,10 +1601,9 @@ html.qa-editor .sb-aud-customers { outline: 1px dashed rgba(127, 127, 127, .6); 
 }
 /* Less motion (or the story is off): each stop is a screen of its own, one under the other, over the film's first picture. */
 .sb-scene--story.sc-off .sc-layers > .sc-t--none { min-height: 100svh; position: relative; display: grid; }
+/* Before the script lays the stops out: the opening alone, as for everyone. */
 @media (prefers-reduced-motion: reduce) {
-    .sb-scene--story .sc-layers > .sc-t--none { min-height: 100svh; position: relative; display: grid; }
-    .sb-scene--story .sc-layers > .sc-t--none ~ .sc-t--none { background-image: linear-gradient(rgba(11, 11, 16, .6), rgba(11, 11, 16, .6)); }
-    .sb-scene--story:has(.sc-layers > .sc-t--none) > .sb-scene-pin { background-size: auto 100svh !important; background-repeat: repeat-y !important; background-position: center top !important; }
+    .sb-scene--story:not(.sc-live, .sc-off) .sc-layers > :is(.sc-later, .sc-t:not(.sc-t0)) { visibility: hidden; }
 }
 @keyframes sc-first { from { opacity: .01; translate: 0 30px; } to { opacity: 1; translate: none; } }
 @keyframes sc-late { to { opacity: 1; visibility: visible; transform: none; filter: none; clip-path: none; } }
@@ -1665,6 +1664,17 @@ html.qa-editor .sb-aud-customers { outline: 1px dashed rgba(127, 127, 127, .6); 
 
 .sb-scene--story.sc-off .sc-layers { display: flex !important; flex-direction: column; }
 .sb-scene--story.sc-off .sc-layers > .sb-block { grid-area: auto; }
+/* A story without motion (story-still.js): every stop is a screen, with the film's own picture of it. */
+.sb-scene--story.sc-still > .sb-scene-pin { overflow: clip; }
+.sb-scene--story.sc-still-film > .sb-scene-pin { background-image: none; padding-block: 0 !important; }
+.sb-scene--story.sc-still-film > .sb-scene-pin > .sb-bg-video { display: none; }
+.sb-scene--story.sc-still .sc-layers { display: grid !important; grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: minmax(calc(100svh - var(--qwoo-header-stuck, 0px)), auto); gap: 0 !important; height: auto; min-height: 0; margin-bottom: 0 !important; }
+.sb-scene--story.sc-still .sc-layers > .sb-block { grid-column: 1; position: relative; z-index: 1; min-height: 0; }
+.sc-still-pic { position: relative; grid-column: 1; z-index: 0; justify-self: center; width: 100vw; background: #14161a center / cover no-repeat; overflow: hidden; }
+.sc-still-pic > canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: var(--sb-bg-pos, center center); display: block; }
+.sb-has-overlay > .sb-inner > .sc-still-pic::after { content: ''; position: absolute; inset: 0; background: var(--sb-overlay, #000); opacity: var(--sb-overlay-o, .5); }
+@media (max-width: 1023px) { .sc-still-pic > canvas { object-position: var(--sb-bg-pos-t, var(--sb-bg-pos, center center)); } }
+@media (max-width: 767px) { .sc-still-pic > canvas { object-position: var(--sb-bg-pos-m, var(--sb-bg-pos-t, var(--sb-bg-pos, center center))); } }
 @media (max-width: 767px) {
     .sb-scene--story.sc-ph-off .sc-layers { display: flex !important; flex-direction: column; }
     .sb-scene--story.sc-ph-off .sc-later { opacity: 1 !important; }

@@ -167,9 +167,12 @@ const scene = computed(() => {
   // "The same" by default (2026-11-22): a scene moves on phones too unless the owner chose otherwise.
   const phone = ['same', 'simple', 'off'].includes(s.scene_phone) ? s.scene_phone : 'same'
   const length = Math.min(24, Math.max(1, num(s.scene_length, 3)))
+  // A short story that carries on by itself ends at its last stop (scroll-scene.js freeEnd): the same height before it is measured.
+  const n = sceneSteps.value
+  const held = s.scene_carry && length / n < 0.34 ? +(length * (n - 1) / n).toFixed(4) : length
   const vars = {
     // A first height before the script measures (the server's HTML): a story's screens, a row's guess.
-    '--sc-run': mode === 'story' ? `calc(var(--sc-stage) * ${length})` : 'calc(var(--sc-stage) * 1.5)',
+    '--sc-run': mode === 'story' ? `calc(var(--sc-stage) * ${held})` : 'calc(var(--sc-stage) * 1.5)',
   }
   const cw = s.scene_card_width
   const width = (v) => (typeof v === 'string' && /^\d+(\.\d+)?(px|%|vw|em|rem)$/.test(v.trim()) ? v.trim() : '')

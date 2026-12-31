@@ -281,7 +281,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, ref } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useQuasar } from 'quasar'
 import { matArrowDropDown, matClose } from '@quasar/extras/material-icons'
 import { useFieldIds } from 'src/utils/field-id.js'
@@ -378,6 +378,9 @@ async function onPhoto(e) {
 async function addFromSheet() {
   designOpen.value = false
   if (ready.value) return add()
+  await showMissing()
+}
+async function showMissing() {
   tried.value = true
   await nextTick()
   setTimeout(() => {
@@ -387,17 +390,34 @@ async function addFromSheet() {
   }, 320)
 }
 
-async function add() {
+async function add({ checkout = false } = {}) {
   tried.value = true
-  if (!ready.value) return
+  if (!ready.value) return false
   adding.value = true
   try {
-    await cart.addGiftCard(props.product, giftDetails(s, g.value), $q)
+    await cart.addGiftCard(props.product, giftDetails(s, g.value), $q, checkout !== true)
     tried.value = false
+    return true
   } finally {
     adding.value = false
   }
 }
+
+// Floating Add To Cart and a Button for "this page's product" add the card through this form too:
+// with something missing they go to the first field that needs filling in.
+const page = inject('productPage', null)
+let leave = null
+onMounted(() => {
+  leave = page?.useGiftForm?.({
+    visible: () => !!root.value?.offsetParent,
+    add: async (options) => {
+      if (ready.value) return add(options)
+      await showMissing()
+      return false
+    },
+  })
+})
+onBeforeUnmount(() => leave?.())
 </script>
 
 <style scoped>

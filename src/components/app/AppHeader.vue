@@ -213,7 +213,9 @@ watch(() => [props.stickyHeader, stickyTop.value], () => nextTick(measureStuck))
 
 // The page's first section on this screen (one hidden here doesn't count).
 let opening = null
+let openingAt = 0
 function findOpening() {
+  openingAt = performance.now()
   opening = [...document.querySelectorAll('.q-page-container :is(.sb-scene, .sb-section):not(.sb-scene *)')].find((el) => el.offsetHeight > 0) || null
 }
 // What the header is over: the topmost thing there that's as wide as the screen (cards and small pictures don't count).
@@ -294,7 +296,8 @@ function leaveStory() {
 const onScroll = () => {
   followTone()
   if (overHero.value) {
-    if (!opening?.isConnected || !opening.offsetHeight) findOpening()
+    // Looked up again now and then: while a page is drawn anew (the Store builder's preview) the second section is the first for a moment.
+    if (!opening?.isConnected || !opening.offsetHeight || performance.now() - openingAt > 500) findOpening()
     // (.sc-off: a shopper who turned animations off sees a normal section.)
     const pin = opening?.matches('.sb-scene--story:not(.sc-off)') && opening.querySelector(':scope > .sb-scene-pin')
     if (pin) { followStory(pin); return }

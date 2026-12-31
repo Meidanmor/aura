@@ -83,6 +83,21 @@ function start(router) {
   }
   addEventListener('scroll', onScroll, { passive: true })
 
+  // A link inside a scroll story to a section after it (2026-12-31, the coffee film's "to the shop" button): the picture stands
+  // still and the page slides on. The browser's own smooth scroll would race the whole film by. Before the router sees the click.
+  document.addEventListener('click', (e) => {
+    const a = e.target?.closest?.('.sb-scene--story:not(.sc-off) a[href*="#"]')
+    if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || a.target === '_blank') return
+    const url = new URL(a.href, location.href)
+    if (url.origin !== location.origin || url.pathname !== location.pathname) return
+    const target = anchorTarget(url.hash)
+    const story = a.closest('.sb-scene--story')
+    if (!target || !(story.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_FOLLOWING) || target.closest('.sb-scene--story') === story) return
+    e.preventDefault()
+    e.stopPropagation()
+    import('src/utils/scroll-scene.js').then((m) => m.skipStory(story, target, headerOffset()))
+  }, true)
+
   // Clicking the link of the section the address already points to: the router sees no change, so scroll here.
   document.addEventListener('click', (e) => {
     const a = e.target?.closest?.('a[href*="#"]')

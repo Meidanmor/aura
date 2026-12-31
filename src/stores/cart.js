@@ -1326,7 +1326,7 @@ async function add(productId, quantity = 1, _variationId = null, variation = {},
  * A gift card (src/utils/gift-card.js): its own line, quantity 1, priced at
  * the chosen amount; the store checks the details when it's synced.
  */
-async function addGiftCard(product, gift, $q = null) {
+async function addGiftCard(product, gift, $q = null, openDrawer = true) {
   markCartChanged()
   const item = buildLocalItemFromProduct(product, [], 1, null)
   const mu = product?.prices?.currency_minor_unit ?? 2
@@ -1336,7 +1336,7 @@ async function addGiftCard(product, gift, $q = null) {
   item.gift = { ...gift }
   item.key = generateLocalKeyForSig(itemSignature(item))
   state.local_cart.items.push(item)
-  _finishAdd($q, true)
+  _finishAdd($q, openDrawer)
   trackAdd(itemSignature(item), 1)
 }
 

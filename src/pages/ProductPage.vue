@@ -39,6 +39,7 @@ import ErrorNotFound from "pages/ErrorNotFound.vue";
 import {loadPageConfig, subscribeToLiveConfig} from "src/utils/config-loader.js";
 import { useI18n } from 'src/i18n/index.js'
 import { sameSlug } from 'src/utils/slug.js'
+import { needsOwnPage } from 'src/utils/own-page.js'
 import { useProductOptions } from 'src/composables/useProductOptions.js'
 
 const { t } = useI18n()
@@ -248,6 +249,13 @@ function handleAddToCart(e, { checkout = false } = {}) {
 // product with the options chosen on the page. False while options are missing
 // (the page then scrolls to them).
 async function addCurrentToCart({ checkout = false } = {}) {
+  // A gift card goes in through its own form (amount, who it's for), a service through its times: never as it is.
+  if (needsOwnPage(product.value)) {
+    const form = giftForms.find((f) => f.visible()) || giftForms[0]
+    if (form) return form.add({ checkout })
+    showChoices()
+    return false
+  }
   if (isVariable.value && !selectedVariation.value) {
     variationError.value = t('Please choose an option.')
     showChoices()
@@ -260,6 +268,12 @@ async function addCurrentToCart({ checkout = false } = {}) {
   }
   await handleAddToCart(null, { checkout })
   return true
+}
+// The gift card forms on the page (GiftCardForm.vue): the template can show another one per screen size.
+const giftForms = []
+function useGiftForm(form) {
+  giftForms.push(form)
+  return () => { giftForms.splice(giftForms.indexOf(form), 1) }
 }
 function showChoices() {
   const el = [...document.querySelectorAll('.product-buy')].find((x) => x.offsetParent !== null)
@@ -492,7 +506,7 @@ provide('productPage', reactive({
   variationLoading, selectedVariation, selectedVariations, availableAttributes, openingAttributes, getOptionsWithDisabled,
   choicePrice, choicePricesDiffer, choiceSamePrice, loadExtras,
   onVariationChange, variationError, isVariable, quantity, decreaseQty, increaseQty,
-  shouldDisableCartButtons, addToCartHandler, addCurrentToCart, showChoices, addToWishlist,
+  shouldDisableCartButtons, addToCartHandler, addCurrentToCart, showChoices, useGiftForm, addToWishlist,
   openLightbox,
   // Kept raw: its refs stay refs (ProductFieldsForm reads them as such).
   fields: markRaw(fields),

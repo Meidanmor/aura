@@ -8,9 +8,9 @@
       :class="{ 'sb-bg-video--scrub': scrubNow }"
       :src="fileSrc"
       :poster="filePoster || undefined"
-      :autoplay="!scrubNow"
+      :autoplay="!scrubNow && !still"
       muted
-      :loop="!scrubNow"
+      :loop="!scrubNow && !still"
       playsinline
       disablepictureinpicture
       :preload="scrubNow ? 'auto' : 'metadata'"
@@ -28,7 +28,17 @@
         loading="lazy"
     />
   </div>
-  <span ref="anchor" class="sb-bg-video-anchor" hidden />
+  <!-- The film's address stays here for a story without motion (story-still.js): it shows the film's own pictures. -->
+  <span
+      ref="anchor"
+      class="sb-bg-video-anchor"
+      hidden
+      :data-film="isFilm ? video.src : undefined"
+      :data-film-up="(isFilm && video.phone) || undefined"
+      :data-film-wide="isFilm && !video.mobile ? '1' : undefined"
+      :data-poster="(isFilm && video.poster) || undefined"
+      :data-poster-up="(isFilm && video.phonePoster) || undefined"
+  />
 </template>
 
 <script setup>
@@ -60,6 +70,8 @@ const props = defineProps({
 
 const UPRIGHT = '(max-width: 1023px) and (orientation: portrait)'
 const play = ref(false)
+const still = ref(false) // less motion, and no cover picture: the video's first picture, standing
+const isFilm = computed(() => props.video?.kind === 'file' && !!props.scrub)
 const mobileNow = ref(false)
 const upright = ref(false) // a phone or an upright tablet: the film made for them
 const videoEl = ref(null)
@@ -82,7 +94,7 @@ const filePoster = computed(() => (upright.value && props.video?.phone ? props.v
 
 const scrubNow = computed(() => props.video?.kind === 'file' && (props.scrub === 'all' || (props.scrub === 'wide' && !mobileNow.value)))
 
-const filmNow = computed(() => scrubNow.value && !noFilm.value && canDrawFilm())
+const filmNow = computed(() => scrubNow.value && !still.value && !noFilm.value && canDrawFilm())
 
 /**
  * The page first, then its film (2026-12-30): a video of some megabytes used to load together with the page's own
@@ -123,9 +135,9 @@ function decide() {
   mobileNow.value = mobile
   upright.value = window.matchMedia(UPRIGHT).matches
   const allowed = !!props.video?.src && (props.video.mobile || !mobile)
-  // A scrubbed video with no poster, for visitors who asked for less motion: draw it still (its first frame).
-  const still = reducedMotion && scrubNow.value && !props.video?.poster
-  play.value = near.value && allowed && (!reducedMotion || still)
+  // Less motion: the cover picture; without one, the video stands still on its first picture (any video file since 2026-12-31).
+  still.value = reducedMotion && !props.video?.poster && props.video?.kind === 'file'
+  play.value = near.value && allowed && (!reducedMotion || still.value)
 }
 
 // An iframe can't use object-fit: size the 16:9 player so it covers the
@@ -169,6 +181,7 @@ async function start() {
     el.dispatchEvent(new CustomEvent('sb-video', { bubbles: true }))
     return
   }
+  if (still.value) { el.pause?.(); return }
   el.play?.().catch(() => { /* blocked (e.g. low-power mode): the poster stays */ })
 }
 
@@ -185,7 +198,7 @@ function begin() {
       const on = entries.some((e) => e.isIntersecting)
       if (on && !near.value) { near.value = true; decide() }
       const el = videoEl.value
-      if (el && near.value && !scrubNow.value) { if (on) el.play?.().catch(() => {}); else el.pause?.() }
+      if (el && near.value && !scrubNow.value && !still.value) { if (on) el.play?.().catch(() => {}); else el.pause?.() }
     }, { rootMargin: '300px 0px' })
     seen.observe(box)
   } else {
@@ -203,5 +216,5 @@ onUnmounted(() => {
 
 watch(fileSrc, () => { noFilm.value = false })
 watch(() => [props.video?.src, props.video?.mobile, props.scrub], decide)
-watch([play, fileSrc, () => props.video?.kind, scrubNow, noFilm], ([on]) => { if (on) start(); else endFilm() })
+watch([play, still, fileSrc, () => props.video?.kind, scrubNow, noFilm], ([on]) => { if (on) start(); else endFilm() })
 </script>

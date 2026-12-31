@@ -20,6 +20,9 @@ module.exports = {
     // own CSS included). The page sets <html dir> from the store's language.
     require('postcss-rtlcss')({}),
 
+    // "Stop animations" in the accessibility tool = the device's "reduce motion", in every style rule.
+    require('./postcss-still.cjs')(),
+
     // Now we call the extracted function
     purgeCSSPlugin({
       content: [

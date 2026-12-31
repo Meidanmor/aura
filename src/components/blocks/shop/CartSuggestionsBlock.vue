@@ -62,6 +62,7 @@ import { notInCart, useCartSuggestions } from 'src/utils/cart-suggestions.js'
 import { useRecentlyViewed } from 'src/utils/recently-viewed.js'
 import { useSampleFallback } from 'src/utils/sample-items.js'
 import { zeroPriceButton } from 'src/utils/zero-price.js'
+import { needsOwnPage } from 'src/utils/own-page.js'
 import { canQuickChoose, openQuickOptions } from 'src/composables/useQuickOptions.js'
 import { productPriceHtml } from 'src/utils/product-price.js'
 import { sanitizeSectionText } from 'src/utils/sanitizeSectionText.js'
@@ -135,7 +136,7 @@ const adding = ref(0)
 async function add(p) {
   if (adding.value || p.sample) return
   if (!zeroPriceButton(p) && canQuickChoose(p)) return openQuickOptions(p)
-  const hasOptions = ['variable', 'grouped', 'external'].includes(p.type) || p.has_options === true
+  const hasOptions = ['variable', 'grouped', 'external'].includes(p.type) || p.has_options === true || needsOwnPage(p)
   if (hasOptions || zeroPriceButton(p)) return router.push(pathOf(p))
   adding.value = p.id
   try {

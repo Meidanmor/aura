@@ -42,6 +42,7 @@ import { asResponsive, toCssLength } from 'src/composables/useSectionStyle.js'
 import { gradientOf } from 'src/utils/gradient.js'
 import { zeroPriceButton } from 'src/utils/zero-price.js'
 import { dockRefresh } from 'src/utils/floating-dock.js'
+import { chosenAmount, giftMoney, giftSettings, giftState } from 'src/utils/gift-card.js'
 import { isEditorMode } from 'src/utils/config-loader.js'
 import { useI18n } from 'src/i18n/index.js'
 
@@ -71,7 +72,10 @@ const needsChoice = computed(() => p?.isVariable && !p.selectedVariation)
 const label = computed(() => (needsChoice.value
     ? d.value.choose_label || t('Choose options')
     : d.value.button_label || t('Add to Cart')))
-const price = computed(() => (p?.selectedVariation && !p.variationLoading ? p.safeVariationPrice : p?.safePrice) || '')
+// A gift card: the amount chosen in its form (addCurrentToCart adds it through that form).
+const gift = computed(() => giftSettings(p?.product))
+const giftAmount = computed(() => (gift.value ? chosenAmount(giftState(p.product), gift.value) : 0))
+const price = computed(() => (giftAmount.value ? giftMoney(giftAmount.value, p.product.prices) : (p?.selectedVariation && !p.variationLoading ? p.safeVariationPrice : p?.safePrice) || ''))
 const image = computed(() => {
   const img = p?.product?.images?.[0]
   return img?.thumbnail || img?.src || ''

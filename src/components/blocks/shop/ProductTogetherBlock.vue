@@ -57,6 +57,7 @@ import { toCssLength } from 'src/composables/useSectionStyle.js'
 import { gradientOf } from 'src/utils/gradient.js'
 import { useI18n } from 'src/i18n/index.js'
 import { productPath } from 'src/utils/slug.js'
+import { needsOwnPage } from 'src/utils/own-page.js'
 
 /**
  * "Bought Together" (product page template): this product and the ones the owner
@@ -82,7 +83,7 @@ watch(ids, async (list) => {
 }, { immediate: true })
 onMounted(() => p?.loadExtras?.())
 
-const hasOptions = (prod) => ['variable', 'grouped', 'external'].includes(prod?.type) || prod?.has_options === true
+const hasOptions = (prod) => ['variable', 'grouped', 'external'].includes(prod?.type) || prod?.has_options === true || needsOwnPage(prod)
 const toItem = (prod, main = false) => ({
   id: prod.id, main, name: prod.name, url: productPath(prod),
   image: prod.images?.[0]?.thumbnail || prod.images?.[0]?.src || '',
@@ -124,6 +125,8 @@ async function addAll() {
       const last = n === list.length - 1
       // The main product goes in the way its own Add to cart button would (with its chosen option).
       if (i.main) {
+        // A gift card: through its own form, which shows what is missing (then nothing is added yet).
+        if (needsOwnPage(p.product)) { if (!(await p.addCurrentToCart({ checkout: !last }))) return; continue }
         if (p.isVariable && !p.selectedVariation) { p.variationError = t('Please select a variation first.'); continue }
         if (p.isVariable) await cart.add(i.id, 1, p.selectedVariation.id, p.selectedVariations, null, p.product, last)
         else await cart.add(i.id, 1, null, {}, null, p.product, last)
