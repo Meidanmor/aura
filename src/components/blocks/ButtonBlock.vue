@@ -299,4 +299,10 @@ const paddingVars = computed(() => {
 .icon-edge :deep(.q-btn__content) { flex-wrap: nowrap; justify-content: space-between; }
 .icon-edge :deep(.q-btn__content > span) { flex: 1; text-align: center; }
 .btn-block__btn :deep(.q-icon) { font-size: var(--btn-icon-size, 1.4em); color: var(--btn-icon-color, inherit); }
+/* Your own icon at the end of a button answers the mouse: it grows from the button's edge. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .btn-block__btn :deep(.q-icon.on-right > img) { transition: transform .35s cubic-bezier(.16, 1, .3, 1); transform-origin: 100% 50%; }
+  .btn-block__btn:hover { overflow: clip; }
+  .btn-block__btn:hover :deep(.q-icon.on-right > img) { transform: scale(1.14); }
+}
 </style>

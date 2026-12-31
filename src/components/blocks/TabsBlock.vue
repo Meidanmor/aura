@@ -164,7 +164,7 @@ watch(() => items.value.length, (n) => { if (active.value >= n) active.value = 0
 function select(idx) {
   if (idx === active.value) return
   before.value = active.value
-  way.value = idx > active.value ? 1 : -1
+  way.value = isRtl() ? -1 : 1 // chosen by a tap: the picture always rides to the left (a vehicle seen from its left side goes forward); a swipe follows the finger
   active.value = idx
 }
 
@@ -175,6 +175,7 @@ const list = ref(null)
 const row = ref(null)
 const before = ref(-1)
 const way = ref(1)
+const isRtl = () => !!root.value && getComputedStyle(root.value).direction === 'rtl'
 const two = (n) => String(n).padStart(2, '0')
 const strips = computed(() => d.value.style === 'strips')
 // Each tab's picture and group are found by the tab's name, so moving tabs around keeps them right.
@@ -206,11 +207,11 @@ function pick(idx) {
     l.scrollBy({ left: r.left + r.width / 2 - box.left - box.width / 2, behavior: 'smooth' })
   })
 }
-function go(step) {
+function go(step, swiped) {
   const at = shown.value.indexOf(active.value)
   const n = shown.value.length
   pick(shown.value[(at + step + n) % n])
-  way.value = step
+  if (swiped) way.value = step
 }
 // A sideways swipe on the open tab.
 let touch = null
@@ -223,8 +224,7 @@ function onTouch(e) {
   const dy = p.clientY - touch.y
   touch = null
   if (Math.abs(dx) < 46 || Math.abs(dx) < Math.abs(dy) * 1.6) return
-  const rtl = getComputedStyle(root.value).direction === 'rtl'
-  go((dx < 0) !== rtl ? 1 : -1)
+  go((dx < 0) !== isRtl() ? 1 : -1, true)
 }
 // Phones: the pictures are a row of cards; the one in the middle is the open one.
 let rowRaf = 0
@@ -474,22 +474,34 @@ const cssVars = computed(() => {
   .tabs-block--moves:not(.is-first) .tabs-block__item.is-active :deep(.sb-block:nth-child(2)) { animation-delay: .06s !important; }
   .tabs-block--moves:not(.is-first) .tabs-block__item.is-active :deep(.sb-block:nth-child(3)) { animation-delay: .12s !important; }
   .tabs-block--moves:not(.is-first) .tabs-block__item.is-active :deep(.sb-block:nth-child(n+4)) { animation-delay: .18s !important; }
-  .tabs-block--slide:not(.is-first) .tabs-block__item :deep(.image-block) { --tb-x: -1; transition: transform .45s ease-in, opacity .3s; }
+  .tabs-block--slide:not(.is-first) .tabs-block__item :deep(.image-block) { --tb-x: -1; }
   .tabs-block--slide.is-back .tabs-block__item :deep(.image-block) { --tb-x: 1; }
   [dir=rtl] .tabs-block--slide:not(.is-first) .tabs-block__item :deep(.image-block) { --tb-x: 1; }
   [dir=rtl] .tabs-block--slide.is-back .tabs-block__item :deep(.image-block) { --tb-x: -1; }
-  .tabs-block--slide:not(.is-first) .tabs-block__item.is-active :deep(.image-block) { animation: tb-ride 1.05s var(--tb-go) backwards; }
-  .tabs-block--slide .tabs-block__item.was-active:not(.is-active) :deep(.image-block) { transform: translate3d(calc(var(--tb-x) * 22%), 0, 0) rotate(calc(var(--tb-x) * 3deg)); }
+  .tabs-block--slide:not(.is-first) .tabs-block__item.is-active :deep(.image-block) { animation: tb-ride 1s cubic-bezier(.18, .72, .2, 1) .28s backwards; }
+  /* (Keyframes, not a transform here: the right-to-left copy of the styles turns a transform around, and --tb-x already did.) */
+  /* First the old one leaves (its words at once, its picture riding off), then the new one comes: never two on top of each other. */
+  .tabs-block--slide .tabs-block__item.was-active:not(.is-active) { opacity: 1; visibility: hidden; transition: visibility 0s .36s; }
+  .tabs-block--slide .tabs-block__item.was-active:not(.is-active) > .tabs-block__panel { opacity: 0; transition: opacity .18s ease .18s; }
+  .tabs-block--slide .tabs-block__item.was-active:not(.is-active) :deep(:is(h2, h3, h4, p, a, button, .text-block, .button-block)) { opacity: 0; transition: opacity .1s; }
+  .tabs-block--slide .tabs-block__item.was-active:not(.is-active) :deep(.image-block) { animation: tb-leave .36s cubic-bezier(.45, .05, .85, .6) forwards; }
+  .tabs-block--slide:not(.is-first) .tabs-block__item.is-active > .tabs-block__panel { animation: tb-show .26s ease .28s backwards; }
+  .tabs-block--slide:not(.is-first) .tabs-block__item.is-active :deep(.sb-nested > .sb-inner > .sb-block:not(.sb-block--section)) { animation-delay: .3s; }
+  .tabs-block--slide:not(.is-first) .tabs-block__item.is-active :deep(.sb-block:nth-child(2)) { animation-delay: .34s !important; }
+  .tabs-block--slide:not(.is-first) .tabs-block__item.is-active :deep(.sb-block:nth-child(3)) { animation-delay: .4s !important; }
+  .tabs-block--slide:not(.is-first) .tabs-block__item.is-active :deep(.sb-block:nth-child(n+4)) { animation-delay: .46s !important; }
 }
 @media (prefers-reduced-motion: no-preference) {
   /* The name is written from its first letter. */
-  .tabs-block--slide:not(.is-first) .tabs-block__item.is-active :deep(h3) { animation: tb-write .75s steps(10) .1s backwards; }
+  .tabs-block--slide:not(.is-first) .tabs-block__item.is-active :deep(h3) { animation: tb-write .55s steps(10) .3s backwards; }
   .tabs-block--slide:not(.is-first) .tabs-block__item.is-active :deep(h3[data-latin]) { animation-name: tb-write-latin; }
 }
 @keyframes tb-write-latin { from { clip-path: inset(-10% 100% -10% 0); } to { clip-path: inset(-10% 0 -10% 0); } }
 @keyframes tb-write { from { clip-path: inset(-10% 0 -10% 100%); } to { clip-path: inset(-10% 0 -10% 0); } }
 @keyframes tb-rise { from { opacity: 0; transform: translate3d(0, 26px, 0); } }
-@keyframes tb-ride { from { opacity: 0; transform: translate3d(calc(var(--tb-x) * -42%), 0, 0) rotate(calc(var(--tb-x) * -5deg)); } }
+@keyframes tb-show { from { opacity: 0; } }
+@keyframes tb-leave { to { transform: translate3d(calc(var(--tb-x) * 52%), 0, 0) rotate(calc(var(--tb-x) * 3deg)); } }
+@keyframes tb-ride { from { transform: translate3d(calc(var(--tb-x) * -64%), 0, 0) rotate(calc(var(--tb-x) * -4deg)); } }
 
 /* Pictures that open */
 .tabs-strips { --tb-go: cubic-bezier(.22, 1, .36, 1); container-type: inline-size; }

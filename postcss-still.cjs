@@ -11,7 +11,8 @@ const parser = require('postcss-selector-parser')
 const REDUCE = /\s*\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)\s*/i
 const FREE = /\(\s*prefers-reduced-motion\s*:\s*no-preference\s*\)/i
 const ON = ':where(html.a11y-st, html.a11y-st *)'
-const OFF = ':where(:not(html.a11y-st, html.a11y-st *))'
+// :not() on the outside: written the other way round (:where(:not(…))) purge threw away these rules in every .vue file, so the picture tabs lost their change (2026-12-31).
+const OFF = ':not(:where(html.a11y-st, html.a11y-st *))'
 
 /** Adds the condition to the last element of a selector, before its ::before / ::after. */
 const mark = (selector, condition) => parser((root) => {

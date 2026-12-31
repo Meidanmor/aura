@@ -243,7 +243,8 @@ function readTone() {
     if (/url\(/.test(cs.backgroundImage)) { found = glass(el); break }
     const c = /gradient/.test(cs.backgroundImage) ? rgba(cs.backgroundImage) : rgba(cs.backgroundColor)
     if (!c || c.a < 0.6) continue
-    found = { bg: `rgba(${c.r}, ${c.g}, ${c.b}, .84)`, light: luma(c) > 150 }
+    // A pinned scene stops under the header, so only the page's own colour is behind it: see-through, a black scene got a grey bar.
+    found = { bg: `rgba(${c.r}, ${c.g}, ${c.b}, ${el.closest('.sb-scene') ? 1 : 0.84})`, light: luma(c) > 150 }
     break
   }
   if (found && (found.bg !== tone.value?.bg || found.light !== tone.value?.light)) tone.value = found
