@@ -15,6 +15,7 @@ import { cacheablePath, cachedAnswer } from '../api-cache.js'
 import { brandFontPreloads, brandFontsCss } from '../../src/utils/brand-fonts.js'
 import { contentSecurityPolicy, pageCode } from '../custom-code.js'
 import { A11Y_HEAD_SCRIPT } from '../../src/utils/a11y-prefs.js'
+import { EARLY_SCROLL_SCRIPT } from '../../src/utils/scroll-memory.js'
 // The store's backend, read per request (one store per deployment; each request's demo in the demos build).
 import { PER_REQUEST, backendUrl, proxySecret, fallbackName } from '../backend.js'
 import { iconHref } from '../icon-tag.js'
@@ -651,8 +652,10 @@ export default defineSsrMiddleware(({ app, resolve, render, /*folders*/ }) => {
                     : page
                 // The body first: the owner's code (added inside the head below) may hold "<body" or "</body>" as text.
                 let output = withLogo.replace(/<html\b([^>]*)>/, (tag, attrs) => `<html ${attrs.replace(/\s(lang|dir)=("[^"]*"|\S+)/g, '').trim()} ${langAttrs}>`.replace('<html  ', '<html '))
+                // After a refresh: back to where the shopper was, before the app starts (not in the Store builder's preview).
+                const refreshPlace = req.query?.qwoo_editor === '1' ? '' : `<script nonce="${nonce}">${EARLY_SCROLL_SCRIPT}</script>`
                 const bodyEnd = output.lastIndexOf('</body>')
-                if (bodyEnd >= 0) output = output.slice(0, bodyEnd) + bodyBottom + (code?.bodyEnd || '') + output.slice(bodyEnd)
+                if (bodyEnd >= 0) output = output.slice(0, bodyEnd) + refreshPlace + bodyBottom + (code?.bodyEnd || '') + output.slice(bodyEnd)
                 if (code?.bodyStart) output = output.replace(/<body\b[^>]*>/, (tag) => tag + code.bodyStart)
                 output = output.replace('</head>', () => `${criticalHeadExtra}</head>`)
                 // The store's SEO texts couldn't be read: its name, not the bare address, in the browser's tab.

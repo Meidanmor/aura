@@ -305,7 +305,7 @@ export function useProductOptions(product, { syncAddress = false } = {}) {
           }
         }
 
-        window.history.replaceState({}, '', url.toString())
+        window.history.replaceState(window.history.state, '', url.toString()) // keeps the router's own notes (Back, scroll place)
       }
 
     } finally {

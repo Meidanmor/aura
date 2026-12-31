@@ -351,12 +351,14 @@ const ownColor = (value) => (value === 'global:primary' ? 'var(--qf-store-primar
  * Fields readable on the box they sit in (2026-11-29): a light box inside a dark footer kept the footer's
  * near-white text, so the email field and its placeholder vanished on cream. After mount, when the text colour
  * around the form barely contrasts with the first background behind it, the fields take a readable ink.
- * Only when the owner didn't set the field text colour themselves.
+ * A field text colour or label colour the owner set stays (the rules below come later in the stylesheet); the rest of
+ * the field (label, line, placeholder) is still checked: with only the text colour set, the line and the label stayed
+ * cream on cream and the field looked missing (2026-12-31).
  */
 const fieldInk = ref('')
 function checkInk() {
   const el = rootEl.value
-  if (!el || typeof getComputedStyle !== 'function' || el.classList.contains('ts-fi-color')) return
+  if (!el || typeof getComputedStyle !== 'function') return
   let bg = ''
   for (let n = el; n && n !== document.documentElement; n = n.parentElement) {
     const c = getComputedStyle(n).backgroundColor
@@ -387,6 +389,7 @@ onMounted(() => { setTimeout(checkInk, 0) })
 /* Input text: what's typed or picked. */
 .ts-fi-font :deep(:is(.q-field__native, .q-field__input)) { font-family: var(--ts-fi-font); }
 .ts-fi-color :deep(:is(.q-field__native, .q-field__input)) { color: var(--ts-fi-color); }
+.ts-fi-color :deep(:is(.q-field__native, .q-field__input)::placeholder) { color: var(--ts-fi-color); }
 @media (min-width: 1024px) {
   .ts-fl-sz-d :deep(:is(.q-field__label, .q-checkbox__label, .q-radio__label)) { font-size: var(--ts-fl-size); }
   .ts-fi-sz-d :deep(:is(.q-field__native, .q-field__input)) { --field-fs: var(--ts-fi-size); font-size: var(--ts-fi-size); }

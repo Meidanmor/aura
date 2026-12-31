@@ -8,6 +8,7 @@ import { shopGate } from 'src/utils/shop-mode.js'
 import { scrollPositionFor } from 'src/composables/useAnchorSpy.js'
 import { installPageMotion, pageGap, pageMoving, pageScrollTarget } from 'src/utils/page-motion.js'
 import { installRouteFocus } from 'src/utils/route-focus.js'
+import { installScrollMemory, placeAfterRefresh, settleAt } from 'src/utils/scroll-memory.js'
 
 /**
  * On a page of an extra language, every link and navigation stays in it:
@@ -47,15 +48,24 @@ export default defineRouter(function (/* { store, ssrContext } */) {
       // yet. So the scroll is never seen (src/utils/page-motion.js).
       if (pageMoving()) {
         return pageGap().then(() => {
-          if (savedPosition) return savedPosition
+          if (savedPosition) return settleAt(savedPosition.top)
           if (to.hash && to.hash !== '#') return scrollPositionFor(to.hash)
           return { left: 0, top: 0 }
         })
       }
 
+      // 0. The first page of this load: after a refresh, back to where the shopper was (src/utils/scroll-memory.js:
+      // the router's own saved place is an old one there).
+      if (!from.matched.length && !isEditorMode()) {
+        const place = placeAfterRefresh(savedPosition)
+        if (place !== null) return place
+        savedPosition = null
+      }
+
       // 1. If user clicked "Back" or "Forward", restore exactly where they were
+      // (and stay there while products that load a moment later make the page longer).
       if (savedPosition) {
-        return savedPosition
+        return settleAt(savedPosition.top)
       }
 
       // A link to a section of a page ("/#contact"): to that section, below a header that stays on screen.
@@ -108,6 +118,9 @@ export default defineRouter(function (/* { store, ssrContext } */) {
 
   // Branding → Moving between pages: the page animation around each move to another page.
   if (process.env.CLIENT) installPageMotion(Router)
+
+  // Where the shopper is on the page, for a refresh.
+  if (process.env.CLIENT && !isEditorMode()) installScrollMemory(Router)
 
   // Screen readers: after a move to another page, focus goes to its heading and its title is said.
   if (process.env.CLIENT) installRouteFocus(Router, { skip: isEditorMode })
