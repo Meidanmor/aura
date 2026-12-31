@@ -51,7 +51,7 @@ let io = null
 
 function drawAll() {
   frame = 0
-  for (const s of scenes) if (s.near) s.update()
+  for (const s of scenes) if (s.near) { s.update(); ownSwipes(s) }
   for (const d of depths) if (d.near) d.update()
   for (const w of watchers) if (w.near) w.update()
 }
@@ -106,9 +106,25 @@ function carryListeners() {
   window[on]('wheel', onWheel, { passive: false })
   window[on]('keydown', onKey)
   for (const t of TOUCHES) window[on](t, onTouch, { passive: true })
+  window.visualViewport?.[on]('resize', schedule)
   if (!want) { stopGlide(); touching = false }
 }
 const carryScene = () => { for (const s of scenes) if (s.near && !s.off && s.conf.carry) { const top = s.el.getBoundingClientRect().top - s.header; if (top <= 2 && top > -s.run - 2) return s } return null }
+/** Told to the browser itself, not only asked for in touchmove: a phone that is busy when the finger lands (the first touch of a fresh page)
+    doesn't wait for the script, scrolls on its own and runs past every stop (owner's coffee store, 2026-12-31). Only the ways this story
+    carries on are taken; sideways, pinches and a zoomed page stay the browser's. Safari doesn't know pan-up / pan-down: nothing is set there. */
+function ownSwipes(s) {
+  let ways = ''
+  if (s.conf.carry && !s.held && !((window.visualViewport?.scale || 1) > 1.01) && carryScene() === s) {
+    const up = canCarry(s, -1)
+    const down = canCarry(s, 1)
+    if (up || down) ways = `pan-x${up ? '' : ' pan-up'}${down ? '' : ' pan-down'} pinch-zoom`
+  }
+  if (s.ways === ways) return
+  s.ways = ways
+  s.el.style.touchAction = ''
+  if (ways) s.el.style.touchAction = ways
+}
 /** One swipe = one stop. The listeners sit on the story itself, never on the page: a touch listener that may stop the scroll slows it. */
 let swipe = null
 let swipedAt = 0
@@ -122,7 +138,8 @@ function swipeOn(s) {
     if (!swipe.way) {
       if (Math.abs(x) < 3 && Math.abs(y) < 3) return
       const way = y < 0 ? 1 : -1
-      if (Math.abs(x) >= Math.abs(y) || !e.cancelable || !canCarry(s, way)) { swipe = null; return }
+      // Not cancelable = the browser scrolls already, or (ownSwipes) it knows it may not and doesn't ask.
+      if (Math.abs(x) >= Math.abs(y) || (!e.cancelable && !s.ways) || !canCarry(s, way)) { swipe = null; return }
       swipe.way = way
     }
     if (e.cancelable) e.preventDefault()
@@ -503,6 +520,7 @@ class Scene {
     // closing heading counted as the page's main content in speed tests, 2026-12-30).
     this.update()
     this.top = null
+    ownSwipes(this)
     this.maskSoon()
   }
 

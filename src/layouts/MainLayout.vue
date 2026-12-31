@@ -651,6 +651,7 @@ async function handleSoftAskEnable() {
 // Browser only, and only read under uiHydrated (never in the server's HTML): the Store builder or the reveal frame.
 const revealFrame = !import.meta.env.SSR && isRevealPreview()
 const previewFrame = !import.meta.env.SSR && (revealFrame || isEditorMode())
+let stopWaiting = null                     // the first scroll / touch / 5 seconds that draw them
 const uiHydrated = ref(false)              // Deferred functional UI
 const route = useRoute()
 const router = useRouter()
@@ -827,10 +828,9 @@ onMounted(async () => {
 
   const scheduler = async () => {
     if (uiHydrated.value) return
+    stopWaiting?.()
     window.removeEventListener('scroll', scheduler)
     window.removeEventListener('mousemove', scheduler)
-    window.removeEventListener('touchstart', scheduler)
-
 
     try {
       requestAnimationFrame(() => {
@@ -896,12 +896,32 @@ onMounted(async () => {
   if (!shouldDelayHydration.value) {
     scheduler()
   } else {
+    // Drawing the drawers keeps a phone busy for up to a second. On the first touch it waits for the finger to lift and the page to come to
+    // rest (a tap: right away; never longer than 2.5 seconds): in the middle of a first swipe it froze the page (2026-12-31).
+    let restTimer = 0
+    const rest = () => { clearTimeout(restTimer); restTimer = setTimeout(go, 160) }
+    const lifted = () => { restTimer = setTimeout(go, 60); window.addEventListener('scroll', rest, { passive: true }) }
+    let lastTimer = 0
+    const touched = () => {
+      window.removeEventListener('touchstart', touched)
+      window.removeEventListener('scroll', scheduler)
+      window.addEventListener('touchend', lifted, { passive: true, once: true })
+      window.addEventListener('touchcancel', lifted, { passive: true, once: true })
+      lastTimer = setTimeout(go, 2500)
+    }
+    const go = () => { cleanup(); scheduler() }
     const cleanup = () => {
       window.removeEventListener('scroll', scheduler)
       window.removeEventListener('mousemove', scheduler)
-      window.removeEventListener('touchstart', scheduler)
+      window.removeEventListener('touchstart', touched)
+      window.removeEventListener('scroll', rest)
+      window.removeEventListener('touchend', lifted)
+      window.removeEventListener('touchcancel', lifted)
+      clearTimeout(restTimer)
+      clearTimeout(lastTimer)
       clearTimeout(fallbackTimer)
     }
+    stopWaiting = cleanup
 
     const fallbackTimer = setTimeout(() => {
       cleanup()
@@ -910,11 +930,12 @@ onMounted(async () => {
 
     window.addEventListener('scroll', scheduler, { passive: true })
     window.addEventListener('mousemove', scheduler, { passive: true })
-    window.addEventListener('touchstart', scheduler, { passive: true })
+    window.addEventListener('touchstart', touched, { passive: true })
   }
 })
 onUnmounted(() => {
   // Critical cleanup
+  stopWaiting?.()
   window.removeEventListener('pointerdown', handlePointerDown)
   window.removeEventListener('pointermove', handlePointerMove)
   window.removeEventListener('pointerup', handlePointerUp)
