@@ -883,7 +883,7 @@ onBeforeUnmount(() => {
 .m3d-lt-warm model-viewer { filter: sepia(.2) saturate(1.12) hue-rotate(-6deg); }
 .m3d-lt-studio model-viewer { filter: contrast(1.06); }
 .m3d-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transition: opacity .5s ease; pointer-events: none; }
-.m3d--ready .m3d-poster { opacity: 0; }
+.m3d--ready .m3d-poster { opacity: 0; transition-delay: .12s; } /* the model is on the screen first */
 /* Hidden until it stands where the picture does (reveal); then the picture goes at once, or two of them show. */
 .m3d:not(.m3d--ready) .m3d-view :is(model-viewer, .m3d-canvas) { opacity: 0; }
 .m3d-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }

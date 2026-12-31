@@ -142,6 +142,9 @@ function pieces(frames) {
  * { to(progress 0-1), destroy() }. `ready` once the first picture is drawn, `fail` when this film can't be drawn here.
  */
 export function scrollFilm(canvas, src, { ready, fail } = {}) {
+  // This canvas is solid black until something is drawn: the still picture under it stays in view until the film's own
+  // first picture is there (a black screen for up to a second on phones, 2026-12-31).
+  canvas.style.opacity = '0'
   const ctx = canvas.getContext('2d', { alpha: false })
   const stop = new AbortController()
   const pics = new Map() // picture number → ImageBitmap
@@ -304,7 +307,7 @@ export function scrollFilm(canvas, src, { ready, fail } = {}) {
     ctx.globalAlpha = 1
     ctx.drawImage(pics.get(no), 0, 0)
     if (two) { ctx.globalAlpha = mix; ctx.drawImage(pics.get(a + 1), 0, 0) }
-    if (first) ready?.()
+    if (first) requestAnimationFrame(() => { if (dead) return; canvas.style.opacity = ''; ready?.() })
   }
 
   /** How far the film can go now: the last ready picture on the way with no hole wider than one piece. */

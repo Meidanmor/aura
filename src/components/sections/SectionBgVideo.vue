@@ -5,7 +5,9 @@
       v-else-if="play && video.kind === 'file'"
       ref="videoEl"
       class="sb-bg-video"
-      :class="{ 'sb-bg-video--scrub': scrubNow }"
+      :class="{ 'sb-bg-video--scrub': scrubNow, 'sb-bg-video--wait': !drawn }"
+      @loadeddata="firstPicture"
+      @playing="firstPicture"
       :src="fileSrc"
       :poster="filePoster || undefined"
       :autoplay="!scrubNow && !still"
@@ -82,6 +84,8 @@ const near = ref(false)
 const filmEl = ref(null)
 // This film can't be drawn here (an older browser, another format): the <video> takes over.
 const noFilm = ref(false)
+// The video has a picture of its own to show. Until then the poster under it stays: phones show an empty video as a black box.
+const drawn = ref(false)
 let film = null
 let waiting = null
 let seen = null
@@ -154,6 +158,15 @@ function fitFrame() {
       : { width: `${Math.ceil(h * ratio)}px`, height: `${h}px` }
 }
 
+function firstPicture() {
+  const el = videoEl.value
+  if (!el || drawn.value) return
+  const show = () => { drawn.value = true }
+  // `loadeddata` comes a moment before the picture is on the screen.
+  if (typeof el.requestVideoFrameCallback === 'function') el.requestVideoFrameCallback(show)
+  setTimeout(show, 250)
+}
+
 async function start() {
   await nextTick()
   resizeObserver?.disconnect()
@@ -214,7 +227,7 @@ onUnmounted(() => {
   endFilm()
 })
 
-watch(fileSrc, () => { noFilm.value = false })
+watch(fileSrc, () => { noFilm.value = false; drawn.value = false })
 watch(() => [props.video?.src, props.video?.mobile, props.scrub], decide)
 watch([play, still, fileSrc, () => props.video?.kind, scrubNow, noFilm], ([on]) => { if (on) start(); else endFilm() })
 </script>

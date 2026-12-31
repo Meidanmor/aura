@@ -505,6 +505,8 @@ html.qwoo-reveal-wait main *, html.qwoo-reveal-wait main *::before, html.qwoo-re
     border-radius: inherit;
     pointer-events: none;
 }
+/* No picture yet: the poster under it shows. */
+.sb-bg-video--wait { opacity: 0; }
 /* YouTube / Vimeo: the iframe is sized to cover the box by SectionBgVideo.vue */
 .sb-bg-video--embed { overflow: hidden; }
 .sb-bg-video--embed iframe {

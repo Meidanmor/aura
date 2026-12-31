@@ -247,8 +247,10 @@ function glideY(s, to, goal) {
   if (dist < 2) return
   const one = s.run / s.steps()
   // A step longer than about a screen of scrolling takes its time (Length ÷ Steps): 1.9 seconds, up to 3.2.
+  // Speed (scene_speed): Slow takes 1.45 times as long at one even pace, Fast three quarters of the time.
+  const pace = s.conf.speed === 'slow' ? 1.45 : s.conf.speed === 'fast' ? 0.75 : 1
   const slow = Math.min(1.7, Math.max(1, Math.sqrt(one / window.innerHeight / 1.2)))
-  const time = Math.min(2600 * slow, Math.max(700, 1900 * slow * Math.sqrt(dist / one)))
+  const time = pace * Math.min(2600 * slow, Math.max(700, 1900 * slow * Math.sqrt(dist / one)))
   const g = { raf: 0, way: to > from ? 1 : -1, at: performance.now(), s, goal, k: 0, y: from }
   gliding = g
   const start = performance.now()
@@ -260,7 +262,7 @@ function glideY(s, to, goal) {
     const k = clamp((now - start) / time)
     g.k = k
     // Leaves quickly, lands softly.
-    const e = slow > 1.15 ? softRide(k) : k < 0.28 ? 4.7 * k * k : 1 - 1.692 * Math.pow(1 - k, 3)
+    const e = slow > 1.15 || pace > 1 ? softRide(k) : k < 0.28 ? 4.7 * k * k : 1 - 1.692 * Math.pow(1 - k, 3)
     window.scrollTo({ top: from + (to - from) * clamp(e), behavior: 'instant' })
     g.y = window.scrollY
     if (k < 1) g.raf = requestAnimationFrame(step)
@@ -456,6 +458,9 @@ class Scene {
     el.classList.toggle('sc-off', off)
     el.classList.toggle('sc-still', still)
     el.classList.toggle('sc-still-film', still && !!(film.src || film.poster))
+    // The opening came in by itself on the first paint (app.css .sc-t0): it stays as it is until it goes. Said before the
+    // script takes over: said after it, the browser saw a moment without it and played the opening again (2026-12-31).
+    if (!off && !this.seen && c.mode === 'story' && this.inner.querySelector('.sc-t0') && top > header - (stage || window.innerHeight) * (Number(c.length) || 3) * 0.01) el.classList.add('sc-early')
     // From here the script draws every block; the CSS-only first state (later blocks hidden) stops.
     el.classList.toggle('sc-live', !off)
     if (off) {
@@ -513,8 +518,6 @@ class Scene {
     this.bg = c.bgm && c.bgm !== 'none' ? c.bgm : ''
     this.p = -1
     this.top = top
-    // The opening came in by itself on the first paint (app.css .sc-t0): it stays as it is until it goes.
-    if (!this.seen && this.timed?.length && top > header - this.run * 0.01) el.classList.add('sc-early')
     this.seen = true
     // Drawn at once: a frame later is one frame with every text of the story on screen (seen as a flash, and the
     // closing heading counted as the page's main content in speed tests, 2026-12-30).
