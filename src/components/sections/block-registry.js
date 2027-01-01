@@ -37,6 +37,7 @@ import PaymentIconsBlock from '../blocks/PaymentIconsBlock.vue'
 import TabsBlock from '../blocks/TabsBlock.vue'
 import CountdownBlock from '../blocks/CountdownBlock.vue'
 import ProductGridBlock from '../blocks/ProductGridBlock.vue'
+import ProductSetBlock from '../blocks/ProductSetBlock.vue'
 import CarouselBlock from '../blocks/CarouselBlock.vue'
 import SocialLinksBlock from '../blocks/SocialLinksBlock.vue'
 import SocialFeedBlock from '../blocks/SocialFeedBlock.vue'
@@ -104,6 +105,7 @@ export const blockComponents = {
   tabs: TabsBlock,
   countdown: CountdownBlock,
   product_grid: ProductGridBlock,
+  product_set: ProductSetBlock,
   carousel: CarouselBlock,
   social_links: SocialLinksBlock,
   social_feed: SocialFeedBlock,

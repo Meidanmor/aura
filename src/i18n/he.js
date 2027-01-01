@@ -1,6 +1,7 @@
 // Hebrew: English text → Hebrew (see i18n/index.js). Arrays are [one, many].
 export default {
   // 3D Model block + View in 3D (2026-12-07)
+  "Add the set to the cart": "הוספת הסט לסל",
   "View in 3D": "לראות בתלת מימד",
   "See it in your room": "לראות אצלי בחדר",
   "Tap a dot to see the part up close": "לוחצים על נקודה ורואים את החלק מקרוב",

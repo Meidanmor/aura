@@ -39,7 +39,7 @@ export function shopClosedPath(path) {
 export const shopGate = (path) => (shopClosedPath(path) ? shopAddr() : null)
 
 /** Store builder blocks that have nothing to do while the shop or accounts are off. */
-const SHOP_BLOCKS = new Set(['mini_cart', 'mini_wishlist', 'product_wishlist', 'wishlist_items', 'cart_suggestions', 'free_shipping_bar', 'product_together', 'product_sticky_cart', 'product_back_in_stock'])
+const SHOP_BLOCKS = new Set(['product_set', 'mini_cart', 'mini_wishlist', 'product_wishlist', 'wishlist_items', 'cart_suggestions', 'free_shipping_bar', 'product_together', 'product_sticky_cart', 'product_back_in_stock'])
 const ACCOUNT_BLOCKS = new Set(['account_widget', 'login_form', 'signup_form', 'checkout_login'])
 
 export function blockOffNow(type) {

@@ -374,7 +374,9 @@ onMounted(() => { setTimeout(checkInk, 0) })
 <style scoped>
 .form-block--ink { color: var(--fb-ink); }
 .form-block--ink :deep(:is(.q-field__native, .q-field__input, .q-field__label, .q-field__marginal)) { color: var(--fb-ink); }
-.form-block--ink :deep(:is(.q-field__native, .q-field__input)::placeholder) { color: var(--fb-ink); opacity: 0.62; }
+/* The example text only once the label has moved up (Quasar hides it until then with a transparent colour, which these
+   rules win over): else both sat on top of each other in an empty field (2027-01-01). */
+.form-block--ink :deep(.q-field--float :is(.q-field__native, .q-field__input)::placeholder) { color: var(--fb-ink); opacity: 0.62; }
 .form-block--ink :deep(.q-field--outlined .q-field__control:before) { border-color: var(--fb-ink); opacity: 0.45; }
 .form-block { width: 100%; max-width: var(--fb-maxw, none); }
 .form-block__fields { display: flex; flex-wrap: wrap; gap: 4px 16px; }
@@ -389,7 +391,7 @@ onMounted(() => { setTimeout(checkInk, 0) })
 /* Input text: what's typed or picked. */
 .ts-fi-font :deep(:is(.q-field__native, .q-field__input)) { font-family: var(--ts-fi-font); }
 .ts-fi-color :deep(:is(.q-field__native, .q-field__input)) { color: var(--ts-fi-color); }
-.ts-fi-color :deep(:is(.q-field__native, .q-field__input)::placeholder) { color: var(--ts-fi-color); }
+.ts-fi-color :deep(.q-field--float :is(.q-field__native, .q-field__input)::placeholder) { color: var(--ts-fi-color); }
 @media (min-width: 1024px) {
   .ts-fl-sz-d :deep(:is(.q-field__label, .q-checkbox__label, .q-radio__label)) { font-size: var(--ts-fl-size); }
   .ts-fi-sz-d :deep(:is(.q-field__native, .q-field__input)) { --field-fs: var(--ts-fi-size); font-size: var(--ts-fi-size); }

@@ -504,7 +504,7 @@ class Scene {
       for (const it of this.timed) it.kids = boxed.filter((k) => k.el.parentElement?.closest('[data-sc*=\'"p":"time"\']') === it.el)
       this.masks = [...this.timed, ...boxed].filter((it) => it.o.i === 'words' || it.o.i === 'letters')
       this.items = all.filter((it) => !it.o.p)
-      this.chapters = el.querySelector(':scope > .sb-scene-pin > .sb-chapters')
+      this.chapters = el.querySelector(':scope > .sb-scene-pin > :is(.sb-chapters, .sb-choices)')
       this.dots = [...el.querySelectorAll('.sb-scene-dots > i')]
       this.skip = el.querySelector(':scope > .sb-scene-pin > .sb-scene-skip')
       // The skip button goes when the closing texts and buttons come in: there is nothing left to skip.
@@ -709,6 +709,7 @@ class Scene {
         n.classList.toggle('on', on)
         n.classList.toggle('past', Number(n.dataset.step) < at)
         if (n.tagName === 'BUTTON') { if (on) n.setAttribute('aria-current', 'step'); else n.removeAttribute('aria-current') }
+        if (on && n.dataset.ink) this.chapters.style.setProperty('--ch-ink', n.dataset.ink)
         if (on && n.dataset.no) { const c = this.chapters.querySelector('.sb-chapters__no'); if (c) c.textContent = n.dataset.no }
       }
       this.named = !!this.chapters.querySelector('button.on')

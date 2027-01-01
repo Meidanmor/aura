@@ -79,6 +79,7 @@
     </div>
     <div v-if="scenePin && progressKind === 'line'" class="sb-scene-line" aria-hidden="true"><b /></div>
     <SceneChapters v-if="scenePin && progressKind === 'chapters'" :names="style.scene_chapters" :title="style.scene_title" :skip="style.scene_skip" :steps="sceneSteps" />
+    <SceneChoices v-if="scenePin && progressKind === 'choices'" :names="style.scene_chapters" :title="style.scene_title" :size="style.scene_title_size" :steps="sceneSteps" />
     <SceneSkip v-if="scenePin && ownScene === 'story' && progressKind !== 'chapters' && style.scene_skip" :text="style.scene_skip" />
     <div v-if="scenePin && progressKind === 'dots'" class="sb-scene-dots" aria-hidden="true"><i v-for="i in sceneSteps" :key="i" :class="{ on: i === 1 }" /></div>
   </component>
@@ -98,6 +99,7 @@ import { computed, inject, onBeforeUnmount, onMounted, provide, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { vEntrance } from 'src/utils/entrance.js'
 import SceneChapters from 'src/components/sections/SceneChapters.vue'
+import SceneChoices from 'src/components/sections/SceneChoices.vue'
 import SceneSkip from 'src/components/sections/SceneSkip.vue'
 import { installTilt, vBgDepth, vScene, vSectionMove } from 'src/utils/scroll-scene.js'
 import SectionBgVideo from './SectionBgVideo.vue'
@@ -157,7 +159,7 @@ const num = (v, d) => (v === '' || v == null || !Number.isFinite(Number(v)) ? d 
 const sceneSteps = computed(() => Math.min(16, Math.max(1, Math.round(num(style.value.scene_steps, 4)))))
 const progressKind = computed(() => {
   const k = style.value.scene_progress
-  return k === 'line' || (['dots', 'chapters'].includes(k) && ownScene.value === 'story') ? k : ''
+  return k === 'line' || (['dots', 'chapters', 'choices'].includes(k) && ownScene.value === 'story') ? k : ''
 })
 
 const scene = computed(() => {

@@ -1259,8 +1259,9 @@ async function _addNewItem(productId, quantity, variationArr, variationId, produ
   }
   if (!productData) productData = await getProductFromJson(productId)
 
+  // `ready`: the page already has this option's own price and photo (Product Set), nothing to ask the store.
   let variationData = null
-  if (variationId) {
+  if (variationId && !productDataFromUI?.ready) {
     try { variationData = await getCachedProduct(variationId) } catch (err){console.log(err)}
     if (!variationData) variationData = await fetchProductById(variationId)
   }
